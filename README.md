@@ -37,7 +37,7 @@ Thanks [@CallumMcK](https://github.com/CallumMcK)
 
 ## How to install
 
-1. Buy [Ulanzi TC001](https://www.ulanzi.com/products/ulanzi-pixel-smart-clock-2882?aff=1191), it is about $50, so you don't have to sell a kidney, it is available both in US and Europe (Aliexpress sells it as well, for the same price)
+1. Buy [Ulanzi TC001](https://www.ulanzi.de/products/ulanzi-pixel-smart-uhr-2882?aff=1191), it is about $50, so you don't have to sell a kidney, it is available both in US and Europe (Aliexpress sells it as well, for the same price)
 2. Wait a few days for the delivery
 3. Unpack, turn on (press on `<` and `>` buttons for a few seconds)
 4. Connect the USB-C cable (comes with the clock) to your computer
