@@ -228,7 +228,7 @@ bool tryConnectToWiFi(String wifi_type, String ssid, String username, String pas
     return false;
 }
 
-IPAddress ServerManager_::startWifi() {
+IPAddress ServerManager_::startWifi(bool allowAPMode) {
     this->isInAPMode = false;
 
     IPAddress ip;
@@ -251,6 +251,14 @@ IPAddress ServerManager_::startWifi() {
         return ip;
     }
 
+    if (!allowAPMode) {
+        // The clock was connected before: stay a station and keep retrying instead of opening the
+        // setup access point, which would stay up after the network comes back.
+        DEBUG_PRINTLN("Failed to reconnect to WiFi, will keep retrying");
+        WiFi.begin();
+        return myIP;
+    }
+
     DEBUG_PRINTLN("Failed to connect to WiFi, starting AP mode");
 
     ip = setAPmode(getHostname(), AP_MODE_PASSWORD);
@@ -259,12 +267,13 @@ IPAddress ServerManager_::startWifi() {
     return ip;
 }
 
-// When we cannot get BG for some time, we want to reconnect to wifi
+// When we cannot get BG for some time, we want to reconnect to wifi. This only runs once the clock has
+// connected since start-up, so it never falls back to the setup access point.
 void ServerManager_::reconnectWifi() {
     DEBUG_PRINTLN("Reconnecting to WiFi...");
     WiFi.disconnect();
     delay(1000);
-    myIP = startWifi();
+    myIP = startWifi(false);
     failedAttempts = 0;
 }
 
@@ -754,7 +763,7 @@ void ServerManager_::stop() {
 void ServerManager_::setup() {
     WiFi.setHostname(getHostname().c_str());  // define hostname
 
-    myIP = startWifi();
+    myIP = startWifi(true);
 
     auto ipAP = IPAddress();
     ipAP.fromString(AP_IP);
