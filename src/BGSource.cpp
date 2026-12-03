@@ -1,6 +1,9 @@
 #include "BGSource.h"
 
+#include <esp_heap_caps.h>
+
 #include "ServerManager.h"
+#include "TlsMemory.h"
 
 unsigned long lastCallAttemptMills = 0;
 
@@ -23,9 +26,14 @@ void BGSource::handleFailedAttempt() {
 
 void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) const {
 #ifdef DEBUG_MEMORY
+    // The memory malloc() can use; see the [mem] line in main.cpp.
+    multi_heap_info_t heap;
+    heap_caps_get_info(&heap, MALLOC_CAP_8BIT);
     DEBUG_PRINTF(
-        "[net] %s %s: RSSI %d dBm, free heap %u, largest block %u, lowest free heap %u", stage, request,
-        WiFi.RSSI(), ESP.getFreeHeap(), ESP.getMaxAllocHeap(), ESP.getMinFreeHeap());
+        "[net] %s %s: RSSI %d dBm, free heap %u, largest block %u, lowest free heap %u, free blocks "
+        "%u; %s",
+        stage, request, WiFi.RSSI(), heap.total_free_bytes, heap.largest_free_block,
+        heap.minimum_free_bytes, heap.free_blocks, TlsMemory::stats().c_str());
 #endif
 }
 
@@ -41,7 +49,11 @@ void BGSource::tick() {
 #endif
 
         // delete readings older than now - 3 hours
-        glucoseReadings = deleteOldReadings(glucoseReadings, currentTime - BG_BACKFILL_SECONDS);
+        [[maybe_unused]] size_t deletedCount =
+            glucoseReadings.removeOlderThan(currentTime - BG_BACKFILL_SECONDS);
+#ifdef DEBUG_BG_SOURCE
+        DEBUG_PRINTF("Deleted %u old readings", deletedCount);
+#endif
 
         if (!firstConnectionSuccess) {
             DisplayManager.clearMatrix();
@@ -53,7 +65,7 @@ void BGSource::tick() {
             DisplayManager.update();
         }
 
-        glucoseReadings = updateReadings(glucoseReadings);
+        updateReadings(glucoseReadings);
 
         auto lastReading =
             glucoseReadings.size() > 0 ? glucoseReadings.back() : GlucoseReading{0, BG_TREND::NONE, 0};
@@ -88,32 +100,12 @@ void BGSource::tick() {
     }
 }
 
-std::list<GlucoseReading> BGSource::deleteOldReadings(
-    std::list<GlucoseReading> readings, unsigned long long epochToCompare) {
-    auto it = readings.begin();
-    auto deletedCount = 0;
-    while (it != readings.end()) {
-        if (it->epoch < epochToCompare) {
-            it = readings.erase(it);
-            ++deletedCount;
-        } else {
-            ++it;
-        }
-    }
-
-#ifdef DEBUG_BG_SOURCE
-    DEBUG_PRINTF("Deleted %d old readings", deletedCount);
-#endif
-
-    return readings;
-}
-
 bool BGSource::hasNewData(unsigned long long epochToCompare) {
     auto lastReadingEpoch = glucoseReadings.size() > 0 ? glucoseReadings.back().epoch : 0;
     return lastReadingEpoch > epochToCompare;
 }
 
-std::list<GlucoseReading> BGSource::getGlucoseData() const { return glucoseReadings; }
+const GlucoseReadings& BGSource::getGlucoseData() const { return glucoseReadings; }
 
 BG_TREND BGSource::parseDirection(String directionInput) {
     auto direction = directionInput;

@@ -4,7 +4,7 @@
 
 This is an active and developing project, new versions land every few weeks
 
-### Current version: 1.3.4
+### Current version: 1.3.5
 
 ![Build and Release](https://github.com/ktomy/nightscout-clock/actions/workflows/build_release.yml/badge.svg)
 
@@ -37,7 +37,7 @@ Thanks [@CallumMcK](https://github.com/CallumMcK)
 
 ## How to install
 
-1. Buy [Ulanzi TC001](https://www.ulanzi.com/products/ulanzi-pixel-smart-clock-2882?aff=1191), it is about $50, so you don't have to sell a kidney, it is available both in US and Europe (Aliexpress sells it as well, for the same price)
+1. Buy the Ulanzi TC001 from [Ulanzi](https://www.ulanzi.de/products/ulanzi-pixel-smart-uhr-2882?aff=1191), [Amazon](https://amzn.eu/d/07zX5EUg) or [AliExpress](https://www.aliexpress.com/item/1005008894972037.html), it is about $50, so you don't have to sell a kidney
 2. Wait a few days for the delivery
 3. Unpack, turn on (press on `<` and `>` buttons for a few seconds)
 4. Connect the USB-C cable (comes with the clock) to your computer
@@ -314,6 +314,10 @@ High, low, and urgent-low alarms each have their own threshold, snooze duration,
   - ...more... (if you are the author of a CGM data collecting app/service and you want your data to be displayed on the Nightscout Clock, please contact me)
 
 ## Changes
+
+### 1.3.5
+
+- Optimized memory use and made another attempt to fix LibreLinkUp connection issues
 
 ### 1.3.4
 

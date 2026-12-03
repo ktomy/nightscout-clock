@@ -15,7 +15,7 @@ private:
     ServerManager_() = default;
     unsigned long lastTimeSync = 0;
 
-    IPAddress startWifi();
+    IPAddress startWifi(bool allowAPMode);
     void setupWebServer(IPAddress ip);
     IPAddress setAPmode(String ssid, String psk);
     void saveConfigHandler();

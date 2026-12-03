@@ -1,7 +1,6 @@
 #include "BGDisplayManager.h"
 
 #include <algorithm>
-#include <list>
 
 #include "BGDisplayValueText.h"
 #include "BGSource.h"
@@ -423,7 +422,7 @@ void BGDisplayManager_::maybeRrefreshScreen(bool force) {
     }
 }
 
-void BGDisplayManager_::showData(std::list<GlucoseReading> glucoseReadings) {
+void BGDisplayManager_::showData(const GlucoseReadings& glucoseReadings) {
     if (glucoseReadings.size() == 0) {
         displayedReadings.clear();
         if (surpriseModeActive) {
@@ -451,7 +450,7 @@ void BGDisplayManager_::showData(std::list<GlucoseReading> glucoseReadings) {
     runRenderCycle(RenderReason::NEW_DATA, ServerManager.getTimezonedTime());
 }
 
-GlucoseReading* BGDisplayManager_::getLastDisplayedGlucoseReading() {
+const GlucoseReading* BGDisplayManager_::getLastDisplayedGlucoseReading() {
     if (displayedReadings.size() > 0) {
         return &displayedReadings.back();
     } else {

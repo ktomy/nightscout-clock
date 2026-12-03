@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <esp32-hal.h>
+#include <esp_heap_caps.h>
 
 #include "BGAlarmManager.h"
 #include "BGDisplayManager.h"
@@ -8,6 +9,7 @@
 #include "PeripheryManager.h"
 #include "ServerManager.h"
 #include "SettingsManager.h"
+#include "TlsMemory.h"
 #include "globals.h"
 #include "improv_consume.h"
 
@@ -28,6 +30,7 @@ void setup() {
     Serial.begin(115200);
     // Serial.setDebugOutput(true);
     DEBUG_PRINTF("Nightscout clock %s", VERSION);
+    TlsMemory::setup();
 
     DisplayManager.setup();
     SettingsManager.setup();
@@ -92,11 +95,26 @@ void loop() {
     static unsigned long lastMemoryCheck = 0;
     if (millis() - lastMemoryCheck >= 60000) {
         lastMemoryCheck = millis();
+        // Only the memory malloc() can use: ESP.getFreeHeap() and MALLOC_CAP_INTERNAL also count about
+        // 38 KB of IRAM that takes only 32-bit allocations, so the heap ran out while they showed 40 KB
+        // free. More free blocks for the same free memory means a more fragmented heap.
+        multi_heap_info_t heap;
+        heap_caps_get_info(&heap, MALLOC_CAP_8BIT);
         DEBUG_PRINTF(
-            "[mem] free heap %u, largest block %u, lowest free heap %u, loop stack never used %u, "
-            "RSSI %d dBm",
-            ESP.getFreeHeap(), ESP.getMaxAllocHeap(), ESP.getMinFreeHeap(),
-            uxTaskGetStackHighWaterMark(NULL), WiFi.isConnected() ? WiFi.RSSI() : 0);
+            "[mem] free heap %u, largest block %u, lowest free heap %u, free blocks %u, loop stack "
+            "never used %u, RSSI %d dBm; %s",
+            heap.total_free_bytes, heap.largest_free_block, heap.minimum_free_bytes, heap.free_blocks,
+            uxTaskGetStackHighWaterMark(NULL), WiFi.isConnected() ? WiFi.RSSI() : 0,
+            TlsMemory::stats().c_str());
+    }
+    // A new low shows when something takes a lot of memory for a moment, next to the lines around it.
+    static size_t lowestSeen = SIZE_MAX;
+    size_t lowest = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+    if (lowest + 2048 < lowestSeen) {
+        DEBUG_PRINTF(
+            "[mem] new low: lowest free heap %u, free heap %u", lowest,
+            heap_caps_get_free_size(MALLOC_CAP_8BIT));
+        lowestSeen = lowest;
     }
 #endif
 
@@ -104,6 +122,7 @@ void loop() {
 
     if (ServerManager.isConnected) {
         bgSourceManager.tick();
+        TlsMemory::restartIfOutOfMemory();
         bgDisplayManager.tick();
         bgAlarmManager.tick();
 
