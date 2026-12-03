@@ -4,7 +4,7 @@
 
 This is an active and developing project, new versions land every few weeks
 
-### Current version: 1.3.1
+### Current version: 1.3.5
 
 ![Build and Release](https://github.com/ktomy/nightscout-clock/actions/workflows/build_release.yml/badge.svg)
 
@@ -37,7 +37,7 @@ Thanks [@CallumMcK](https://github.com/CallumMcK)
 
 ## How to install
 
-1. Buy [Ulanzi TC001](https://www.ulanzi.com/products/ulanzi-pixel-smart-clock-2882?aff=1191), it is about $50, so you don't have to sell a kidney, it is available both in US and Europe (Aliexpress sells it as well, for the same price)
+1. Buy the Ulanzi TC001 from [Ulanzi](https://www.ulanzi.de/products/ulanzi-pixel-smart-uhr-2882?aff=1191), [Amazon](https://amzn.eu/d/07zX5EUg) or [AliExpress](https://www.aliexpress.com/item/1005008894972037.html), it is about $50, so you don't have to sell a kidney
 2. Wait a few days for the delivery
 3. Unpack, turn on (press on `<` and `>` buttons for a few seconds)
 4. Connect the USB-C cable (comes with the clock) to your computer
@@ -65,24 +65,131 @@ Nightscout Clock is a custom firmware for Ulanzi TC001. It can also run (with mi
 
 ### Clockfaces
 
-| Name               | Look                                                                                                                                          | Comment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Simple             | <img width="500" alt="Simple" src="https://github.com/user-attachments/assets/ad281e9f-8c7f-41ff-ba82-23c634171158" />                        | Horizontal bars in the bottom of the display <br /> indicate the time since the last reading <br />No bars: less than one minute <br /> 1..5 green bars: 1..5 minutes <br /> 5 yellow bars: 6..19 minutes <br /> value and bars use the configured old-data color from 20 minutes (default threshold) <br /> and the trend arrow is replaced by an X in the same color                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| BIG DIGITS         | <img width="500" alt="Big Digits" src="https://github.com/user-attachments/assets/1feae65b-21e9-4c20-8960-b75583baa142" />                    | Age dots under the trend arrow show one dot per minute since the last reading, up to five; they turn yellow after five minutes and take the old-data color once data is old. They are on by default and can be turned off in the Big text drawer of the Clock faces card.<br /><br />The value can also turn cyan, blue or magenta once the reading is 6, 10 or 15 minutes old, in a color different from the old-data color and the range colors. An urgent reading keeps its urgent color. The old-data color still takes over at the data-is-old threshold. Off by default; set it in the same drawer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| 3-hours graph      | <img width="500" alt="graph" src="https://github.com/user-attachments/assets/45d92097-f459-44d4-b1ae-a35c3cb38700" />                         |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Graph and value    | <img width="500" alt="Graph and value" src="https://github.com/user-attachments/assets/db9046aa-5121-43fa-b367-807cdf3c5ef3" />               | The dots on the right side replace the trend arrow.<br>2 white dots = horizontal arrow.<br>2 colored dots (white + green) = 45° arrow.<br>3 dots = vertical arrow.<br>4 dots = double arrow.<br>Colored dots above = upward trend.<br>Colored dots below = downward trend. <br /><br /> Dots under the value are the same as <br /> horizontal bars on the other faces.<br /> See "Simple" face for details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Delta              | <img width="500" alt="Photo of the Nightscout Clock" src="https://github.com/user-attachments/assets/f8005f49-6e32-43f1-bd84-0bb4e4691d7f" /> |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Time and value     | <img width="500" alt="Time and value" src="https://github.com/user-attachments/assets/cd72bf15-85e3-4621-b5ca-d639c1849cd5" />                | The dots on the right side replace the trend arrow.<br>2 white dots = horizontal arrow.<br>2 colored dots (white + green) = 45° arrow.<br>3 dots = vertical arrow.<br>4 dots = double arrow.<br>Colored dots above = upward trend.<br>Colored dots below = downward trend. <br /><br /> For the bottom-side bars see "Simple" face for details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Unicorn            | <img width="500" alt="Unicorn and value" src="https://github.com/user-attachments/assets/78dd56a8-1501-493d-98be-5fb59ac9778d" />             | A unicorn whose mane of stepped color bands breaks into dim tips: magenta to blue for normal readings, warning or urgent colors outside the configured limits (every other band darker), and the configured old-data color for stale readings. Age bars appear below the value. Contributed by [@JuanMiste](https://github.com/JuanMiste); the picture was redrawn with a larger head and a banded mane in [#201](https://github.com/ktomy/nightscout-clock/pull/201).<br /><br />The mane is still by default; set it to moving (calm, normal or lively) in the Unicorn drawer of the Clock faces card, and choose how it moves: its colors flow down the bands, slide back toward the tips, or hold while a light runs along the bands. While the reading is fresh a low or high mane shows darker stripes, and in the outer quarter of the in-range, low or high band every third band of a moving mane takes the color of the band beyond that edge (green next to the in-range limit, the urgent color next to the urgent limit); dark stripes run past an urgent limit, and the mane stops in the old-data color when data is old. |
-| Race car           |                                                                                                                                               | A white race car speeds toward the value while speed lines stream past, the road slides back and the wheels spin. The speed lines show the glucose color: green in range; yellow with a darker stripe running through when low or high, with the urgent color mixed in near the urgent limit; and red with dark stripes past an urgent limit. For stale readings the whole race stops and is drawn faded, every other pixel, in the configured old-data color. Set the speed (calm, normal or lively) in the Race car drawer of the Clock faces card. Age bars appear below the value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Time only          |                                                                                                                                               | Only the time: hours, minutes and seconds in 24-hour format, or hours, minutes and AM/PM in 12-hour format. Glucose is always hidden, including urgent readings and old or missing data. New glucose alarms are suppressed while this face is selected. Alarms already triggered, including snoozed alarms, continue normally.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Simple (dark)      |                                                                                                                                               | Simple for a dark room: the number in one chosen color (white, cyan, blue or magenta, different from every range color, set in the Simple (dark) drawer of the Clock faces card), the trend arrow in the glucose range color, and no age bars. Urgent readings draw the number in the urgent color. Old data uses the old-data color.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Dragon             |                                                                                                                                               | A little dragon breathes fire at the value, with age bars below it. The flame is magenta, orchid, purple and violet in range, the Unicorn's colors, and takes the low or high color outside the limits, with a darker stripe, the urgent color mixed in near the urgent limit, and dark stripes past an urgent limit, as on the moving Unicorn mane. When data is old the fire goes out and the dragon is drawn faded in the old-data color. Set the flame's speed (calm, normal or lively) in the Dragon drawer of the Clock faces card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Big text (dark)    |                                                                                                                                               | Big text's large digits in the Simple (dark) number color, readable across a dark room, and the trend arrow in the glucose range color. Both dark faces share one number color setting. Big text's age dots are available too, off by default; turn them on in the Big text (dark) drawer of the Clock faces card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Rainbow clock      |                                                                                                                                               | The time with every character in a moving rainbow: hours, minutes and seconds in 24-hour format, or hours, minutes and AM/PM in 12-hour format. Like Time only, it always hides glucose and suppresses new alarms while selected; already-triggered and snoozed alarms continue normally. Contributed by [@adamecker](https://github.com/adamecker).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Rainbow big text   |                                                                                                                                               | Big text's large digits, each in a moving full rainbow whatever the value, with the trend arrow in the glucose range color. Stale readings stop and use the old-data color. Contributed by [@adamecker](https://github.com/adamecker).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Rainbow mood       |                                                                                                                                               | A smiley, the value in rainbow digits, and the trend arrow. The smiley takes the glucose range color and changes expression with it: happy in range, shocked when low or falling, dizzy when high. Stale readings stop and use the old-data color. Contributed by [@adamecker](https://github.com/adamecker).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Battery and uptime |                                                                                                                                               | The clock's battery level as a bar and a percentage, and the time since the clock started, in minutes, hours or days. It shows no glucose. Off by default; turn it on in the Clock faces card. Contributed by [@adamecker](https://github.com/adamecker).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+The pictures are rendered from the clock's own display code, the same code as the settings page's preview and the [face simulator](https://nsclock.app/simulator/), each showing 118 mg/dl, flat, a minute old, at 10:42. Animated faces are shown partway through their motion. To update them after changing a face, build the preview and run `node scripts/render_faces.mjs`; see CONTRIBUTING.md.
+
+##### Simple
+
+<img width="768" alt="Simple" src="docs/images/faces/simple.png" />
+
+Horizontal bars in the bottom of the display<br />
+indicate the time since the last reading<br />
+No bars: less than one minute<br />
+1..5 green bars: 1..5 minutes<br />
+5 yellow bars: 6..19 minutes<br />
+value and bars use the configured old-data color from 20 minutes (default threshold)<br />
+and the trend arrow is replaced by an X in the same color
+
+##### Full glucose graph
+
+<img width="768" alt="Full glucose graph" src="docs/images/faces/graph.png" />
+
+Three hours of readings across the panel.
+
+##### Glucose graph and value
+
+<img width="768" alt="Glucose graph and value" src="docs/images/faces/graph_and_bg.png" />
+
+The dots on the right side replace the trend arrow.<br />
+2 white dots = horizontal arrow.<br />
+2 colored dots (white + green) = 45° arrow.<br />
+3 dots = vertical arrow.<br />
+4 dots = double arrow.<br />
+Colored dots above = upward trend.<br />
+Colored dots below = downward trend.
+
+Dots under the value are the same as<br />
+horizontal bars on the other faces.<br />
+See "Simple" face for details
+
+##### Big text
+
+<img width="768" alt="Big text" src="docs/images/faces/big_text.png" />
+
+Age dots under the trend arrow show one dot per minute since the last reading, up to five; they turn yellow after five minutes and take the old-data color once data is old. They are on by default and can be turned off in the Big text drawer of the Clock faces card.
+
+The value can also turn cyan, blue or magenta once the reading is 6, 10 or 15 minutes old, in a color different from the old-data color and the range colors. An urgent reading keeps its urgent color. The old-data color still takes over at the data-is-old threshold. Off by default; set it in the same drawer.
+
+##### Value and delta
+
+<img width="768" alt="Value and delta" src="docs/images/faces/value_and_diff.png" />
+
+Value and the change since the last reading.
+
+##### Current time and BG value
+
+<img width="768" alt="Current time and BG value" src="docs/images/faces/clock.png" />
+
+The dots on the right side replace the trend arrow.<br />
+2 white dots = horizontal arrow.<br />
+2 colored dots (white + green) = 45° arrow.<br />
+3 dots = vertical arrow.<br />
+4 dots = double arrow.<br />
+Colored dots above = upward trend.<br />
+Colored dots below = downward trend.
+
+For the bottom-side bars see "Simple" face for details
+
+##### Unicorn
+
+<img width="768" alt="Unicorn" src="docs/images/faces/unicorn.png" />
+
+A unicorn whose mane of stepped color bands breaks into dim tips: magenta to blue for normal readings, warning or urgent colors outside the configured limits (every other band darker), and the configured old-data color for stale readings. Age bars appear below the value. Contributed by [@JuanMiste](https://github.com/JuanMiste); the picture was redrawn with a larger head and a banded mane in [#201](https://github.com/ktomy/nightscout-clock/pull/201).
+
+The mane is still by default; set it to moving (calm, normal or lively) in the Unicorn drawer of the Clock faces card, and choose how it moves: its colors flow down the bands, slide back toward the tips, or hold while a light runs along the bands. While the reading is fresh a low or high mane shows darker stripes, and in the outer quarter of the in-range, low or high band every third band of a moving mane takes the color of the band beyond that edge (green next to the in-range limit, the urgent color next to the urgent limit); dark stripes run past an urgent limit, and the mane stops in the old-data color when data is old.
+
+##### Time only
+
+<img width="768" alt="Time only" src="docs/images/faces/time_only.png" />
+
+Only the time: hours, minutes and seconds in 24-hour format, or hours, minutes and AM/PM in 12-hour format. Glucose is always hidden, including urgent readings and old or missing data. New glucose alarms are suppressed while this face is selected. Alarms already triggered, including snoozed alarms, continue normally.
+
+##### Simple (dark)
+
+<img width="768" alt="Simple (dark)" src="docs/images/faces/simple_dark.png" />
+
+Simple for a dark room: the number in one chosen color (white, cyan, blue or magenta, different from every range color, set in the Simple (dark) drawer of the Clock faces card), the trend arrow in the glucose range color, and no age bars. Urgent readings draw the number in the urgent color. Old data uses the old-data color.
+
+##### Race car
+
+<img width="768" alt="Race car" src="docs/images/faces/race_car.png" />
+
+A white race car speeds toward the value while speed lines stream past, the road slides back and the wheels spin. The speed lines show the glucose color: green in range; yellow with a darker stripe running through when low or high, with the urgent color mixed in near the urgent limit; and red with dark stripes past an urgent limit. For stale readings the whole race stops and is drawn faded, every other pixel, in the configured old-data color. Set the speed (calm, normal or lively) in the Race car drawer of the Clock faces card. Age bars appear below the value.
+
+##### Dragon
+
+<img width="768" alt="Dragon" src="docs/images/faces/dragon.png" />
+
+A little dragon breathes fire at the value, with age bars below it. The flame is magenta, orchid, purple and violet in range, the Unicorn's colors, and takes the low or high color outside the limits, with a darker stripe, the urgent color mixed in near the urgent limit, and dark stripes past an urgent limit, as on the moving Unicorn mane. When data is old the fire goes out and the dragon is drawn faded in the old-data color. Set the flame's speed (calm, normal or lively) in the Dragon drawer of the Clock faces card.
+
+##### Big text (dark)
+
+<img width="768" alt="Big text (dark)" src="docs/images/faces/big_text_dark.png" />
+
+Big text's large digits in the Simple (dark) number color, readable across a dark room, and the trend arrow in the glucose range color. Both dark faces share one number color setting. Big text's age dots are available too, off by default; turn them on in the Big text (dark) drawer of the Clock faces card.
+
+##### Rainbow clock
+
+<img width="768" alt="Rainbow clock" src="docs/images/faces/rainbow_clock.png" />
+
+The time with every character in a moving rainbow: hours, minutes and seconds in 24-hour format, or hours, minutes and AM/PM in 12-hour format. Like Time only, it always hides glucose and suppresses new alarms while selected; already-triggered and snoozed alarms continue normally. Contributed by [@adamecker](https://github.com/adamecker).
+
+##### Rainbow big text
+
+<img width="768" alt="Rainbow big text" src="docs/images/faces/big_text_rainbow.png" />
+
+Big text's large digits, each in a moving full rainbow whatever the value, with the trend arrow in the glucose range color. Stale readings stop and use the old-data color. Contributed by [@adamecker](https://github.com/adamecker).
+
+##### Rainbow mood
+
+<img width="768" alt="Rainbow mood" src="docs/images/faces/rainbow_mood.png" />
+
+A smiley, the value in rainbow digits, and the trend arrow. The smiley takes the glucose range color and changes expression with it: happy in range, shocked when low or falling, dizzy when high. Stale readings stop and use the old-data color. Contributed by [@adamecker](https://github.com/adamecker).
+
+##### Battery and uptime
+
+<img width="768" alt="Battery and uptime" src="docs/images/faces/battery_uptime.png" />
+
+The clock's battery level as a bar and a percentage, and the time since the clock started, in minutes, hours or days. It shows no glucose. Off by default; turn it on in the Clock faces card. Contributed by [@adamecker](https://github.com/adamecker).
 
 #### Active clock faces
 
@@ -207,6 +314,28 @@ High, low, and urgent-low alarms each have their own threshold, snooze duration,
   - ...more... (if you are the author of a CGM data collecting app/service and you want your data to be displayed on the Nightscout Clock, please contact me)
 
 ## Changes
+
+### 1.3.5
+
+- Optimized memory use and made another attempt to fix LibreLinkUp connection issues
+
+### 1.3.4
+
+- Fixed the debug firmware printing the Medtrum session cookie in its log, which can be downloaded from the clock and is often shared in issues; the regular firmware was not affected
+- Added memory and WiFi signal lines to the debug firmware's log: before and after each request to Nightscout, Dexcom, LibreLinkUp and Medtrum, and once a minute, to help find why connections to the glucose source fail after the clock has run for hours
+
+### 1.3.3
+
+- Added the WiFi signal strength to the settings page header: the WiFi status shows three bars with Strong, Good or Weak, and its tooltip gives the value in dBm; the network list in the WiFi settings now draws its bars the same way
+- Improved the Nightscout connection error: a 401 answer now shows "Missing API secret" and a 403 answer "Invalid API secret" instead of the bare status code
+
+### 1.3.2
+
+- Fixed LibreLinkUp readings going missing for long stretches while the LibreLinkUp app showed them: a reading that reached LibreLinkUp after the clock's next poll was skipped for good, thanks [@nishanm](https://github.com/nishanm) for finding the cause ([#273](https://github.com/ktomy/nightscout-clock/issues/273))
+- Fixed LibreLinkUp errors such as "Invalid LibreLinkUp glucose response: IncompleteInput" or "InvalidInput" stopping the clock after a single bad answer: the clock now keeps its readings and tries again, shows an error only after repeated failures, and shows the current reading when the history can't be loaded; the history now loads with much less memory, which was the usual reason for the cut-off answers ([#273](https://github.com/ktomy/nightscout-clock/issues/273))
+- Changed the settings page to accept LibreLink Up passwords longer than 20 characters, thanks [@nishanm](https://github.com/nishanm) ([#284](https://github.com/ktomy/nightscout-clock/pull/284))
+- Added the project website, [nsclock.app](https://nsclock.app/), with the browser installer and the face simulator; firmware releases are published as GitHub releases
+- The README shows every clock face as rendered by the clock's own display code, and the settings page preview shows a charged battery on the Battery and uptime face, thanks [@nishanm](https://github.com/nishanm) ([#285](https://github.com/ktomy/nightscout-clock/pull/285))
 
 ### 1.3.1
 

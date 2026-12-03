@@ -16,6 +16,30 @@
 #include "globals.h"
 #include "time.h"
 
+// The WiFi driver copies every frame it receives into a buffer of about 2.3 KB, whatever the
+// frame's size, and holds it until the network stack has taken the frame. Frames often come in
+// bursts, such as the broadcast and multicast frames the access point sends together after a
+// beacon: 10 to 17 frames within a few milliseconds. The Arduino core lets the driver hold 32, up to
+// 74 KB, and a burst during a TLS handshake, which needs about 45 KB, used up the memory. With 12,
+// a burst takes at most 28 KB; the driver drops the frames beyond that, and TCP sends lost data
+// again.
+static constexpr int WIFI_DYNAMIC_RX_BUFFERS = 12;
+// Each frame sent takes a buffer of about 1.6 KB until it is out. Serving the web UI fills them
+// quickly, and the Arduino core allows 32, up to 52 KB. When they are all in use, TCP sends again
+// a little later.
+static constexpr int WIFI_DYNAMIC_TX_BUFFERS = 12;
+
+extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
+
+// WiFi.mode() initializes the driver with fixed buffer numbers, so -Wl,--wrap=esp_wifi_init in
+// platformio.ini sends its call here.
+extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
+    wifi_init_config_t limited = *config;
+    limited.dynamic_rx_buf_num = WIFI_DYNAMIC_RX_BUFFERS;
+    limited.dynamic_tx_buf_num = WIFI_DYNAMIC_TX_BUFFERS;
+    return __real_esp_wifi_init(&limited);
+}
+
 // The getter for the instantiated singleton instance
 ServerManager_& ServerManager_::getInstance() {
     static ServerManager_ instance;
@@ -204,7 +228,7 @@ bool tryConnectToWiFi(String wifi_type, String ssid, String username, String pas
     return false;
 }
 
-IPAddress ServerManager_::startWifi() {
+IPAddress ServerManager_::startWifi(bool allowAPMode) {
     this->isInAPMode = false;
 
     IPAddress ip;
@@ -227,6 +251,14 @@ IPAddress ServerManager_::startWifi() {
         return ip;
     }
 
+    if (!allowAPMode) {
+        // The clock was connected before: stay a station and keep retrying instead of opening the
+        // setup access point, which would stay up after the network comes back.
+        DEBUG_PRINTLN("Failed to reconnect to WiFi, will keep retrying");
+        WiFi.begin();
+        return myIP;
+    }
+
     DEBUG_PRINTLN("Failed to connect to WiFi, starting AP mode");
 
     ip = setAPmode(getHostname(), AP_MODE_PASSWORD);
@@ -235,12 +267,13 @@ IPAddress ServerManager_::startWifi() {
     return ip;
 }
 
-// When we cannot get BG for some time, we want to reconnect to wifi
+// When we cannot get BG for some time, we want to reconnect to wifi. This only runs once the clock has
+// connected since start-up, so it never falls back to the setup access point.
 void ServerManager_::reconnectWifi() {
     DEBUG_PRINTLN("Reconnecting to WiFi...");
     WiFi.disconnect();
     delay(1000);
-    myIP = startWifi();
+    myIP = startWifi(false);
     failedAttempts = 0;
 }
 
@@ -296,17 +329,40 @@ bool canReachInternet() {
     return false;
 }
 
-// Cache the internet reachability probe: /api/status is polled every 15s by
-// the web UI, and the probe does a blocking TCP connect that can stall the
-// async web server task for up to 4s. Refresh the cache at most every 60s.
-static bool cachedInternetReachable = false;
-static unsigned long lastInternetCheckMs = 0;
+// The internet probe can block for about 19 s on a failing network: up to 15 s for the DNS lookup,
+// then 2 s each to connect and to wait for the answer. It runs in its own task, because the task
+// watchdog aborts the async web server task after 5 s, and the main loop drives the display and
+// the alarms. /api/status only reads the result and asks for a new one when it is more than a
+// minute old, so the clock probes only while the settings page is open, and once after connecting.
+static volatile bool cachedInternetReachable = false;
+static volatile unsigned long lastInternetCheckMs = 0;
+static TaskHandle_t internetProbeTask = nullptr;
+
+static void internetProbeLoop(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        // Stamped before the probe, so status requests during it do not ask for another one.
+        lastInternetCheckMs = millis();
+        cachedInternetReachable = canReachInternet();
+#ifdef DEBUG_MEMORY
+        DEBUG_PRINTF(
+            "[mem] internet probe: %s, stack never used %u",
+            cachedInternetReachable ? "reachable" : "unreachable", uxTaskGetStackHighWaterMark(NULL));
+#endif
+    }
+}
+
+static void startInternetProbe() {
+    // Created once, while memory is not yet fragmented, and woken only when a probe is needed.
+    xTaskCreate(internetProbeLoop, "internet_probe", 4096, nullptr, 1, &internetProbeTask);
+    if (internetProbeTask != nullptr) {
+        xTaskNotifyGive(internetProbeTask);
+    }
+}
 
 bool cachedCanReachInternet() {
-    unsigned long now = millis();
-    if (lastInternetCheckMs == 0 || now - lastInternetCheckMs > 60000) {
-        cachedInternetReachable = canReachInternet();
-        lastInternetCheckMs = now;
+    if (internetProbeTask != nullptr && millis() - lastInternetCheckMs > 60000) {
+        xTaskNotifyGive(internetProbeTask);
     }
     return cachedInternetReachable;
 }
@@ -482,21 +538,21 @@ void ServerManager_::setupWebServer(IPAddress ip) {
         jsonResponse += cachedCanReachInternet() ? "true" : "false";
         jsonResponse += ", \"isInAPMode\": ";
         jsonResponse += this->isInAPMode ? "true" : "false";
+        // Signal strength of the home network in dBm; 0 when the clock is not connected to one.
+        jsonResponse += ", \"rssi\": ";
+        jsonResponse += this->isConnected && !this->isInAPMode ? String(WiFi.RSSI()) : "0";
         jsonResponse += ", \"bgSource\": \"";
         jsonResponse += toString(bgSourceManager.getCurrentSourceType());
         jsonResponse += "\", \"bgSourceStatus\": \"";
         jsonResponse += bgSourceManager.getSourceStatus();
         jsonResponse += "\", \"sgv\": ";
-        auto glucoseData = bgSourceManager.getGlucoseData();
-        if (!glucoseData.empty()) {
-            jsonResponse += String(glucoseData.back().sgv);
-        } else {
-            jsonResponse += "0";
-        }
+        // This runs in the web server task, so it reads the main loop's snapshot, not the list.
+        auto latest = bgSourceManager.getLatestReading();
+        jsonResponse += String(latest.sgv);
         jsonResponse += ", \"hasRecentData\": ";
         jsonResponse +=
-            !glucoseData.empty() && glucoseData.back().getSecondsAgo() <=
-                                        60 * SettingsManager.settings.bg_data_too_old_threshold_minutes
+            !latest.isEmpty() && latest.getSecondsAgo() <=
+                                     60 * SettingsManager.settings.bg_data_too_old_threshold_minutes
                 ? "true"
                 : "false";
         jsonResponse += ", \"faceId\": \"";
@@ -705,7 +761,7 @@ void ServerManager_::stop() {
 void ServerManager_::setup() {
     WiFi.setHostname(getHostname().c_str());  // define hostname
 
-    myIP = startWifi();
+    myIP = startWifi(true);
 
     auto ipAP = IPAddress();
     ipAP.fromString(AP_IP);
@@ -715,6 +771,9 @@ void ServerManager_::setup() {
     setTimezone();
 
     isConnected = myIP != ipAP;
+    if (isConnected) {
+        startInternetProbe();
+    }
 }
 
 void ServerManager_::tick() {

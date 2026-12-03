@@ -44,7 +44,9 @@ bool BGSourceMedtrum::login() {
     const char* headerKeys[] = {"Set-Cookie"};
     client->collectHeaders(headerKeys, 1);
 
+    logNetworkAndMemoryStats("before", "Medtrum login");
     int responseCode = client->POST(body);
+    logNetworkAndMemoryStats("after", "Medtrum login");
     if (responseCode != HTTP_CODE_OK) {
         status = "login_failed";
         if (!firstConnectionSuccess) {
@@ -122,8 +124,12 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(String& username, bool& ok) {
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");
     client->addHeader("User-Agent", "okhttp/3.5.0");
     client->addHeader("Cookie", sessionCookie);
+#ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("Cookie: " + sessionCookie);
+#endif
+    logNetworkAndMemoryStats("before", "Medtrum glucose");
     int responseCode = client->GET();
+    logNetworkAndMemoryStats("after", "Medtrum glucose");
     if (responseCode != HTTP_CODE_OK) {
         status = "get_glucose_failed";
         if (!firstConnectionSuccess) {
@@ -179,7 +185,9 @@ std::list<GlucoseReading> BGSourceMedtrum::getHistory(
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");
     client->addHeader("User-Agent", "okhttp/3.5.0");
     client->addHeader("Cookie", sessionCookie);
+    logNetworkAndMemoryStats("before", "Medtrum history");
     int responseCode = client->GET();
+    logNetworkAndMemoryStats("after", "Medtrum history");
     if (responseCode != HTTP_CODE_OK) {
         status = "get_history_failed";
         if (!firstConnectionSuccess) {
@@ -219,11 +227,11 @@ std::list<GlucoseReading> BGSourceMedtrum::getHistory(
     return readings;
 }
 
-std::list<GlucoseReading> BGSourceMedtrum::updateReadings(std::list<GlucoseReading> existingReadings) {
+void BGSourceMedtrum::updateReadings(GlucoseReadings& readings) {
     // Only login if not already logged in
     if (!isLoggedIn()) {
         if (!login()) {
-            return existingReadings;
+            return;
         }
     }
 
@@ -232,13 +240,13 @@ std::list<GlucoseReading> BGSourceMedtrum::updateReadings(std::list<GlucoseReadi
     bool ok = false;
     GlucoseReading currentReading = getCurrentGlucose(username, ok);
     if (!ok) {
-        return existingReadings;
+        return;
     }
 
     // Determine if we need to fetch history
     bool needHistory = false;
-    unsigned long long lastEpoch = existingReadings.size() > 0 ? existingReadings.back().epoch : 0;
-    if (existingReadings.size() == 0 || (currentReading.epoch - lastEpoch) > 5 * 60) {
+    unsigned long long lastEpoch = readings.size() > 0 ? readings.back().epoch : 0;
+    if (readings.size() == 0 || (currentReading.epoch - lastEpoch) > 5 * 60) {
         needHistory = true;
     }
 
@@ -269,24 +277,11 @@ std::list<GlucoseReading> BGSourceMedtrum::updateReadings(std::list<GlucoseReadi
 
     newReadings.push_back(currentReading);
 
-    // Remove duplicates with existingReadings
-    newReadings.remove_if([&existingReadings](const GlucoseReading& reading) {
-        return std::find_if(
-                   existingReadings.begin(), existingReadings.end(),
-                   [&reading](const GlucoseReading& existingReading) {
-                       return existingReading.epoch == reading.epoch;
-                   }) != existingReadings.end();
-    });
-
-    if (newReadings.size() == 0) {
-        return existingReadings;
+    // Readings the clock already has are left out.
+    if (readings.addAll(newReadings) == 0) {
+        return;
     }
 
-    // Add new readings to existing
-    existingReadings.insert(existingReadings.end(), newReadings.begin(), newReadings.end());
-    existingReadings.sort(
-        [](const GlucoseReading& a, const GlucoseReading& b) { return a.epoch < b.epoch; });
     status = "connected";
     firstConnectionSuccess = true;
-    return existingReadings;
 }
