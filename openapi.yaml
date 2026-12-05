@@ -6,7 +6,8 @@ info:
     OpenAPI description of the HTTP API exposed by the clock firmware and consumed by
     the bundled web UI. The device serves this API over HTTP on port 80. Some routes
     are installed only when the corresponding glucose source is active: `/api/v1/entries`
-    is available for the API source and `/api/llu/patients` for LibreLinkUp.
+    is available for the API source and `/api/llu/patients` for LibreLinkUp. `/api/logs`
+    exists only in debug firmware builds.
 servers:
   - url: /
     description: The clock's current HTTP origin
@@ -17,6 +18,7 @@ tags:
   - name: Status
   - name: Configuration
   - name: Device control
+  - name: Firmware update
   - name: Glucose API source
   - name: LibreLinkUp
 paths:
@@ -274,7 +276,7 @@ paths:
               properties:
                 power:
                   type: string
-                  enum: [on, off]
+                  enum: ['on', 'off']
       responses:
         '200':
           description: Display power changed
@@ -339,10 +341,16 @@ paths:
                   description: Face id to show
       responses:
         '200':
-          description: Face switched
+          description: Face switch queued
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ActionStatus' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ActionStatus'
+                  - type: object
+                    required: [face]
+                    properties:
+                      face: { type: string, description: The face id that was requested. }
               example: { status: ok, face: big_text }
         '400':
           description: Invalid face id
@@ -391,8 +399,11 @@ paths:
   /api/brightness/next:
     post:
       tags: [Device control]
-      summary: Advance the brightness setting
-      description: Apply one temporary step in the same brightness cycle as a short middle-button press. Does not change persisted settings.
+      summary: Select the next brightness, like a press of the middle button
+      description: |
+        Steps through the middle button's cycle: off, min, 10 to 100, auto_linear, auto_dimmed,
+        and back to off. Like the button, the change is not saved; a long press of the middle
+        button restores the brightness configured in the settings.
       responses:
         '200':
           description: Brightness change queued
@@ -408,8 +419,8 @@ paths:
   /api/brightness/prev:
     post:
       tags: [Device control]
-      summary: Go back one brightness setting
-      description: Apply one temporary step backward in the brightness cycle. Does not change persisted settings.
+      summary: Select the previous brightness in the middle button's cycle
+      description: Steps backward through the cycle of `/api/brightness/next`. The change is not saved.
       responses:
         '200':
           description: Brightness change queued
@@ -425,27 +436,30 @@ paths:
   /api/brightness:
     get:
       tags: [Device control]
-      summary: Get the configured brightness value
-      description: "Returns the configured value in the same format accepted by POST: manual level 1-10, 100 for auto-balanced, or 101 for auto-dimmed."
+      summary: Get the current brightness
+      description: |
+        Returns the brightness the display uses now, including changes made with the button or
+        this API that are not saved. `off` while the display is dark.
       responses:
         '200':
-          description: Current configured brightness value
+          description: Current brightness
           content:
             application/json:
               schema:
                 type: object
                 required: [value]
                 properties:
-                  value:
-                    type: integer
-                    enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 101]
-              example: { value: 5 }
+                  value: { $ref: '#/components/schemas/BrightnessValue' }
+              example: { value: '40' }
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
       tags: [Device control]
-      summary: Set a specific brightness value
-      description: Set the temporary brightness mode or manual level without changing persisted settings.
+      summary: Select a brightness
+      description: |
+        Selects a step of the middle button's cycle, as if the button had been pressed until it
+        came up: `off` shows OFF and then turns the display dark. The change is not saved; a long
+        press of the middle button restores the brightness configured in the settings.
       requestBody:
         required: true
         content:
@@ -453,12 +467,9 @@ paths:
             schema:
               type: object
               required: [value]
-              additionalProperties: false
               properties:
-                value:
-                  type: integer
-                  enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 101]
-                  description: Manual level 1-10, 100 for auto-balanced, or 101 for auto-dimmed.
+                value: { $ref: '#/components/schemas/BrightnessValue' }
+            example: { value: auto_linear }
       responses:
         '200':
           description: Brightness change queued
@@ -467,7 +478,7 @@ paths:
               schema: { $ref: '#/components/schemas/ActionStatus' }
               example: { status: ok }
         '400':
-          description: Missing, non-integer, or unsupported brightness value
+          description: Missing or unknown brightness value
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorStatus' }
@@ -475,6 +486,143 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/DisplayControlUnavailable'
+
+  /api/update/start:
+    post:
+      tags: [Firmware update]
+      summary: Prepare the clock for a firmware upload
+      description: |
+        Stops the glucose data source and shows UPDATE. Poll `/api/update/status` until it
+        reports `ready`, then upload the firmware to `/api/update`. If no upload arrives in time,
+        the update fails and the clock restarts.
+      responses:
+        '202':
+          description: The clock is stopping its data source
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStarted' }
+              example: { status: ok, state: stopping }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: An update is already running, or the clock is going back to the previous version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateStarted' }
+              example: { status: error, state: receiving }
+  /api/update/status:
+    get:
+      tags: [Firmware update]
+      summary: Get the state of the firmware update
+      responses:
+        '200':
+          description: Update state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { $ref: '#/components/schemas/UpdateState' }
+                  error:
+                    type: string
+                    description: Why the update failed; only with `failed`.
+              examples:
+                ready: { value: { state: ready } }
+                failed: { value: { state: failed, error: no upload arrived } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/update:
+    post:
+      tags: [Firmware update]
+      summary: Upload and install a firmware
+      description: |
+        Accepted only after `/api/update/start` has reported `ready`. The firmware is written to the
+        slot that is not running; on success the clock shows SUCCESS and restarts into it, on
+        failure it shows FAILED and restarts into the running version. A firmware that crashes
+        before it has run for a minute is replaced by the previous one at the next start.
+      parameters:
+        - name: X-Update-Size
+          in: header
+          required: true
+          description: Size of the firmware file in bytes, without the multipart framing.
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [firmware]
+              properties:
+                firmware:
+                  type: string
+                  format: binary
+                  description: The firmware.bin of a release or debug build.
+      responses:
+        '200':
+          description: Firmware installed; the clock restarts into it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionStatus' }
+              example: { status: ok }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The update was not started first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorStatus' }
+              example: { status: error, error: start the update first }
+        '500':
+          description: The firmware could not be installed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorStatus' }
+              example: { status: error, error: this is not an NSClock firmware that supports updates }
+  /api/update/previous:
+    get:
+      tags: [Firmware update]
+      summary: Describe the firmware in the other slot
+      responses:
+        '200':
+          description: |
+            The version the clock can go back to. A version that failed to start is reported with
+            `available: false` and `failed: true`, and cannot be chosen.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: { type: boolean }
+                  failed: { type: boolean }
+                  version: { type: string }
+                  debug: { type: boolean, description: True for a debug build. }
+              examples:
+                available: { value: { available: true, failed: false, version: 1.4.0, debug: false } }
+                none: { value: { available: false } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Firmware update]
+      summary: Go back to the firmware in the other slot
+      description: The clock restarts into the previous version about a second after answering.
+      responses:
+        '200':
+          description: The clock is restarting into the previous version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionStatus' }
+              example: { status: ok }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: No previous version can be chosen, it is damaged, or an update is running
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorStatus' }
+              example: { status: error, error: no previous version }
 
   /api/llu/patients:
     get:
@@ -491,6 +639,8 @@ paths:
                 items: { $ref: '#/components/schemas/Patient' }
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
   /api/v1/entries:
     post:
       tags: [Glucose API source]
@@ -513,6 +663,8 @@ paths:
           $ref: '#/components/responses/JsonParsingError'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
     delete:
       tags: [Glucose API source]
       summary: Delete all API-source glucose readings
@@ -525,6 +677,8 @@ paths:
               schema: { $ref: '#/components/schemas/ActionStatus' }
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
 components:
   securitySchemes:
     authCookie:
@@ -544,6 +698,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorStatus' }
           example: { status: error, error: display control unavailable in AP mode }
+    SourceStopped:
+      description: The data source is stopped while a firmware update runs.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ActionStatus' }
+          example: { status: stopped }
     Unauthorized:
       description: Authentication is enabled and the request has no valid session cookie.
       content:
@@ -566,7 +726,7 @@ components:
         hasPassword: { type: boolean }
     ClockStatus:
       type: object
-      required: [isConnected, hasInternet, isInAPMode, bgSource, bgSourceStatus, sgv]
+      required: [isConnected, hasInternet, isInAPMode, rssi, bgSource, bgSourceStatus, sgv, hasRecentData, faceId, debug]
       properties:
         isConnected: { type: boolean }
         hasInternet: { type: boolean }
@@ -582,9 +742,15 @@ components:
         hasRecentData:
           type: boolean
           description: True when the latest glucose reading is within the configured staleness threshold.
+        rssi:
+          type: integer
+          description: WiFi signal strength in dBm; 0 when not connected or in setup mode.
         faceId:
           type: string
           description: Id of the currently displayed clock face.
+        debug:
+          type: boolean
+          description: True for a debug firmware build.
     ActionStatus:
       type: object
       required: [status]
@@ -596,6 +762,22 @@ components:
         - $ref: '#/components/schemas/ActionStatus'
         - type: object
           required: [error]
+    BrightnessValue:
+      type: string
+      description: |
+        A step of the middle button's brightness cycle: `off`, `min`, `10` to `100` percent in
+        steps of 10, `auto_linear` (automatic, balanced) or `auto_dimmed` (automatic, for darker
+        rooms).
+      enum: ['off', 'min', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100', 'auto_linear', 'auto_dimmed']
+    UpdateState:
+      type: string
+      enum: [idle, stopping, ready, receiving, succeeded, failed]
+    UpdateStarted:
+      type: object
+      required: [status, state]
+      properties:
+        status: { type: string }
+        state: { $ref: '#/components/schemas/UpdateState' }
     Patient:
       type: object
       required: [patientId, firstName, lastName]
@@ -730,9 +912,9 @@ components:
         face_big_text:
           type: object
           properties:
-            early_stale_color: { type: string, enum: [off, gray, blue, green, cyan, red, magenta, yellow, white] }
+            early_stale_color: { type: string, enum: ['off', gray, blue, green, cyan, red, magenta, yellow, white] }
             early_stale_minutes: { type: integer, minimum: 6, maximum: 60 }
-            age_dots: { type: string, enum: [on, off] }
+            age_dots: { type: string, enum: ['on', 'off'] }
           additionalProperties: false
         face_unicorn:
           type: object
@@ -754,7 +936,7 @@ components:
         face_big_text_dark:
           type: object
           properties:
-            age_dots: { type: string, enum: [on, off] }
+            age_dots: { type: string, enum: ['on', 'off'] }
           additionalProperties: false
         face_dragon:
           type: object

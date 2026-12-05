@@ -469,14 +469,14 @@
             "url": "{{baseUrl}}/api/brightness",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"value\": 5\n}",
+              "raw": "{\n  \"value\": \"auto_linear\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Allowed values: 1\u201310, 100 (auto balanced), 101 (auto dimmed)."
+            "description": "Allowed values: off, min, 10 to 100 in steps of 10, auto_linear, auto_dimmed. Not saved: a long press of the middle button restores the configured brightness."
           },
           "response": [],
           "event": [
@@ -496,7 +496,8 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/api/brightness/next"
+            "url": "{{baseUrl}}/api/brightness/next",
+            "description": "Steps through the middle button\u2019s cycle: off, min, 10 to 100, auto_linear, auto_dimmed. Not saved."
           },
           "response": [],
           "event": [
@@ -516,7 +517,8 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/api/brightness/prev"
+            "url": "{{baseUrl}}/api/brightness/prev",
+            "description": "Steps through the middle button\u2019s cycle: off, min, 10 to 100, auto_linear, auto_dimmed. Not saved."
           },
           "response": [],
           "event": [
@@ -589,6 +591,53 @@
               }
             },
             "description": "Destructive: restores factory settings and restarts configuration."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', () => pm.expect([200, 401]).to.include(pm.response.code))"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Firmware update",
+      "item": [
+        {
+          "name": "Get update status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/update/status",
+            "description": "State of a firmware update: idle, stopping, ready, receiving, succeeded or failed. Installing firmware is left to the settings page or scripts/ota.sh."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP status', () => pm.expect([200, 401]).to.include(pm.response.code))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Describe previous firmware",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/update/previous",
+            "description": "The version in the other firmware slot, which the settings page can go back to."
           },
           "response": [],
           "event": [

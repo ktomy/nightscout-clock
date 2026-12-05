@@ -78,7 +78,7 @@ For the web UI, keep JavaScript style consistent with the existing files in `web
 
 ## OpenAPI Specification Maintenance
 
-The OpenAPI spec (`openapi.yaml`) documents the supported HTTP API exposed by the clock firmware, including the face and brightness controls. Keep it aligned with route registrations in `src/ServerManager.cpp` and the source-specific handlers in `src/BGSourceApi.cpp` and `src/BGSourceLibreLinkUp.cpp`. Some routes are conditional: `/api/logs` exists only in DEBUG builds, `/api/v1/entries` only when the API glucose source is active, and `/api/llu/patients` only when LibreLinkUp is active. Simulated button routes are not part of the public API.
+The OpenAPI spec (`openapi.yaml`) documents the supported HTTP API exposed by the clock firmware, including the face and brightness controls. Keep it aligned with route registrations in `src/ServerManager.cpp`, `src/FirmwareUpdateManager.cpp`, and the source-specific handlers in `src/BGSourceApi.cpp` and `src/BGSourceLibreLinkUp.cpp`. Some routes are conditional: `/api/logs` exists only in DEBUG builds, `/api/v1/entries` only when the API glucose source is active, and `/api/llu/patients` only when LibreLinkUp is active. Simulated button routes are not part of the public API.
 
 Keeping this spec in sync with the implementation is important for:
 
@@ -98,7 +98,7 @@ Keeping this spec in sync with the implementation is important for:
 4. **Build validation**: Run `scripts/build.sh` to confirm the firmware compiles
 5. **Functional testing**: Once flashed, test the endpoint with `curl` or the web UI
 
-**Important**: After adding or removing an endpoint, run the full test suite (`./test/run_tests.sh`). The OpenAPI tests in `test/test_openapi.mjs` make selective assertions about the spec text, including face and brightness routes and exclusion of simulated button routes. They do not automatically compare every firmware route with the spec or fully validate the OpenAPI document, so review the relevant registrations and schemas directly.
+**Important**: After adding or removing an endpoint, run the full test suite (`./test/run_tests.sh`). `test/test_openapi.mjs` checks that the spec documents exactly the routes registered in `src/` (except the settings page's files and the captive-portal probes it lists), plus a few details of the face and brightness routes. It does not check methods, request bodies, or responses, and does not validate the OpenAPI document, so review the handlers and schemas directly.
 
 ### Removing an API Endpoint
 
@@ -111,9 +111,9 @@ Keeping this spec in sync with the implementation is important for:
 
 - **Before committing**: Run `./test/run_tests.sh` to ensure all tests pass
 - **After firmware changes**: Run `./test/run_tests.sh` and inspect the spec alongside the relevant route registrations. Use an OpenAPI parser/validator when available; the host test suite does not parse or fully validate the YAML.
-- **When in doubt**: Compare the documented paths and methods against `src/ServerManager.cpp` and the conditional source-specific registrations in `src/BGSourceApi.cpp` and `src/BGSourceLibreLinkUp.cpp`; account for build- and source-dependent routes.
+- **When in doubt**: Compare the documented methods and payloads against the handlers in `src/ServerManager.cpp`, `src/FirmwareUpdateManager.cpp`, and the conditional source-specific registrations in `src/BGSourceApi.cpp` and `src/BGSourceLibreLinkUp.cpp`; account for build- and source-dependent routes.
 
-Note: Automatic sync between firmware and spec would require build-time generation, which is outside the current workflow scope. Manual review plus the focused tests is the current approach.
+Note: The spec is written by hand; only its list of paths is checked against the firmware.
 
 ## Testing Guidelines
 

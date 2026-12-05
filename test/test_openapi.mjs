@@ -74,12 +74,31 @@ test("openapi.yaml defines POST /api/brightness/prev", () => {
   assert.match(spec, /  \/api\/brightness\/prev:\n    post:/);
 });
 
-test("openapi.yaml defines POST /api/brightness with the supported values", () => {
-  assert.match(spec, /  \/api\/brightness:[\s\S]*?\n    post:/);
-  assert.match(spec, /enum: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 101\]/);
+test("openapi.yaml names the brightness values of the middle button's cycle", () => {
+  const percents = Array.from({ length: 10 }, (_, i) => `'${(i + 1) * 10}'`);
+  const values = ["'off'", "'min'", ...percents, "'auto_linear'", "'auto_dimmed'"];
+  assert.ok(spec.includes(`enum: [${values.join(", ")}]`));
+  const brightness = spec.split("  /api/brightness:\n")[1]?.split(/\n  \//, 1)[0];
+  assert.ok(brightness, "/api/brightness should be defined");
+  assert.equal(brightness.match(/\$ref: '#\/components\/schemas\/BrightnessValue'/g)?.length, 2);
 });
 
-test("openapi.yaml defines GET /api/brightness with the supported values", () => {
-  assert.match(spec, /  \/api\/brightness:\n    get:/);
-  assert.match(spec, /summary: Get the configured brightness value/);
+// Routes the firmware registers that are not part of the API: the settings page and its files, and
+// the probes phones and computers send to detect a captive portal.
+const NOT_DOCUMENTED = new Set([
+  "/", "/index.html", "/clockemu.js", "/favicon.ico", "/hotspot-detect.html", "/generate_204",
+  "/connecttest.txt",
+]);
+
+test("openapi.yaml documents every route the firmware registers, and no other", () => {
+  const routes = new Set();
+  for (const file of fs.readdirSync(path.join(ROOT, "src")).filter((f) => f.endsWith(".cpp"))) {
+    // A path passed to a call, as route registrations do; the paths of outgoing requests are
+    // concatenated instead.
+    for (const [, route] of read(`src/${file}`).matchAll(/"(\/[\w./-]*)"\s*[,)]/g)) {
+      if (!NOT_DOCUMENTED.has(route)) routes.add(route);
+    }
+  }
+  const documented = new Set([...spec.matchAll(/^  (\/[^:\s]*):$/gm)].map((m) => m[1]));
+  assert.deepEqual([...documented].sort(), [...routes].sort());
 });
