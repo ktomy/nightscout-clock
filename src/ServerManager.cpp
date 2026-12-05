@@ -663,10 +663,13 @@ void ServerManager_::setupWebServer(IPAddress ip) {
             }
         }));
 
-    // API endpoints for face management.
+    // Face and brightness control. Like the buttons, these change only what the clock shows now:
+    // not the default face, schedule, cycling, or the brightness configured in the settings.
+    // The JSON handlers match their path exactly; by default they would also take the
+    // /next and /prev requests below that are sent with a JSON content type.
     ws->on("/api/faces", HTTP_GET, [this](AsyncWebServerRequest* request) { handleFacesGet(request); });
     ws->addHandler(new AsyncCallbackJsonWebHandler(
-        "/api/face",
+        AsyncURIMatcher::exact("/api/face"),
         [this](AsyncWebServerRequest* request, JsonVariant& json) { handleFacePost(request, json); }));
     ws->on("/api/face/next", HTTP_POST, [this](AsyncWebServerRequest* request) {
         handleFaceNextPost(request);
@@ -684,7 +687,8 @@ void ServerManager_::setupWebServer(IPAddress ip) {
         handleBrightnessGet(request);
     });
     ws->addHandler(new AsyncCallbackJsonWebHandler(
-        "/api/brightness", [this](AsyncWebServerRequest* request, JsonVariant& json) {
+        AsyncURIMatcher::exact("/api/brightness"),
+        [this](AsyncWebServerRequest* request, JsonVariant& json) {
             handleBrightnessPost(request, json);
         }));
     ws->on("/api/factory-reset", HTTP_POST, [this](AsyncWebServerRequest* request) {
