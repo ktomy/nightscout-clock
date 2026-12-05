@@ -53,7 +53,7 @@ void BGDisplayFaceRainbowMood::showAnimationFrame(
 
 void BGDisplayFaceRainbowMood::showAnimatedReading(
     const GlucoseReading& reading, bool dataIsOld) const {
-    auto bgLevel = bgDisplayManager.getGlucoseIntervals().getBGLevel(reading.sgv);
+    auto bgLevel = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     bool isFallingFast =
         (reading.trend == BG_TREND::DOUBLE_DOWN || reading.trend == BG_TREND::SINGLE_DOWN);
 

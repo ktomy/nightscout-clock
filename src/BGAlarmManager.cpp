@@ -3,6 +3,7 @@
 #include <PeripheryManager.h>
 #include <SettingsManager.h>
 
+#include "BGDisplayValueText.h"
 #include "ServerManager.h"
 #include "globals.h"
 
@@ -28,10 +29,14 @@ int debounceTicks8 = 0;
 #endif
 
 void BGAlarmManager_::setup() {
+    // Ranges hold shown values, whole mg/dL or tenths of a mmol/L, so a reading's alarm follows the
+    // value on the screen: 180 and 181 mg/dL both show 10.0 and either both alarm or neither does.
+    mmol = SettingsManager.settings.bg_units == BG_UNIT::MMOLL;
+    const auto shown = [this](int mgdl) { return toDisplayTenths(mgdl, mmol); };
     if (SettingsManager.settings.alarm_urgent_low_enabled) {
         AlarmData alarmData;
-        alarmData.bottom = 1;
-        alarmData.top = SettingsManager.settings.alarm_urgent_low_mgdl;
+        alarmData.bottom = shown(1);
+        alarmData.top = shown(SettingsManager.settings.alarm_urgent_low_mgdl);
         alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_urgent_low_snooze_minutes;
         alarmData.alertWindows = SettingsManager.settings.alarm_urgent_low_alert_windows;
         alarmData.lastAlarmTime = 0;
@@ -40,8 +45,8 @@ void BGAlarmManager_::setup() {
     }
     if (SettingsManager.settings.alarm_low_enabled) {
         AlarmData alarmData;
-        alarmData.bottom = SettingsManager.settings.alarm_urgent_low_mgdl + 1;
-        alarmData.top = SettingsManager.settings.alarm_low_mgdl - 1;
+        alarmData.bottom = shown(SettingsManager.settings.alarm_urgent_low_mgdl) + 1;
+        alarmData.top = shown(SettingsManager.settings.alarm_low_mgdl) - 1;
         alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_low_snooze_minutes;
         alarmData.alertWindows = SettingsManager.settings.alarm_low_alert_windows;
         alarmData.lastAlarmTime = 0;
@@ -50,8 +55,8 @@ void BGAlarmManager_::setup() {
     }
     if (SettingsManager.settings.alarm_high_enabled) {
         AlarmData alarmData;
-        alarmData.bottom = SettingsManager.settings.alarm_high_mgdl;
-        alarmData.top = 401;
+        alarmData.bottom = shown(SettingsManager.settings.alarm_high_mgdl);
+        alarmData.top = shown(401);
         alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_high_snooze_minutes;
         alarmData.alertWindows = SettingsManager.settings.alarm_high_alert_windows;
         alarmData.lastAlarmTime = 0;
@@ -107,7 +112,8 @@ void BGAlarmManager_::tick() {
     }
 
     for (AlarmData& alarmData : enabledAlarms) {
-        if (glucoseReading->sgv >= alarmData.bottom && glucoseReading->sgv <= alarmData.top) {
+        const int value = toDisplayTenths(glucoseReading->sgv, mmol);
+        if (value >= alarmData.bottom && value <= alarmData.top) {
 #ifdef DEBUG_ALARMS
 
             if (debounceTicks2 % 5000 == 0) {

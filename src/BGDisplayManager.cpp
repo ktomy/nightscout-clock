@@ -20,21 +20,12 @@ BGDisplayManager_& BGDisplayManager_::getInstance() {
 BGDisplayManager_& bgDisplayManager = bgDisplayManager.getInstance();
 
 void BGDisplayManager_::setup() {
-    glucoseIntervals = GlucoseIntervals();
-    /// TODO: Add urgent values to settings
-
-    glucoseIntervals.addInterval(1, SettingsManager.settings.bg_low_urgent_limit, BG_LEVEL::URGENT_LOW);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_low_urgent_limit + 1, SettingsManager.settings.bg_low_warn_limit - 1,
-        BG_LEVEL::WARNING_LOW);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_low_warn_limit, SettingsManager.settings.bg_high_warn_limit,
-        BG_LEVEL::NORMAL);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_high_warn_limit, SettingsManager.settings.bg_high_urgent_limit - 1,
-        BG_LEVEL::WARNING_HIGH);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_high_urgent_limit, 401, BG_LEVEL::URGENT_HIGH);
+    const auto& settings = SettingsManager.settings;
+    glucoseBands.urgentLow = settings.bg_low_urgent_limit;
+    glucoseBands.low = settings.bg_low_warn_limit;
+    glucoseBands.high = settings.bg_high_warn_limit;
+    glucoseBands.urgentHigh = settings.bg_high_urgent_limit;
+    glucoseBands.mmol = settings.bg_units == BG_UNIT::MMOLL;
 
     // Stable IDs identify faces; registration order only controls navigation.
     faces = {
@@ -118,7 +109,7 @@ bool BGDisplayManager_::suppressesNewAlarms() const {
     return currentFace->suppressesNewAlarms();
 }
 
-const GlucoseIntervals& BGDisplayManager_::getGlucoseIntervals() const { return glucoseIntervals; }
+const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
 
 void BGDisplayManager_::setFace(const String& id) { setFaceByIndex(findFaceIndex(id)); }
 

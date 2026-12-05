@@ -11,7 +11,7 @@ void BGDisplayFaceSimpleDark::showDarkReading(
     const GlucoseReading& reading, bool dataIsOld, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
     FONT_TYPE font) const {
     const uint16_t bandColor = getColorByBGValue(reading);
-    const auto level = bgDisplayManager.getGlucoseIntervals().getBGLevel(reading.sgv);
+    const auto level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     // An urgent number takes the urgent color, so it stays obvious even without a trend arrow.
     const bool urgent = isUrgent(level);
     const uint16_t valueColor =

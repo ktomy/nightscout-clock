@@ -36,7 +36,7 @@ RenderDecision BGDisplayFaceBigText::getRenderDecision(const RenderContext& ctx)
 // An urgent reading is never shown as late, so it keeps its glucose color.
 bool BGDisplayFaceBigText::isEarlyStale(const GlucoseReading& reading, bool dataIsOld) const {
     const auto& bigText = SettingsManager.settings.face_big_text;
-    const bool urgent = isUrgent(bgDisplayManager.getGlucoseIntervals().getBGLevel(reading.sgv));
+    const bool urgent = isUrgent(bgDisplayManager.getGlucoseBands().level(reading.sgv));
     return bigText.early_stale_enabled && !dataIsOld && !urgent &&
            reading.getSecondsAgo() >= 60 * bigText.early_stale_minutes;
 }

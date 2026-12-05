@@ -4,6 +4,8 @@
 
 #include <Arduino.h>
 
+#include "GlucoseBands.h"
+
 enum class BG_UNIT : uint8_t {
     MGDL = 0,
     MMOLL = 1,
@@ -32,15 +34,6 @@ enum class FONT_TYPE : uint8_t {
     SMALL = 0,
     MEDIUM = 1,
     LARGE = 2,
-};
-
-enum class BG_LEVEL : uint8_t {
-    INVALID = 0,
-    URGENT_LOW = 1,
-    WARNING_LOW = 2,
-    NORMAL = 3,
-    WARNING_HIGH = 4,
-    URGENT_HIGH = 5,
 };
 
 enum class BG_SOURCE : uint8_t {

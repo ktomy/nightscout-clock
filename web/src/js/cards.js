@@ -832,7 +832,7 @@ function rangesCard() {
             seg.style.width = `${(widths[i] / sum) * 100}%`
             seg.style.background = swatch(BANDS[i].color)
         })
-        normal.textContent = `${mgdlToText(form.get("low_mgdl"), units)} – ${mgdlToText(form.get("high_mgdl"), units)}`
+        normal.textContent = inRangeText(form.get("low_mgdl"), form.get("high_mgdl"), units)
     }
     drawBar()
     onChangeWhileAttached(bar, k => { if (LIMIT_KEYS.includes(k) || colorKeys.includes(k) || k === "units") drawBar() })
@@ -880,9 +880,12 @@ async function loadFromNightscout() {
         const data = res.ok ? await res.json() : null
         const t = data && data.settings && data.settings.thresholds
         if (!t) throw new Error(res.ok ? "no settings in the answer" : `HTTP ${res.status}`)
-        form.set("units", data.settings.units === "mmol" ? "mmol" : "mgdl")
-        const pairs = [["low_urgent_mgdl", t.bgLow], ["low_mgdl", t.bgTargetBottom], ["high_mgdl", t.bgTargetTop], ["high_urgent_mgdl", t.bgHigh]]
-        for (const [k, v] of pairs) if (isFinite(Number(v))) form.set(k, Math.round(Number(v)))
+        const units = data.settings.units === "mmol" ? "mmol" : "mgdl"
+        form.set("units", units)
+        // Nightscout keeps its limits on the milder side (a reading at the target top is in range, one at
+        // bgHigh is high, not urgent); the clock's limits start the next band, so each moves one step out.
+        const pairs = [["low_urgent_mgdl", t.bgLow, -1], ["low_mgdl", t.bgTargetBottom, -1], ["high_mgdl", t.bgTargetTop, 1], ["high_urgent_mgdl", t.bgHigh, 1]]
+        for (const [k, v, step] of pairs) if (isFinite(Number(v))) form.set(k, stepShown(Math.round(Number(v)), units, step))
         rerenderTab("glucose")
         toast("Blood glucose thresholds loaded from Nightscout. Save to keep them.")
     } catch (e) {

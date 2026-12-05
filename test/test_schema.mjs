@@ -10,11 +10,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The page's scripts are classic scripts sharing one scope, so load them the same way.
-const { isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, tabOfKey, textToMgdl, validateConfig } =
+const { inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, stepShown, tabOfKey, textToMgdl, validateConfig } =
     vm.runInThisContext(`(function () {
         ${read("web/src/js/util.js")}
         ${read("web/src/js/schema.js")}
-        return { isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, tabOfKey, textToMgdl, validateConfig }
+        return { inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, stepShown, tabOfKey, textToMgdl, validateConfig }
     })()`)
 
 const TZ_NAMES = new Set(["Europe/Berlin"])
@@ -70,6 +70,24 @@ test("textToMgdl converts both units and rejects other input", () => {
     assert.equal(textToMgdl("5.5", "mmol"), 99)
     assert.ok(Number.isNaN(textToMgdl("5.5", "mgdl")))
     assert.ok(Number.isNaN(textToMgdl("abc", "mmol")))
+})
+
+test("stepShown moves a limit by one shown value, 1 mg/dl or 0.1 mmol/l", () => {
+    assert.equal(stepShown(180, "mgdl", 1), 181)
+    assert.equal(stepShown(70, "mgdl", -1), 69)
+    assert.equal(stepShown(textToMgdl("10.0", "mmol"), "mmol", 1), textToMgdl("10.1", "mmol"))
+    assert.equal(stepShown(textToMgdl("3.9", "mmol"), "mmol", -1), textToMgdl("3.8", "mmol"))
+    for (let tenths = 21; tenths <= 298; tenths++) {
+        const text = (tenths / 10).toFixed(1)
+        assert.equal(mgdlToText(stepShown(textToMgdl(text, "mmol"), "mmol", 1), "mmol"), ((tenths + 1) / 10).toFixed(1))
+        assert.equal(mgdlToText(stepShown(textToMgdl(text, "mmol"), "mmol", -1), "mmol"), ((tenths - 1) / 10).toFixed(1))
+    }
+})
+
+test("inRangeText shows the readings between the low and high limits", () => {
+    assert.equal(inRangeText(70, 180, "mgdl"), "71 – 179")
+    assert.equal(inRangeText(textToMgdl("5.0", "mmol"), textToMgdl("10.1", "mmol"), "mmol"), "5.1 – 10.0")
+    assert.equal(inRangeText("", 180, "mgdl"), " – 180")
 })
 
 test("mgdlToText converts mmol/l the way Nightscout and the clock show it", () => {

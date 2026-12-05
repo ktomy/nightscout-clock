@@ -27,57 +27,6 @@
 #include "BGSource.h"
 #include "SettingsSchedule.h"
 
-struct GlucoseInterval {
-    int low_boundary;
-    int high_boundary;
-    BG_LEVEL intarval_type;
-};
-
-struct GlucoseIntervals {
-    std::vector<GlucoseInterval> intervals;  // Use a vector to store the intervals
-
-    // Method to add a GlucoseInterval to the array
-    void addInterval(int low, int high, BG_LEVEL type) { intervals.push_back({low, high, type}); }
-
-    BG_LEVEL getBGLevel(int value) const {
-        for (const GlucoseInterval& interval : intervals) {
-            if (value >= interval.low_boundary && value <= interval.high_boundary) {
-                return interval.intarval_type;
-            }
-        }
-        return BG_LEVEL::INVALID;  // Default to INVALID if not found in any interval
-    }
-
-    String toString() const {
-        String ss = "ColorIntervals:\n";
-        for (const GlucoseInterval& interval : intervals) {
-            ss += "  Low: " + String(interval.low_boundary) +
-                  ", High: " + String(interval.high_boundary) + ", Level: ";
-            switch (interval.intarval_type) {
-                case BG_LEVEL::URGENT_HIGH:
-                    ss += "URGENT_HIGH";
-                    break;
-                case BG_LEVEL::WARNING_HIGH:
-                    ss += "WARNING_HIGH";
-                    break;
-                case BG_LEVEL::NORMAL:
-                    ss += "NORMAL";
-                    break;
-                case BG_LEVEL::WARNING_LOW:
-                    ss += "WARNING_LOW";
-                    break;
-                case BG_LEVEL::URGENT_LOW:
-                    ss += "URGENT_LOW";
-                    break;
-                case BG_LEVEL::INVALID:
-                    ss += "INVALID";
-                    break;
-            }
-        }
-        return ss;
-    }
-};
-
 struct RegisteredClockFace {
     String id;
     String name;
@@ -90,7 +39,7 @@ private:
     std::vector<RegisteredClockFace> faces;
     BGDisplayFace* currentFace;
     int currentFaceIndex;
-    GlucoseIntervals glucoseIntervals;
+    GlucoseBands glucoseBands;
     bool lastRenderedDataWasOld = false;
     bool faceCycleActive = false;
     bool faceCycleTimerStarted = false;
@@ -131,7 +80,7 @@ public:
     void maybeRrefreshScreen(bool force = false);
     void showData(const GlucoseReadings& glucoseReadings);
     const GlucoseReading* getLastDisplayedGlucoseReading();
-    const GlucoseIntervals& getGlucoseIntervals() const;
+    const GlucoseBands& getGlucoseBands() const;
 
     const std::vector<RegisteredClockFace>& getFaces() const;
     String getCurrentFaceId() const;

@@ -35,7 +35,7 @@ unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() const {
 void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame) const {
     const uint16_t stale = getDataOldColor();
     const BG_LEVEL level =
-        dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseIntervals().getBGLevel(sgv);
+        dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseBands().level(sgv);
     const int quarter = dataIsOld ? 0 : getWarningQuarter(sgv, level);
 
     DisplayManager.clearMatrixPart(0, 0, AREA_WIDTH, AREA_HEIGHT);

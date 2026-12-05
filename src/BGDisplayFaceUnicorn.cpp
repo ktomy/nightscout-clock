@@ -167,20 +167,20 @@ void BGDisplayFaceUnicorn::showAnimationFrame(
 // In the outer quarter of the in-range, low or high band the color of the band beyond it mixes in; `color` is that
 // color. The middle half of a band, and the urgent bands, show one color.
 bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& color) const {
-    const auto& s = SettingsManager.settings;
+    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
     int low, high;
     BG_LEVEL below, above;
     switch (level) {
         case BG_LEVEL::WARNING_LOW:
-            low = s.bg_low_urgent_limit, high = s.bg_low_warn_limit;
+            low = bands.shown(bands.urgentLow), high = bands.shown(bands.low);
             below = BG_LEVEL::URGENT_LOW, above = BG_LEVEL::NORMAL;
             break;
         case BG_LEVEL::WARNING_HIGH:
-            low = s.bg_high_warn_limit, high = s.bg_high_urgent_limit;
+            low = bands.shown(bands.high), high = bands.shown(bands.urgentHigh);
             below = BG_LEVEL::NORMAL, above = BG_LEVEL::URGENT_HIGH;
             break;
         case BG_LEVEL::NORMAL:
-            low = s.bg_low_warn_limit, high = s.bg_high_warn_limit;
+            low = bands.shown(bands.low), high = bands.shown(bands.high);
             below = BG_LEVEL::WARNING_LOW, above = BG_LEVEL::WARNING_HIGH;
             break;
         default:
@@ -190,7 +190,7 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
     if (width <= 0) {
         return false;
     }
-    const int quarters = 4 * (sgv - low);
+    const int quarters = 4 * (bands.shown(sgv) - low);
     if (quarters < width) {
         color = getBandColor(below);
     } else if (quarters > 3 * width) {
@@ -202,7 +202,7 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
 }
 
 void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame) const {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseIntervals().getBGLevel(sgv);
+    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     const bool urgent = isUrgent(level);
     const MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;

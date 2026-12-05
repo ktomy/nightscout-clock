@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "BGDisplayManager.h"
 #include "globals.h"
 
 const uint16_t BGDisplayFace::IN_RANGE_COLORS[6] = {0xF81F, 0xE01F, 0xB19F, 0x781F, 0x401F, 0x1C9F};
@@ -51,11 +52,12 @@ uint16_t BGDisplayFace::getBandColor(BG_LEVEL level) const {
 }
 
 int BGDisplayFace::getWarningQuarter(int sgv, BG_LEVEL level) {
-    const auto& settings = SettingsManager.settings;
+    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
     const bool low = level == BG_LEVEL::WARNING_LOW;
-    const int distance = low ? settings.bg_low_warn_limit - sgv : sgv - settings.bg_high_warn_limit;
-    const int width = low ? settings.bg_low_warn_limit - settings.bg_low_urgent_limit
-                          : settings.bg_high_urgent_limit - settings.bg_high_warn_limit;
+    const int value = bands.shown(sgv);
+    const int distance = low ? bands.shown(bands.low) - value : value - bands.shown(bands.high);
+    const int width = low ? bands.shown(bands.low) - bands.shown(bands.urgentLow)
+                          : bands.shown(bands.urgentHigh) - bands.shown(bands.high);
     return width > 0 ? std::min(3, std::max(0, 4 * distance / width)) : 1;
 }
 

@@ -23,7 +23,7 @@ void BGDisplayFaceTextBase::printReading(
 }
 
 uint16_t BGDisplayFaceTextBase::getColorByBGValue(const GlucoseReading& reading) const {
-    auto bgLevel = bgDisplayManager.getGlucoseIntervals().getBGLevel(reading.sgv);
+    auto bgLevel = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     return getBandColor(bgLevel);
 }
 

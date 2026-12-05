@@ -70,7 +70,7 @@ void BGDisplayFaceDragon::drawDragon(bool dataIsOld) const {
 }
 
 void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseIntervals().getBGLevel(sgv);
+    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
     const int quarter = getWarningQuarter(sgv, level);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     // Fire rolls out one layer every two steps and flickers over twelve, so the loop is twelve steps.

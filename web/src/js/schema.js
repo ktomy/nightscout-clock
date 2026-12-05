@@ -154,9 +154,9 @@ const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed"
 const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]]
 
 const ALARMS = [
-    { t: "high", name: "High", compare: "Alert when above", defaultMelody: "high:d=4,o=5,b=125:4e7,p,4e7" },
+    { t: "high", name: "High", compare: "Alert at or above", defaultMelody: "high:d=4,o=5,b=125:4e7,p,4e7" },
     { t: "low", name: "Low", compare: "Alert when below", defaultMelody: "low:d=4,o=5,b=200:4e5,4p,4e5,4p,4e5" },
-    { t: "urgent_low", name: "Urgent Low", compare: "Alert when below", defaultMelody: "urgent_low:d=4,o=5,b=230:4e6,4p,4e6,4p,4e6,4p,4e6" },
+    { t: "urgent_low", name: "Urgent Low", compare: "Alert at or below", defaultMelody: "urgent_low:d=4,o=5,b=230:4e6,4p,4e6,4p,4e6,4p,4e6" },
 ]
 const MELODY_PRESETS = [
     ["Double beep", "doublebeep:d=8,o=6,b=180:c,p,c"],
@@ -207,6 +207,29 @@ function textToMgdl(text, units) {
     const s = String(text).trim()
     if (units === "mmol") return /^\d{1,2}(\.\d)?$/.test(s) ? Math.round(parseFloat(s) * MGDL_PER_MMOL) : NaN
     return /^\d{1,3}$/.test(s) ? parseInt(s, 10) : NaN
+}
+/**
+ * Move a stored mg/dl value by whole steps of what the clock shows: 1 mg/dl, or 0.1 mmol/l.
+ * The clock compares readings with the limits as shown, so this is the next value on the other side of a limit.
+ * @param {number} mgdl - Stored value.
+ * @param {GlucoseUnits} units - Units selected for display.
+ * @param {number} steps - Steps to move, negative to go down.
+ * @returns {number} Integer mg/dl.
+ */
+const stepShown = (mgdl, units, steps) => {
+    if (units !== "mmol") return mgdl + steps
+    return Math.round((Math.round(mgdl / MGDL_PER_MMOL * 10) + steps) / 10 * MGDL_PER_MMOL)
+}
+/**
+ * The readings shown in range, in the selected units: above the low limit and below the high limit.
+ * @param {number} low - Stored low limit; readings up to it are low.
+ * @param {number} high - Stored high limit; readings from it are high.
+ * @param {GlucoseUnits} units - Units selected for display.
+ * @returns {string}
+ */
+const inRangeText = (low, high, units) => {
+    if (!isInt(low) || !isInt(high)) return `${mgdlToText(low, units)} – ${mgdlToText(high, units)}`
+    return `${mgdlToText(stepShown(low, units, 1), units)} – ${mgdlToText(stepShown(high, units, -1), units)}`
 }
 /**
  * Convert the stored units code into the human-readable label displayed beside glucose values.

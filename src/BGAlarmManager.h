@@ -7,6 +7,7 @@
 #include <vector>
 
 struct AlarmData {
+    // The shown values that sound the alarm, both ends included: whole mg/dL or tenths of a mmol/L.
     int bottom;
     int top;
     unsigned long lastAlarmTime;
@@ -22,6 +23,7 @@ private:
     std::vector<AlarmData> enabledAlarms;
     AlarmData* activeAlarm;
     int alarmIntervalSeconds;
+    bool mmol = false;
 
 public:
     static BGAlarmManager_& getInstance();
