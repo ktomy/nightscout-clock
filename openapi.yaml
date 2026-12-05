@@ -179,19 +179,6 @@ paths:
             text/plain:
               schema:
                 type: string
-  /revision.txt:
-    get:
-      tags: [Status]
-      summary: Read the firmware source revision
-      description: Returns the full Git commit hash recorded when the LittleFS image was built.
-      security: []
-      responses:
-        '200':
-          description: Plain-text Git commit hash
-          content:
-            text/plain:
-              schema:
-                type: string
   /tzdata.json:
     get:
       tags: [Configuration]

@@ -209,26 +209,6 @@
           ]
         },
         {
-          "name": "Get firmware revision",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/revision.txt"
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Expected HTTP status', () => pm.expect([200]).to.include(pm.response.code))"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Get timezone list",
           "request": {
             "method": "GET",
