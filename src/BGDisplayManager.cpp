@@ -94,13 +94,8 @@ void BGDisplayManager_::configureActiveFaces() {
 
 const std::vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
 
-std::vector<RegisteredClockFace> BGDisplayManager_::getActiveFaces() const {
-    std::vector<RegisteredClockFace> result;
-    result.reserve(activeFaces.size());
-    for (int index : activeFaces) {
-        result.push_back(faces[index]);
-    }
-    return result;
+bool BGDisplayManager_::isFaceActive(int index) const {
+    return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
 }
 
 String BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }

@@ -386,10 +386,12 @@ void ServerManager_::handleFacesGet(AsyncWebServerRequest* request) {
 
     JsonDocument doc;
     JsonArray faces = doc.to<JsonArray>();
-    for (const RegisteredClockFace& face : bgDisplayManager.getActiveFaces()) {
+    const std::vector<RegisteredClockFace>& allFaces = bgDisplayManager.getFaces();
+    for (size_t index = 0; index < allFaces.size(); index++) {
         JsonObject item = faces.add<JsonObject>();
-        item["id"] = face.id;
-        item["name"] = face.name;
+        item["id"] = allFaces[index].id;
+        item["name"] = allFaces[index].name;
+        item["active"] = bgDisplayManager.isFaceActive(static_cast<int>(index));
     }
     String body;
     serializeJson(doc, body);

@@ -305,21 +305,30 @@ paths:
   /api/faces:
     get:
       tags: [Device control]
-      summary: List active clock faces
-      description: Returns faces in the same order used by next and previous navigation.
+      summary: List the clock faces
+      description: |
+        Returns every face the firmware has, active or not. The active faces, in this order, are the
+        ones the side buttons, `/api/face/next`, `/api/face/prev` and cycling move between; the
+        inactive ones are turned off in the settings, but `/api/face` can still show them.
       responses:
         '200':
-          description: Active faces, in navigation order
+          description: All faces, in the order the buttons move through them
           content:
             application/json:
               schema:
                 type: array
                 items:
                   type: object
-                  required: [id, name]
+                  required: [id, name, active]
                   properties:
                     id: { type: string }
                     name: { type: string }
+                    active:
+                      type: boolean
+                      description: False for a face turned off in the settings.
+              example:
+                - { id: big_text, name: Big text, active: true }
+                - { id: unicorn, name: Unicorn, active: false }
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -327,7 +336,10 @@ paths:
     post:
       tags: [Device control]
       summary: Switch the displayed clock face immediately
-      description: Temporarily switch to a specific clock face. Does not change the default face, schedule, or cycling.
+      description: |
+        Shows any face from `/api/faces`, including an inactive one. Does not change the default
+        face, schedule, or cycling. From an inactive face, the next step of the buttons or cycling
+        goes to the first active face, and a previous step to the last.
       requestBody:
         required: true
         content:

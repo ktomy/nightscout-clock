@@ -30,8 +30,10 @@ test("openapi.yaml defines POST /api/face", () => {
   assert.ok(spec.includes("    post:"));
 });
 
-test("openapi.yaml defines GET /api/faces", () => {
+test("openapi.yaml defines GET /api/faces with each face's active state", () => {
   assert.match(spec, /  \/api\/faces:\n    get:/);
+  const faces = spec.split("  /api/faces:\n")[1]?.split(/\n  \//, 1)[0];
+  assert.match(faces, /required: \[id, name, active\]/);
 });
 
 test("openapi.yaml has one definition for each face route", () => {

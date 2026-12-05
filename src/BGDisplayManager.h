@@ -84,7 +84,8 @@ public:
     const GlucoseBands& getGlucoseBands() const;
 
     const std::vector<RegisteredClockFace>& getFaces() const;
-    std::vector<RegisteredClockFace> getActiveFaces() const;
+    // Whether the buttons and cycling include the face at this index of getFaces().
+    bool isFaceActive(int index) const;
     String getCurrentFaceId() const;
     bool suppressesNewAlarms() const;
 

@@ -340,11 +340,12 @@
           ]
         },
         {
-          "name": "List active faces",
+          "name": "List faces",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/faces"
+            "url": "{{baseUrl}}/api/faces",
+            "description": "All faces, with active false for the ones turned off in the settings. Use an id as faceId for Switch face."
           },
           "response": [],
           "event": [
