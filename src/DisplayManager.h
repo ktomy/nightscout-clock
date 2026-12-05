@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "BrightnessValue.h"
 #include "enums.h"
 
 // Global Matrix variables
@@ -48,7 +49,8 @@ public:
     void selectButtonLong();
     void requestBrightnessStep();
     void requestPreviousBrightnessStep();
-    bool requestBrightnessValue(int value);
+    void requestBrightnessValue(const BrightnessValue& value);
+    BrightnessValue getBrightnessValue() const;
     void setPower(bool power);
     void setBrightness(int bri);
     uint8_t getBrightness() const { return currentBrightness; }
@@ -62,7 +64,7 @@ private:
     void startBrightnessOverlay();
     void showBrightnessOverlay();
     String brightnessOverlayText() const;
-    void applyBrightnessValue(int value);
+    void applyBrightnessValue(const BrightnessValue& value);
     void selectButtonPrevious();
 
     FONT_TYPE currentFontType = FONT_TYPE::MEDIUM;

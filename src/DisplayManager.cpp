@@ -203,27 +203,47 @@ void DisplayManager_::requestBrightnessStep() { pendingBrightnessSteps.fetch_add
 
 void DisplayManager_::requestPreviousBrightnessStep() { pendingBrightnessSteps.fetch_sub(1); }
 
-bool DisplayManager_::requestBrightnessValue(int value) {
-    if ((value < 1 || value > 10) && value != 100 && value != 101) {
-        return false;
-    }
-    pendingBrightnessValue = value;
-    return true;
+// The web server task leaves the value for tick() on the main loop as kind * 16 + level.
+void DisplayManager_::requestBrightnessValue(const BrightnessValue& value) {
+    pendingBrightnessValue = value.kind * 16 + value.level;
 }
 
-void DisplayManager_::applyBrightnessValue(int value) {
+BrightnessValue DisplayManager_::getBrightnessValue() const {
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        return {BrightnessValue::OFF, 0};
+    }
+    switch (SettingsManager.settings.brightness_mode) {
+        case BRIGHTNES_MODE::AUTO_LINEAR:
+            return {BrightnessValue::AUTO_LINEAR, 0};
+        case BRIGHTNES_MODE::AUTO_DIMMED:
+            return {BrightnessValue::AUTO_DIMMED, 0};
+        default:
+            return {BrightnessValue::MANUAL, SettingsManager.settings.brightness_level};
+    }
+}
+
+// Selects the value as if the middle button had been pressed until it came up.
+void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
+    if (value.kind == BrightnessValue::OFF) {
+        if (!MATRIX_OFF && !powerOffAfterBrightnessOverlay) {
+            powerOffAfterBrightnessOverlay = true;
+            setBrightness(MIN_BRIGHTNESS);
+            startBrightnessOverlay();
+        }
+        return;
+    }
+
     Settings& settings = SettingsManager.settings;
     if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
         setPower(true);
     }
-
-    if (value == 100) {
+    if (value.kind == BrightnessValue::AUTO_LINEAR) {
         settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
-    } else if (value == 101) {
+    } else if (value.kind == BrightnessValue::AUTO_DIMMED) {
         settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
     } else {
         settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-        settings.brightness_level = value - 1;
+        settings.brightness_level = value.level;
     }
 
     applySettings();
@@ -233,7 +253,8 @@ void DisplayManager_::applyBrightnessValue(int value) {
 void DisplayManager_::tick() {
     const int brightnessValue = pendingBrightnessValue.exchange(-1);
     if (brightnessValue >= 0) {
-        applyBrightnessValue(brightnessValue);
+        applyBrightnessValue(
+            {static_cast<BrightnessValue::Kind>(brightnessValue / 16), brightnessValue % 16});
     }
 
     int pendingSteps = pendingBrightnessSteps.exchange(0);

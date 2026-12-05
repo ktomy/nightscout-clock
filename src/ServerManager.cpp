@@ -479,14 +479,8 @@ void ServerManager_::handleBrightnessGet(AsyncWebServerRequest* request) {
         return;
     }
 
-    int value = SettingsManager.settings.brightness_level + 1;
-    if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::AUTO_LINEAR) {
-        value = 100;
-    } else if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::AUTO_DIMMED) {
-        value = 101;
-    }
-
-    request->send(200, "application/json", "{\"value\": " + String(value) + "}");
+    const std::string value = brightnessValueName(DisplayManager.getBrightnessValue());
+    request->send(200, "application/json", String("{\"value\": \"") + value.c_str() + "\"}");
 }
 
 void ServerManager_::handleBrightnessPost(AsyncWebServerRequest* request, JsonVariant& json) {
@@ -496,18 +490,16 @@ void ServerManager_::handleBrightnessPost(AsyncWebServerRequest* request, JsonVa
     if (!ensureDisplayControlAvailable(request)) {
         return;
     }
-    if (!json.is<JsonObject>() || !json.as<JsonObject>()["value"].is<int>()) {
+    BrightnessValue value;
+    if (!json.is<JsonObject>() || !json.as<JsonObject>()["value"].is<const char*>() ||
+        !parseBrightnessValue(json.as<JsonObject>()["value"].as<const char*>(), value)) {
         request->send(
-            400, "application/json", "{\"status\": \"error\", \"error\": \"value must be an integer\"}");
+            400, "application/json",
+            "{\"status\": \"error\", \"error\": \"value must be off, min, 10 to 100 in steps of 10, "
+            "auto_linear or auto_dimmed\"}");
         return;
     }
-
-    const int value = json.as<JsonObject>()["value"].as<int>();
-    if (!DisplayManager.requestBrightnessValue(value)) {
-        request->send(
-            400, "application/json", "{\"status\": \"error\", \"error\": \"invalid brightness value\"}");
-        return;
-    }
+    DisplayManager.requestBrightnessValue(value);
     request->send(200, "application/json", "{\"status\": \"ok\"}");
 }
 
