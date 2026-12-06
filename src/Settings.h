@@ -90,14 +90,17 @@ public:
     bool alarm_urgent_low_enabled;
     int alarm_urgent_low_mgdl;
     int alarm_urgent_low_snooze_minutes;
+    int alarm_urgent_low_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_urgent_low_alert_windows;
     bool alarm_low_enabled;
     int alarm_low_mgdl;
     int alarm_low_snooze_minutes;
+    int alarm_low_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_low_alert_windows;
     bool alarm_high_enabled;
     int alarm_high_mgdl;
     int alarm_high_snooze_minutes;
+    int alarm_high_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_high_alert_windows;
     String alarm_high_melody;
     String alarm_low_melody;
@@ -121,7 +124,6 @@ public:
     BigTextDarkFaceSettings face_big_text_dark;
     DragonFaceSettings face_dragon;
     bool alarm_intensive_mode;
-    int alarm_repeat_interval_seconds = 300;
     bool web_auth_enable;
     String web_auth_password;
 };

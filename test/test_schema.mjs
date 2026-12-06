@@ -10,11 +10,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The page's scripts are classic scripts sharing one scope, so load them the same way.
-const { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig } =
+const { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig } =
     vm.runInThisContext(`(function () {
         ${read("web/src/js/util.js")}
         ${read("web/src/js/schema.js")}
-        return { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig }
+        return { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig }
     })()`)
 
 const TZ_NAMES = new Set(["Europe/Berlin"])
@@ -174,6 +174,115 @@ test("a settings file takes red brightness, also in the schedule, and keeps the 
 
     const rejected = mergeSettingsFile({ brightness_level: 103, face_schedule: [row(103)] }, clock, { network: false, tzNames: TZ_NAMES })
     assert.deepEqual(rejected.kept, ["brightness_level", "face_schedule"])
+})
+
+const ALERTS = ["high", "low", "urgent_low"]
+const OFFERED_REPEATS = [60, 120, 300, 600, 900, 1200, 1800]
+const allAlertsOn = { alarm_high_enabled: true, alarm_low_enabled: true, alarm_urgent_low_enabled: true }
+
+test("each alert repeats every 5 minutes by default, and the shared repeat setting is gone", () => {
+    const factory = JSON.parse(read("data/config_initial.json"))
+    for (const t of ALERTS) assert.equal(factory[`alarm_${t}_repeat_interval_seconds`], 300)
+    assert.ok(!("alarm_repeat_interval_seconds" in factory))
+    assert.deepEqual(errorsOf(validConfig(allAlertsOn)), {})
+})
+
+test("the page, the firmware and the API offer the same repeat intervals", () => {
+    const header = read("src/BGAlarmSchedule.h")
+    const validator = header.slice(header.indexOf("isValidAlarmRepeatInterval"), header.indexOf("default:"))
+    assert.deepEqual([...validator.matchAll(/case (\d+):/g)].map(m => Number(m[1])), OFFERED_REPEATS)
+    for (const t of ALERTS) {
+        assert.match(read("openapi.yaml"), new RegExp(`alarm_${t}_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
+        assert.match(read("src/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(\\(\\*doc\\)\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
+    }
+    const config = validConfig(allAlertsOn)
+    for (const seconds of OFFERED_REPEATS) {
+        assert.deepEqual(errorsOf({ ...config, alarm_high_repeat_interval_seconds: seconds, alarm_high_snooze_interval: 0 }), {})
+    }
+})
+
+test("an enabled alert needs a repeat interval the page offers", () => {
+    for (const t of ALERTS) {
+        const key = `alarm_${t}_repeat_interval_seconds`
+        // Set after loading, which would replace them with 5 minutes.
+        assert.ok(errorsOf({ ...validConfig(allAlertsOn), [key]: 180 })[key])
+        assert.ok(errorsOf({ ...validConfig(allAlertsOn), [key]: 2 })[key])
+        assert.ok(errorsOf({ ...validConfig(allAlertsOn), [key]: "" })[key])
+        assert.deepEqual(errorsOf({ ...validConfig({ [`alarm_${t}_enabled`]: false }), [key]: 180 }), {})
+    }
+})
+
+test("snoozeCoversRepeat lets a snooze be no shorter than the repeat interval", () => {
+    assert.ok(snoozeCoversRepeat(5, 300))
+    assert.ok(snoozeCoversRepeat(30, 1800))
+    assert.ok(!snoozeCoversRepeat(5, 600))
+    assert.ok(!snoozeCoversRepeat(15, 1200))
+    // Until the next trigger outlasts any repeat interval.
+    assert.ok(snoozeCoversRepeat(0, 1800))
+    assert.ok(snoozeCoversRepeat("10", "600"))
+    assert.ok(!snoozeCoversRepeat("10", "900"))
+})
+
+test("an alert's repeat interval cannot be longer than its snooze time", () => {
+    for (const t of ALERTS) {
+        const key = `alarm_${t}_repeat_interval_seconds`, snooze = `alarm_${t}_snooze_interval`
+        const errors = errorsOf(validConfig({ ...allAlertsOn, [key]: 1200, [snooze]: 15 }))
+        assert.deepEqual(Object.keys(errors), [key])
+        assert.match(errors[key], /snooze/)
+        assert.deepEqual(errorsOf(validConfig({ ...allAlertsOn, [key]: 1200, [snooze]: 30 })), {})
+        assert.deepEqual(errorsOf(validConfig({ ...allAlertsOn, [key]: 900, [snooze]: 15 })), {})
+        assert.deepEqual(errorsOf(validConfig({ ...allAlertsOn, [key]: 1800, [snooze]: 0 })), {})
+        // Intensive mode does not use the repeat interval, and a switched-off alert is not checked.
+        assert.deepEqual(errorsOf(validConfig({ ...allAlertsOn, alarm_intensive_mode: true, [key]: 1800, [snooze]: 5 })), {})
+        assert.deepEqual(errorsOf(validConfig({ [key]: 1800, [snooze]: 5 })), {})
+    }
+})
+
+test("the issue's example, high every 20, low every 10 and urgent low every 5 minutes, is valid", () => {
+    assert.deepEqual(errorsOf(validConfig({ ...allAlertsOn,
+        alarm_high_repeat_interval_seconds: 1200, alarm_low_repeat_interval_seconds: 600, alarm_urgent_low_repeat_interval_seconds: 300 })), {})
+})
+
+test("loading reads each alert's repeat interval as a number and replaces one the page does not offer with 5 minutes", () => {
+    const loaded = normalizeLoaded({ ...JSON.parse(read("data/config_initial.json")),
+        alarm_high_repeat_interval_seconds: "1200", alarm_low_repeat_interval_seconds: 180, alarm_urgent_low_repeat_interval_seconds: undefined })
+    assert.equal(loaded.alarm_high_repeat_interval_seconds, 1200)
+    assert.equal(loaded.alarm_low_repeat_interval_seconds, 300)
+    assert.equal(loaded.alarm_urgent_low_repeat_interval_seconds, 300)
+})
+
+test("settings from before per-alert repeat intervals repeat every 5 minutes, whatever their shared interval", () => {
+    const factory = JSON.parse(read("data/config_initial.json"))
+    const old = Object.fromEntries(Object.entries(factory).filter(([k]) => !/^alarm_\w+_repeat_interval_seconds$/.test(k)))
+    const loaded = normalizeLoaded({ ...old, alarm_repeat_interval_seconds: 60 })
+    for (const t of ALERTS) assert.equal(loaded[`alarm_${t}_repeat_interval_seconds`], 300)
+    // A settings file from that version changes no repeat interval.
+    const merged = mergeSettingsFile({ alarm_repeat_interval_seconds: 60 }, validConfig(), { network: false, tzNames: TZ_NAMES })
+    assert.deepEqual(merged.kept, [])
+    for (const t of ALERTS) assert.equal(merged.config[`alarm_${t}_repeat_interval_seconds`], 300)
+})
+
+test("a settings file takes offered repeat intervals and keeps the clock's value for others", () => {
+    const clock = validConfig()
+    const merged = mergeSettingsFile({ alarm_high_repeat_interval_seconds: 1200, alarm_low_repeat_interval_seconds: 180 }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.equal(merged.config.alarm_high_repeat_interval_seconds, 1200)
+    assert.equal(merged.config.alarm_low_repeat_interval_seconds, 300)
+    assert.deepEqual(merged.kept, ["alarm_low_repeat_interval_seconds"])
+})
+
+test("a settings file's repeat interval longer than the snooze keeps the clock's value", () => {
+    const clock = validConfig({ alarm_urgent_low_snooze_interval: 15 })
+    const merged = mergeSettingsFile({ alarm_urgent_low_repeat_interval_seconds: 1800 }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.equal(merged.config.alarm_urgent_low_repeat_interval_seconds, 300)
+    assert.deepEqual(merged.kept, ["alarm_urgent_low_repeat_interval_seconds"])
+
+    const withSnooze = mergeSettingsFile({ alarm_urgent_low_repeat_interval_seconds: 1800, alarm_urgent_low_snooze_interval: 30 }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.equal(withSnooze.config.alarm_urgent_low_repeat_interval_seconds, 1800)
+    assert.deepEqual(withSnooze.kept, [])
+})
+
+test("the repeat intervals are on the alarms tab", () => {
+    for (const t of ALERTS) assert.equal(tabOfKey(`alarm_${t}_repeat_interval_seconds`), "alarms")
 })
 
 test("versions compare by number, with missing parts as zero", () => {

@@ -147,7 +147,7 @@ const DARK_VALUE_COLORS = [["white", "White"], ["cyan", "Cyan"], ["blue", "Blue"
 const CYCLE_INTERVALS = [[10, "10 s"], [30, "30 s"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"]]
 const TIME_FORMATS = [["24", "24h"], ["12", "AM/PM"]]
 const SNOOZES = [[5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [0, "Until next trigger"]]
-const REPEATS = [[60, "1 min"], [120, "2 min"], [300, "5 min"]]
+const REPEATS = [[60, "1 minute"], [120, "2 minutes"], [300, "5 minutes"], [600, "10 minutes"], [900, "15 minutes"], [1200, "20 minutes"], [1800, "30 minutes"]]
 const WIFI_TYPES = [["wpa_psk", "WPA-PSK"], ["wpa_eap", "WPA-EAP"]]
 const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed", "Auto: for darker rooms", 101],
     ["red", "Red", 102], ["manual", "Manual", null]]
@@ -300,6 +300,9 @@ const isInt = v => Number.isInteger(v)
  * @returns {boolean}
  */
 const inOptions = (v, options) => options.some(o => String(o[0]) === String(v))
+// Whether a snooze, in minutes with 0 for until the next trigger, lasts at least as long as an alert's repeat interval in seconds:
+// a shorter snooze would bring the sound back sooner than not snoozing. The firmware stretches such a snooze to the interval.
+const snoozeCoversRepeat = (snoozeMinutes, repeatSeconds) => Number(snoozeMinutes) === 0 || Number(snoozeMinutes) * 60 >= Number(repeatSeconds)
 // The firmware's no-data time: the custom timer when it is on and 6-60, otherwise 20 minutes.
 const noDataMinutes = c => (c.custom_nodatatimer_enable && isInt(c.custom_nodatatimer) && c.custom_nodatatimer > 5 && c.custom_nodatatimer <= 60 ? c.custom_nodatatimer : 20)
 // A glucose value as typed in the selected units.
@@ -471,6 +474,13 @@ function validateConfig(c, ctx) {
         if (!c[`alarm_${a.t}_enabled`]) continue
         need(`alarm_${a.t}_value`, isGlucose(c[`alarm_${a.t}_value`], units), `${a.name} alert threshold value is required.`)
         need(`alarm_${a.t}_snooze_interval`, inOptions(c[`alarm_${a.t}_snooze_interval`], SNOOZES), `Please select ${a.name} alert snooze interval.`)
+        const snooze = c[`alarm_${a.t}_snooze_interval`], repeat = c[`alarm_${a.t}_repeat_interval_seconds`]
+        need(`alarm_${a.t}_repeat_interval_seconds`, inOptions(repeat, REPEATS), `Please select how often the ${a.name} alert repeats.`)
+        // Intensive mode repeats every 2 seconds, so any snooze is longer.
+        if (!c.alarm_intensive_mode && inOptions(snooze, SNOOZES)) {
+            need(`alarm_${a.t}_repeat_interval_seconds`, snoozeCoversRepeat(snooze, repeat),
+                "The snooze time is shorter than this, so snoozing would bring the alert back sooner. Choose a shorter repeat time or a longer snooze.")
+        }
         need(`alarm_${a.t}_melody`, isValidRtttl(c[`alarm_${a.t}_melody`]), `Enter a valid RTTTL string (e.g. ${a.defaultMelody}).`)
         const bad = (c[`alarm_${a.t}_alert_windows`] || []).find(w => !w.days || !w.from || !w.to || w.from === w.to)
         if (bad) {
@@ -519,10 +529,13 @@ function normalizeLoaded(c) {
     const num = k => {
         if (typeof out[k] === "string" && /^-?\d+$/.test(out[k].trim())) out[k] = parseInt(out[k], 10)
     }
-    ;[...LIMIT_KEYS, "brightness_level", "face_cycle_interval_seconds", "alarm_repeat_interval_seconds", "custom_nodatatimer",
-        ...ALARMS.flatMap(a => [`alarm_${a.t}_value`, `alarm_${a.t}_snooze_interval`])].forEach(num)
+    ;[...LIMIT_KEYS, "brightness_level", "face_cycle_interval_seconds", "custom_nodatatimer",
+        ...ALARMS.flatMap(a => [`alarm_${a.t}_value`, `alarm_${a.t}_snooze_interval`, `alarm_${a.t}_repeat_interval_seconds`])].forEach(num)
     if (!inOptions(out.face_cycle_interval_seconds, CYCLE_INTERVALS)) out.face_cycle_interval_seconds = 60
-    if (!inOptions(out.alarm_repeat_interval_seconds, REPEATS)) out.alarm_repeat_interval_seconds = 300
+    // The firmware reads an interval it does not offer as 5 minutes.
+    for (const a of ALARMS) {
+        if (!inOptions(out[`alarm_${a.t}_repeat_interval_seconds`], REPEATS)) out[`alarm_${a.t}_repeat_interval_seconds`] = 300
+    }
     const inactive = Array.isArray(out.inactive_faces) ? out.inactive_faces : []
     out.inactive_faces = [...new Set(inactive.filter(id => FACES.some(f => f.id === id)))]
     const active = activeFaceIds(out.inactive_faces)
@@ -556,10 +569,11 @@ const NETWORK_KEYS = ["ssid", "password", "custom_mac", "dhcp", "ip", "netmask",
 // The list the page offers for each setting that is picked from one.
 const KEY_OPTIONS = {
     data_source: SOURCES, dexcom_server: DEXCOM_SERVERS, librelinkup_region: LLU_REGIONS, units: UNITS, data_old_color: OLD_DATA_COLORS,
-    face_cycle_interval_seconds: CYCLE_INTERVALS, time_format: TIME_FORMATS, alarm_repeat_interval_seconds: REPEATS, additional_wifi_type: WIFI_TYPES,
+    face_cycle_interval_seconds: CYCLE_INTERVALS, time_format: TIME_FORMATS, additional_wifi_type: WIFI_TYPES,
     default_face: FACES.map(f => [f.id]), inactive_faces: FACES.map(f => [f.id]),
     brightness_level: [...Array.from({ length: 10 }, (_, i) => [i + 1]), ...BRIGHTNESS_MODES.filter(m => m[2] != null).map(m => [m[2]])],
     ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_snooze_interval`, SNOOZES])),
+    ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_repeat_interval_seconds`, REPEATS])),
 }
 // Alert windows, as the day buttons and time inputs write them; the clock's own list is often empty.
 const KEY_ITEMS = Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_alert_windows`,
