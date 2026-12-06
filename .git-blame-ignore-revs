@@ -9,3 +9,6 @@
 
 # Format the firmware sources with clang-format
 530b1034cab3ef0c6ed05aa3dbb3094144cc6faa
+
+# Remove trailing whitespace from the remaining text files
+5d98718a75dbe36ba40f39889e5e2c0d0350dad4

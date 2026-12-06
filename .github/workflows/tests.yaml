@@ -32,3 +32,16 @@ jobs:
           "$RUNNER_TEMP/clang-format/bin/pip" install clang-format==21.1.8
       - name: Check C++ formatting
         run: CLANG_FORMAT="$RUNNER_TEMP/clang-format/bin/clang-format" bash scripts/check_format.sh
+
+  whitespace:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Check whitespace and line endings
+        run: python3 scripts/check_whitespace.py --base "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

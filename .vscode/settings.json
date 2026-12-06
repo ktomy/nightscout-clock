@@ -63,9 +63,17 @@
     "cmake.configureOnOpen": true,
     "files.autoSave": "afterDelay",
     "files.autoSaveDelay": 500,
-    "editor.formatOnSave": true,
+    "editor.formatOnSave": false,
+    "files.eol": "\n",
+    "files.insertFinalNewline": true,
+    "files.trimFinalNewlines": true,
+    "files.trimTrailingWhitespace": true,
     "[cpp]": {
-        "editor.defaultFormatter": "ms-vscode.cpptools"
+        "editor.defaultFormatter": "ms-vscode.cpptools",
+        "editor.formatOnSave": true
+    },
+    "[markdown]": {
+        "files.trimTrailingWhitespace": true
     },
     "C_Cpp.clang_format_style": "file",
     "editor.autoIndent": "full"
