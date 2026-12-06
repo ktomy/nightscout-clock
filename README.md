@@ -4,7 +4,7 @@
 
 This is an active and developing project, new versions land every few weeks
 
-### Current version: 1.3.5
+### Current version: 1.4.0
 
 ![Build and Release](https://github.com/ktomy/nightscout-clock/actions/workflows/build_release.yml/badge.svg)
 
@@ -316,6 +316,16 @@ High, low, and urgent-low alarms each have their own threshold, snooze duration,
   - ...more... (if you are the author of a CGM data collecting app/service and you want your data to be displayed on the Nightscout Clock, please contact me)
 
 ## Changes
+
+### 1.4.0
+
+- Added firmware updates from the settings page: the **Firmware** card on the WiFi & system tab installs the version published on nsclock.app (regular or debug) or a firmware file from your phone or computer, and can go back to the version the clock ran before; the settings are kept. A clock on 1.3.5 or earlier needs one last USB install from the [installation page](https://nsclock.app/#install), which resets its settings
+- Added a safeguard for updates: a newly installed firmware that does not run for its first minute is replaced by the previous one, and the Firmware card names the build that failed and warns before it is installed again
+- Added HTTP endpoints for switching the clock face and changing the brightness the way the buttons do, for home automation and scripts, and an OpenAPI description of the clock's API; like the buttons, they change only what the clock shows now, not the saved settings, thanks [@0m4r](https://github.com/0m4r) ([#287](https://github.com/ktomy/nightscout-clock/pull/287))
+- Changed the glucose colors at the limits to match the settings page's "Low: Up to" and "High: From" labels: a reading exactly at the low or high limit now shows in the low or high color instead of as in range, and the page shows the in-range values as those between the limits, for example 4.0 – 9.9. In mmol/L, readings are compared as they are shown, so one shown value never appears in two colors. Limits loaded from Nightscout are moved one step outward so the clock's bands match Nightscout's. Alarms fire as before; their labels now say "at or above" and "at or below" ([#297](https://github.com/ktomy/nightscout-clock/issues/297))
+- Removed the Play here button from the alert sounds: it did not sound like the clock and played faster with each press; Try on clock plays the sound on the clock itself ([#291](https://github.com/ktomy/nightscout-clock/issues/291))
+- Fixed the clock staying in setup access-point mode after a WiFi outage, broadcasting the setup network and no longer syncing the time until it was restarted; it now keeps trying the WiFi network ([#296](https://github.com/ktomy/nightscout-clock/issues/296))
+- Improved the contributor tooling: every pull request is checked for C++ formatting and whitespace-only changes, `scripts/ota.sh` installs a local build over WiFi, and a fresh library install no longer breaks the clock preview build
 
 ### 1.3.5
 
