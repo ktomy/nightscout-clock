@@ -66,7 +66,7 @@ const preview = (() => {
         if (s.history === "none") return []
         const slope = s.history === "rising" ? 4 : s.history === "falling" ? -4 : 0
         const rows = []
-        for (let k = 35; k >= 0; k--) rows.push([Math.max(40, Math.min(400, Math.round(s.bg - slope * k))), s.trend, now - (s.age * 60 + k * 300)])
+        for (let k = 35; k >= 0; k--) rows.push([Math.max(39, Math.min(401, Math.round(s.bg - slope * k))), s.trend, now - (s.age * 60 + k * 300)])
         return rows
     }
 

@@ -88,7 +88,10 @@ function renderStatus(s) {
     pill("pill_source", st === "connected" ? "ok" : st === "initialized" ? "warn" : "bad", text)
     $("#pill_source").title = st ? `Clock status: ${st}` : ""
     const units = form.get("units")
-    pill("pill_reading", s.sgv ? "info" : "", s.sgv ? `${mgdlToText(s.sgv, units)} ${unitLabel(units)}` : "–")
+    // LOW and HIGH are words, not values in a unit.
+    const reading = readingText(s.sgv, units)
+    const shown = reading === "LOW" || reading === "HIGH" ? reading : `${reading} ${unitLabel(units)}`
+    pill("pill_reading", s.sgv ? "info" : "", s.sgv ? shown : "–")
     $("#clock_sub").textContent = `${ui.versions.current ? "v" + ui.versions.current + " · " : ""}${location.host} · online`
     if (s.bgSource === "LIBRELINKUP" && !wasLlu) form.setCtx("status", s.bgSource)
 }
