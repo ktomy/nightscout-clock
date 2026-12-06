@@ -22,8 +22,9 @@ inline bool isValidAlarmRepeatInterval(int seconds) {
 // How one glucose alert sounds again once it has sounded.
 struct BGAlarmTiming {
     unsigned long repeatSeconds;
-    // 0 snoozes until glucose leaves the alert ranges. A shorter snooze than the repeat interval
-    // lasts as long as the repeat interval, so snoozing never brings the sound back sooner.
+    // 0 snoozes until glucose leaves the alert ranges, or for the no-data alert until a reading arrives.
+    // A shorter snooze than the repeat interval lasts as long as the repeat interval, so snoozing never
+    // brings the sound back sooner.
     unsigned long snoozeSeconds;
 };
 
@@ -35,6 +36,28 @@ inline BGAlarmTiming makeAlarmTiming(int repeatSeconds, int snoozeMinutes, bool 
     const unsigned long repeat = intensiveMode ? ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS
                                                : static_cast<unsigned long>(repeatSeconds);
     return BGAlarmTiming{repeat, 60UL * snoozeMinutes};
+}
+
+// No alert applies.
+const int NO_ALARM = -1;
+
+// The alert that applies to the newest reading, `ageSeconds` old, or NO_ALARM. Glucose alerts come first
+// while the reading still counts as current, no older than `oldAfterSeconds`: `glucoseAlarm` is the one
+// whose range holds the reading, or NO_ALARM. Otherwise the no-data alert, `noDataAlarm` (NO_ALARM when
+// it is off), applies once the reading is older than `noDataAfterSeconds`. An alert whose alert windows
+// are all closed does not apply, and a glucose alert that does not leaves the turn to the no-data alert.
+// With no reading at all, as before the clock first reaches its data source, no alert applies and the
+// caller does not ask.
+inline int chooseAlarm(
+    long ageSeconds, long oldAfterSeconds, int glucoseAlarm, bool glucoseWindowOpen, int noDataAlarm,
+    long noDataAfterSeconds, bool noDataWindowOpen) {
+    if (ageSeconds <= oldAfterSeconds && glucoseAlarm != NO_ALARM && glucoseWindowOpen) {
+        return glucoseAlarm;
+    }
+    if (noDataAlarm != NO_ALARM && ageSeconds > noDataAfterSeconds && noDataWindowOpen) {
+        return noDataAlarm;
+    }
+    return NO_ALARM;
 }
 
 // Decides when the alerts sound, given the alert whose range holds each reading. Times are in seconds.

@@ -21,7 +21,7 @@ _Nightscout Clock (or NSClock) is an open-source product aimed at helping caregi
 - Supports mg/dl and mmol/l
 - 10 minutes setup through web browser
 - Configurable low/high limits
-- Audible alarms in case the blood sugar is too low or too high
+- Audible alarms in case the blood sugar is too low or too high, or no new data arrives
 - Automatic brightness adjustment
 - Marks stale readings with a configurable color and a cross instead of the trend arrow
 - Daily face and brightness schedules, or automatic cycling through your chosen faces
@@ -227,7 +227,7 @@ Connect your data source and configure glucose units, range limits, and colors.
 
 #### Alarms
 
-Configure high, low, and urgent-low alarms, including sounds, snooze durations, alert windows, and repeat behavior.
+Configure high, low, urgent-low and no-data alarms, including sounds, snooze durations, alert windows, and repeat behavior.
 
 <img alt="Alarms tab: high, low and urgent-low alarms and repeat settings" src="docs/images/web-ui-alarms.png" />
 
@@ -246,8 +246,9 @@ The **Low battery alert** switch, off by default, makes the clock beep every two
 High, low, and urgent-low alarms each have their own threshold, repeat interval, snooze duration, sound, and optional alert windows in the Web UI.
 
 - Choose one or more alert windows by weekday and start/end time. With no windows, an enabled alarm can sound at any time. Windows use the clock's configured timezone; an overnight window starts on the selected weekday and continues into the next morning. If the clock has not obtained the time yet, it allows alarms regardless of their windows.
-- Set how often each alarm repeats until snoozed: every 1, 2, 5 (default), 10, 15, 20, or 30 minutes. The snooze must be at least as long as the repeat interval, so snoozing never brings the alarm back sooner. Intensive mode overrides the repeat intervals of all alarms and repeats every 2 seconds.
+- Set how often each alarm repeats until snoozed: every 1, 2, 5 (default; 10 for the no-data alarm), 10, 15, 20, or 30 minutes. The snooze must be at least as long as the repeat interval, so snoozing never brings the alarm back sooner. Intensive mode overrides the repeat intervals of the high, low and urgent-low alarms and repeats them every 2 seconds; the no-data alarm keeps its own repeat interval.
 - When glucose moves from one alarm's range into another's, for example from low to urgent low or back, the new alarm sounds at once with its own repeat interval and snooze, even if the previous one was snoozed.
+- The optional **No data** alarm, off by default, sounds when no new reading has arrived for 10, 15, 20 (default), 30, 45 or 60 minutes, for example when the phone or uploader loses its connection or the clock loses WiFi, and stops when a new reading arrives. Until the clock shows the last reading as old (20 minutes, or **Show data as old after** on the Display tab), a high or low alarm for that reading sounds instead. Nothing sounds before the clock's first reading after it starts, so a clock that cannot reach its data source after a restart stays quiet. Its snooze lasts 10, 20 (default), 30, 60 or 120 minutes, or until data returns.
 - Choose the default sound, one of six sound presets, or a custom RTTTL melody. The **Try** button plays the current melody on the clock without saving, even if that alarm is disabled.
 
 ### Features (technical stuff, feel free to ignore)

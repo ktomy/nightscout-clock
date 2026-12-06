@@ -906,6 +906,12 @@ components:
         alarm_high_melody: { type: string }
         alarm_low_melody: { type: string }
         alarm_urgent_low_melody: { type: string }
+        alarm_no_data_enabled: { type: boolean }
+        alarm_no_data_minutes: { type: integer, enum: [10, 15, 20, 30, 45, 60], description: 'Minutes without a new reading before the no-data alert sounds.' }
+        alarm_no_data_snooze_interval: { type: integer, enum: [10, 20, 30, 60, 120, 0], description: 'Minutes; 0 snoozes until a new reading arrives.' }
+        alarm_no_data_repeat_interval_seconds: { type: integer, enum: [60, 120, 300, 600, 900, 1200, 1800] }
+        alarm_no_data_alert_windows: { type: array, items: { $ref: '#/components/schemas/AlertWindow' } }
+        alarm_no_data_melody: { type: string }
         alarm_intensive_mode: { type: boolean }
         librelinkup_email: { type: string, format: email, writeOnly: true }
         librelinkup_password: { type: string, writeOnly: true }

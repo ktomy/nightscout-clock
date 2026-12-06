@@ -347,3 +347,71 @@ test("the firmware's marker matches the one the page looks for", () => {
     assert.match(source, /#define MARKER_PREFIX "NSCLOCK-OTA-1:"/)
     assert.match(read("web/src/js/schema.js"), /const FIRMWARE_MARKER = "NSCLOCK-OTA-1:"/)
 })
+
+test("the no-data alert is off by default, and its factory times are valid", () => {
+    const factory = JSON.parse(read("data/config_initial.json"))
+    assert.equal(factory.alarm_no_data_enabled, false)
+    assert.equal(factory.alarm_no_data_minutes, 20)
+    assert.equal(factory.alarm_no_data_repeat_interval_seconds, 600)
+    assert.equal(factory.alarm_no_data_snooze_interval, 20)
+    assert.ok(isValidRtttl(factory.alarm_no_data_melody))
+    assert.deepEqual(errorsOf(validConfig({ alarm_no_data_enabled: true })), {})
+    assert.equal(tabOfKey("alarm_no_data_minutes"), "alarms")
+})
+
+test("the no-data alert offers 10 to 60 minutes without a reading", () => {
+    for (const minutes of [10, 15, 20, 30, 45, 60]) {
+        assert.deepEqual(errorsOf(validConfig({ alarm_no_data_enabled: true, alarm_no_data_minutes: minutes })), {})
+    }
+    for (const minutes of [0, 5, 9, 25, 90, ""]) {
+        assert.ok(errorsOf(validConfig({ alarm_no_data_enabled: true, alarm_no_data_minutes: minutes })).alarm_no_data_minutes)
+    }
+    // A switched-off alert is not checked.
+    assert.deepEqual(errorsOf(validConfig({ alarm_no_data_minutes: 5 })), {})
+})
+
+test("the no-data alert snoozes for 10 minutes to 2 hours or until data returns", () => {
+    const on = { alarm_no_data_enabled: true, alarm_no_data_repeat_interval_seconds: 600 }
+    for (const snooze of [10, 20, 30, 60, 120, 0]) {
+        assert.deepEqual(errorsOf(validConfig({ ...on, alarm_no_data_snooze_interval: snooze })), {})
+    }
+    for (const snooze of [5, 15]) {
+        assert.ok(errorsOf(validConfig({ ...on, alarm_no_data_snooze_interval: snooze })).alarm_no_data_snooze_interval)
+    }
+    // Every repeat interval is offered, as long as the snooze covers it.
+    for (const seconds of OFFERED_REPEATS) {
+        assert.deepEqual(errorsOf(validConfig({ ...on, alarm_no_data_repeat_interval_seconds: seconds, alarm_no_data_snooze_interval: 0 })), {})
+    }
+    const errors = errorsOf(validConfig({ ...on, alarm_no_data_repeat_interval_seconds: 1800, alarm_no_data_snooze_interval: 20 }))
+    assert.deepEqual(Object.keys(errors), ["alarm_no_data_repeat_interval_seconds"])
+})
+
+test("a settings file takes the no-data alert's offered times and keeps the clock's value for others", () => {
+    const clock = validConfig()
+    const merged = mergeSettingsFile({ alarm_no_data_minutes: 45, alarm_no_data_snooze_interval: 15 }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.equal(merged.config.alarm_no_data_minutes, 45)
+    assert.equal(merged.config.alarm_no_data_snooze_interval, 20)
+    assert.deepEqual(merged.kept, ["alarm_no_data_snooze_interval"])
+    const loaded = normalizeLoaded({ ...clock, alarm_no_data_minutes: "30" })
+    assert.equal(loaded.alarm_no_data_minutes, 30)
+})
+
+test("the firmware reads the no-data alert's settings", () => {
+    const manager = read("src/SettingsManager.cpp")
+    for (const key of ["enabled", "minutes", "snooze_interval", "repeat_interval_seconds", "melody"]) {
+        assert.match(manager, new RegExp(`\\(\\*doc\\)\\["alarm_no_data_${key}"\\]`))
+    }
+    assert.match(manager, /readAlertWindows\(\(\*doc\)\["alarm_no_data_alert_windows"\]\)/)
+    assert.match(read("openapi.yaml"), new RegExp(`alarm_no_data_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
+})
+
+test("intensive mode leaves the no-data alert's repeat interval in force", () => {
+    const on = { alarm_no_data_enabled: true, alarm_intensive_mode: true }
+    // The snooze still has to cover the repeat interval, which intensive mode does not replace.
+    const errors = errorsOf(validConfig({ ...on, alarm_no_data_repeat_interval_seconds: 1800, alarm_no_data_snooze_interval: 20 }))
+    assert.deepEqual(Object.keys(errors), ["alarm_no_data_repeat_interval_seconds"])
+    assert.deepEqual(errorsOf(validConfig({ ...on, alarm_no_data_repeat_interval_seconds: 1800, alarm_no_data_snooze_interval: 30 })), {})
+    // A glucose alert's repeat interval is not used in intensive mode.
+    assert.deepEqual(errorsOf(validConfig({ ...on, alarm_low_enabled: true, alarm_low_repeat_interval_seconds: 1800, alarm_low_snooze_interval: 5 })), {})
+    assert.match(read("src/BGAlarmManager.cpp"), /alarm_no_data_snooze_minutes, false\)/)
+})
