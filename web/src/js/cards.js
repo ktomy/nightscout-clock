@@ -974,16 +974,12 @@ function alarmCard(a) {
                 toast(ok ? "You should hear the alert playing." : "Could not play the alert.", ok ? "ok" : "bad")
             } catch (e) { toast(e.message, "bad") }
         } }, icon("speaker"), "Try on clock")
-        const tryHere = el("button.btn.sm.ghost", { type: "button", dataset: { alwaysOn: "1" }, onclick: () => {
-            if (!isValidRtttl(melody.value)) return toast("Please enter a valid RTTTL melody before testing.", "warn")
-            if (!preview.playMelody(melody.value.trim())) toast("The preview is still loading.", "warn")
-        } }, icon("play"), "Play here")
 
         return el("div.stack.alarm-body",
             el("div.grid",
                 field(key("value"), a.compare, numberInput(key("value"), { units })),
                 field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), SNOOZES, { numeric: true }))),
-            field(key("melody"), "Alert sound", el("div.stack", el("div.row", preset, tryIt, tryHere), melody), "Choose a sound or enter a custom RTTTL melody."),
+            field(key("melody"), "Alert sound", el("div.stack", el("div.row", preset, tryIt), melody), "Choose a sound or enter a custom RTTTL melody."),
             alertWindows(a))
     })
     fs.append(body)

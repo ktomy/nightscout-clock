@@ -140,7 +140,4 @@ EMSCRIPTEN_KEEPALIVE const char* emu_drain_tones() {
     json = emuDrainTones();
     return json.c_str();
 }
-
-// What /api/alarm does with a melody.
-EMSCRIPTEN_KEEPALIVE void emu_play_rtttl(const char* rtttl) { PeripheryManager.playRTTTLString(rtttl); }
 }

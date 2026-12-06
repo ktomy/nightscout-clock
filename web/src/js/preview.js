@@ -283,19 +283,6 @@ const preview = (() => {
             refresh()
         },
         setSound(on) { sound = on },
-        // What the clock plays for "Try on clock", through the firmware's own melody code.
-        playMelody(rtttl) {
-            if (!main) return false
-            main.ccall("emu_play_rtttl", null, ["string"], [rtttl])
-            const started = performance.now()
-            const pump = () => {
-                main._emu_loop(50)
-                playTones(takeNewTones(main))
-                if (performance.now() - started < 8000) setTimeout(pump, 50)
-            }
-            pump()
-            return true
-        },
         get faceCount() { return faceIds.length },
         hasFace(id) { return faceIds.includes(id) },
         stats() { return main ? stats(main) : null },
