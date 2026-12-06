@@ -198,6 +198,13 @@ const mgdlToText = (mgdl, units) => {
     return units === "mmol" ? (Math.round(Number(mgdl) / MGDL_PER_MMOL * 10) / 10).toFixed(1) : String(Math.round(Number(mgdl)))
 }
 /**
+ * A reading as the clock shows it: LOW at 39 mg/dl and HIGH above 400, as Nightscout does, otherwise its value.
+ * @param {number} mgdl - Reading in mg/dl.
+ * @param {GlucoseUnits} units - Units selected for display.
+ * @returns {string}
+ */
+const readingText = (mgdl, units) => mgdl === 39 ? "LOW" : mgdl > 400 ? "HIGH" : mgdlToText(mgdl, units)
+/**
  * Parse input in the selected glucose units into integer mg/dl; return NaN for unsupported formats.
  * @param {string} text - User-entered glucose value.
  * @param {GlucoseUnits} units - Units used by the input.

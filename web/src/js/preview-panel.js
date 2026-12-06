@@ -32,7 +32,7 @@ function wirePreview(settings) {
     }
     const push = () => {
         const minutes = age.value === "stale" ? noDataMinutes(settings.saveJson()) + 1 : age.value === "none" ? 1 : Number(age.value)
-        bgOut.textContent = mgdlToText(Number(bg.value), settings.get("units"))
+        bgOut.textContent = readingText(Number(bg.value), settings.get("units"))
         const history = age.value === "none" ? "none" : trend < 4 ? "rising" : trend > 4 ? "falling" : "steady"
         preview.setScenario({ bg: Number(bg.value), trend, age: minutes, history })
     }
@@ -45,7 +45,7 @@ function wirePreview(settings) {
 
     // A strip in the range colors under the glucose slider, so you can see where the limits fall.
     const drawBands = () => {
-        const min = 40, max = 400
+        const min = 39, max = 401
         const lim = LIMIT_KEYS.map(k => settings.get(k))
         if (!lim.every(isInt) || !lim.every((v, i) => i === 0 || lim[i - 1] < v)) return $("#sim_bg_bands").replaceChildren()
         const edges = [min, ...lim.map(v => Math.min(max, Math.max(min, v))), max]

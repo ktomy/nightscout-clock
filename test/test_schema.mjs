@@ -10,11 +10,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The page's scripts are classic scripts sharing one scope, so load them the same way.
-const { compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, stepShown, tabOfKey, textToMgdl, validateConfig } =
+const { compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig } =
     vm.runInThisContext(`(function () {
         ${read("web/src/js/util.js")}
         ${read("web/src/js/schema.js")}
-        return { compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, stepShown, tabOfKey, textToMgdl, validateConfig }
+        return { compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig }
     })()`)
 
 const TZ_NAMES = new Set(["Europe/Berlin"])
@@ -88,6 +88,18 @@ test("inRangeText shows the readings between the low and high limits", () => {
     assert.equal(inRangeText(70, 180, "mgdl"), "71 – 179")
     assert.equal(inRangeText(textToMgdl("5.0", "mmol"), textToMgdl("10.1", "mmol"), "mmol"), "5.1 – 10.0")
     assert.equal(inRangeText("", 180, "mgdl"), " – 180")
+})
+
+test("readingText shows the sensor limits as LOW and HIGH, as the clock does", () => {
+    for (const units of ["mgdl", "mmol"]) {
+        assert.equal(readingText(39, units), "LOW")
+        assert.equal(readingText(401, units), "HIGH")
+        assert.equal(readingText(450, units), "HIGH")
+    }
+    assert.equal(readingText(38, "mgdl"), "38")
+    assert.equal(readingText(400, "mgdl"), "400")
+    assert.equal(readingText(400, "mmol"), "22.2")
+    assert.equal(readingText(40, "mmol"), "2.2")
 })
 
 test("mgdlToText converts mmol/l the way Nightscout and the clock show it", () => {
