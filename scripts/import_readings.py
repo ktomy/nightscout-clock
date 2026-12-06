@@ -51,16 +51,16 @@ def convert_to_entries(readings):
     """Convert CSV readings to API format"""
     now = datetime.now()
     entries = []
-    
+
     for reading in readings:
         # Get seconds ago value
         seconds_ago = int(reading.get("Seconds Ago", 0))
         entry_time = now - timedelta(seconds=seconds_ago)
-        
+
         # Get trend value
         trend_text = reading.get("Trend", "Flat")
         trend_value = TREND_MAPPING.get(trend_text, 4)  # Default to Flat (4) if not found
-        
+
         entry = {
             "dateString": entry_time.strftime("%Y-%m-%dT%H:%M:%S"),
             "date": int(entry_time.timestamp()) * 1000,
@@ -69,7 +69,7 @@ def convert_to_entries(readings):
             "direction": trend_text
         }
         entries.append(entry)
-    
+
     return entries
 
 def clear_readings():
@@ -77,7 +77,7 @@ def clear_readings():
     try:
         print(f"Clearing all readings from {NSCLOCK_URL + API_ENDPOINT}")
         response = requests.delete(NSCLOCK_URL + API_ENDPOINT, timeout=5)
-        
+
         if response.status_code == 200:
             print("Data cleared successfully")
             return True
@@ -95,9 +95,9 @@ def send_readings(entries):
         print(f"Sending {len(entries)} readings to {NSCLOCK_URL + API_ENDPOINT}")
         for entry in entries:
             print(f"  - sgv: {entry['sgv']}, dateString: {entry['dateString']}, trend: {entry['direction']}")
-        
+
         response = requests.post(NSCLOCK_URL + API_ENDPOINT, json=entries, headers=HEADERS, timeout=5)
-        
+
         if response.status_code == 200:
             print("Data sent successfully")
             return True
@@ -117,13 +117,13 @@ def main():
     parser.add_argument('--clear', '-c', action='store_true', help='Clear existing readings before import')
     parser.add_argument('--delete-only', '-d', action='store_true', help='Only delete existing readings, do not import')
     parser.add_argument('--url', help="The clock's address (default: the address in .local_clock_ip)")
-    
+
     args = parser.parse_args()
     NSCLOCK_URL = resolve_clock_url(args.url)
     if NSCLOCK_URL is None:
         print("ERROR: No clock address: create .local_clock_ip or pass --url.", file=sys.stderr)
         sys.exit(2)
-    
+
     # If --delete-only is specified, just clear the readings and exit
     if args.delete_only:
         if clear_readings():
@@ -132,30 +132,30 @@ def main():
         else:
             print("Failed to clear readings")
             sys.exit(1)
-    
+
     # Make sure we have a file path if not in delete-only mode
     if not args.file_path:
         parser.print_help()
         sys.exit(1)
-    
+
     # Clear existing readings if requested
     if args.clear:
         if not clear_readings():
             print("Failed to clear existing readings")
             sys.exit(1)
-    
+
     # Read CSV data
     readings = read_csv_data(args.file_path)
-    
+
     if not readings:
         print("No readings found in the CSV file")
         sys.exit(1)
-        
+
     print(f"Found {len(readings)} readings in the CSV file")
-    
+
     # Convert to entries format
     entries = convert_to_entries(readings)
-    
+
     # Send readings to NSClock API
     if send_readings(entries):
         print("Process completed successfully")

@@ -14,7 +14,7 @@ header = {
 url = 'https://easyview.medtrum.eu/mobile/ajax/login'
 data = {
     'apptype': 'Follow',
-    'user_name': username, 
+    'user_name': username,
     'password': password,
     'platform': 'google',
     'user_type': 'M',
@@ -136,5 +136,3 @@ for entry in r3.json().get('data', []):
         glucosemgdl = glucose
         units = "mgdl"
     print(f'Time (UTC): {timestamp}, Glucose: {glucosemgdl} mg/dL ({glucose} {units})')
-
-
