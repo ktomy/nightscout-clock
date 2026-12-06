@@ -39,7 +39,8 @@ static void testMgdlLimitsStartTheirBand() {
     assert(bands.level(401) == BG_LEVEL::URGENT_HIGH);
     assert(bands.level(1) == BG_LEVEL::URGENT_LOW);
     assert(bands.level(0) == BG_LEVEL::INVALID);
-    assert(bands.level(402) == BG_LEVEL::INVALID);
+    assert(bands.level(402) == BG_LEVEL::URGENT_HIGH);
+    assert(bands.level(450) == BG_LEVEL::URGENT_HIGH);
 }
 
 // Every reading the clock shows as the same mmol/L value is in the same band.

@@ -18,7 +18,8 @@ enum class BG_LEVEL : uint8_t {
 
 // The glucose limits from the settings, in mg/dL, and the band a reading falls in. The settings page
 // labels them: urgent low up to `urgentLow`, low up to `low`, high from `high`, urgent high from
-// `urgentHigh`; in range is between low and high.
+// `urgentHigh`; in range is between low and high. Urgent high has no upper end: a sensor past its
+// range still reads urgent high.
 //
 // Readings and limits are compared as the clock shows them: whole mg/dL, or tenths of a mmol/L. Two
 // mg/dL values can show as the same mmol/L value (180 and 181 both show 10.0), and both then get the
@@ -34,7 +35,7 @@ struct GlucoseBands {
     int shown(int mgdl) const { return toDisplayTenths(mgdl, mmol); }
 
     BG_LEVEL level(int sgv) const {
-        if (sgv < 1 || sgv > 401) {
+        if (sgv < 1) {
             return BG_LEVEL::INVALID;
         }
         const int value = shown(sgv);
