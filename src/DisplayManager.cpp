@@ -199,7 +199,74 @@ void DisplayManager_::showBrightnessOverlay() {
     update();
 }
 
+void DisplayManager_::requestBrightnessStep() { pendingBrightnessSteps.fetch_add(1); }
+
+void DisplayManager_::requestPreviousBrightnessStep() { pendingBrightnessSteps.fetch_sub(1); }
+
+// The web server task leaves the value for tick() on the main loop as kind * 16 + level.
+void DisplayManager_::requestBrightnessValue(const BrightnessValue& value) {
+    pendingBrightnessValue = value.kind * 16 + value.level;
+}
+
+BrightnessValue DisplayManager_::getBrightnessValue() const {
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        return {BrightnessValue::OFF, 0};
+    }
+    switch (SettingsManager.settings.brightness_mode) {
+        case BRIGHTNES_MODE::AUTO_LINEAR:
+            return {BrightnessValue::AUTO_LINEAR, 0};
+        case BRIGHTNES_MODE::AUTO_DIMMED:
+            return {BrightnessValue::AUTO_DIMMED, 0};
+        default:
+            return {BrightnessValue::MANUAL, SettingsManager.settings.brightness_level};
+    }
+}
+
+// Selects the value as if the middle button had been pressed until it came up.
+void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
+    if (value.kind == BrightnessValue::OFF) {
+        if (!MATRIX_OFF && !powerOffAfterBrightnessOverlay) {
+            powerOffAfterBrightnessOverlay = true;
+            setBrightness(MIN_BRIGHTNESS);
+            startBrightnessOverlay();
+        }
+        return;
+    }
+
+    Settings& settings = SettingsManager.settings;
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        setPower(true);
+    }
+    if (value.kind == BrightnessValue::AUTO_LINEAR) {
+        settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
+    } else if (value.kind == BrightnessValue::AUTO_DIMMED) {
+        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+    } else {
+        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+        settings.brightness_level = value.level;
+    }
+
+    applySettings();
+    startBrightnessOverlay();
+}
+
 void DisplayManager_::tick() {
+    const int brightnessValue = pendingBrightnessValue.exchange(-1);
+    if (brightnessValue >= 0) {
+        applyBrightnessValue(
+            {static_cast<BrightnessValue::Kind>(brightnessValue / 16), brightnessValue % 16});
+    }
+
+    int pendingSteps = pendingBrightnessSteps.exchange(0);
+    while (pendingSteps > 0) {
+        selectButton();
+        pendingSteps--;
+    }
+    while (pendingSteps < 0) {
+        selectButtonPrevious();
+        pendingSteps++;
+    }
+
     if (brightnessOverlayActive) {
         showBrightnessOverlay();
     }
@@ -453,6 +520,40 @@ void DisplayManager_::selectButton() {
                 // Show "OFF" at the lowest brightness, then go dark when the overlay ends.
                 powerOffAfterBrightnessOverlay = true;
                 setBrightness(MIN_BRIGHTNESS);
+                break;
+        }
+    }
+
+    applySettings();
+    startBrightnessOverlay();
+}
+
+void DisplayManager_::selectButtonPrevious() {
+    Settings& settings = SettingsManager.settings;
+
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+        if (MATRIX_OFF) {
+            setPower(true);
+        } else {
+            powerOffAfterBrightnessOverlay = false;
+        }
+    } else {
+        switch (settings.brightness_mode) {
+            case BRIGHTNES_MODE::MANUAL:
+                if (settings.brightness_level > 0) {
+                    settings.brightness_level--;
+                } else {
+                    powerOffAfterBrightnessOverlay = true;
+                    setBrightness(MIN_BRIGHTNESS);
+                }
+                break;
+            case BRIGHTNES_MODE::AUTO_LINEAR:
+                settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+                settings.brightness_level = 10;
+                break;
+            case BRIGHTNES_MODE::AUTO_DIMMED:
+                settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
                 break;
         }
     }

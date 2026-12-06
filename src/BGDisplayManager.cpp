@@ -94,6 +94,10 @@ void BGDisplayManager_::configureActiveFaces() {
 
 const std::vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
 
+bool BGDisplayManager_::isFaceActive(int index) const {
+    return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
+}
+
 String BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
 
 int BGDisplayManager_::findFaceIndex(const String& id) const {
@@ -122,6 +126,10 @@ bool BGDisplayManager_::requestFace(const String& id) {
     pendingFaceIndex = index;
     return true;
 }
+
+void BGDisplayManager_::requestNextFace() { pendingFaceSteps.fetch_add(1); }
+
+void BGDisplayManager_::requestPreviousFace() { pendingFaceSteps.fetch_sub(1); }
 
 void BGDisplayManager_::setFaceByIndex(int index) {
     if (index < 0 || static_cast<size_t>(index) >= faces.size()) {
@@ -225,6 +233,15 @@ void BGDisplayManager_::tick() {
     const int requestedFace = pendingFaceIndex.exchange(-1);
     if (requestedFace >= 0) {
         setFaceByIndex(requestedFace);
+    }
+    int requestedFaceSteps = pendingFaceSteps.exchange(0);
+    while (requestedFaceSteps > 0) {
+        showNextFace();
+        requestedFaceSteps--;
+    }
+    while (requestedFaceSteps < 0) {
+        showPreviousFace();
+        requestedFaceSteps++;
     }
     if (!MATRIX_OFF && currentFace->needsFrequentRefresh()) {
         unsigned long now = millis();

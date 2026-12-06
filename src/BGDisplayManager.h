@@ -59,6 +59,7 @@ private:
     unsigned long surpriseStartMs = 0;
     // Face asked for by the web server task, applied by tick() on the main loop; -1 means none.
     std::atomic<int> pendingFaceIndex{-1};
+    std::atomic<int> pendingFaceSteps{0};
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
     int findFaceIndex(const String& id) const;
@@ -83,11 +84,15 @@ public:
     const GlucoseBands& getGlucoseBands() const;
 
     const std::vector<RegisteredClockFace>& getFaces() const;
+    // Whether the buttons and cycling include the face at this index of getFaces().
+    bool isFaceActive(int index) const;
     String getCurrentFaceId() const;
     bool suppressesNewAlarms() const;
 
     void setFace(const String& id);
     bool requestFace(const String& id);
+    void requestNextFace();
+    void requestPreviousFace();
     void showNextFace();
     void showPreviousFace();
 
