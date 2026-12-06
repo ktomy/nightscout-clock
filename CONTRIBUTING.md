@@ -7,6 +7,7 @@ Contributions are welcomed. I will look into all the pull requests and will most
 - Fork `ktomy/nightscout-clock` directly and open your pull request from that fork. Pull requests from a fork of another fork will not be accepted.
 - Keep each pull request to a single feature or fix. Pull requests that bundle several features will not be accepted, because a pull request that adds or changes multiple things is hard to review. Split the work into separate pull requests instead.
 - Test on a real clock before creating any pull request that changes the firmware, including everything else in that pull request, such as web UI changes. Pull requests with firmware changes that were not tested on hardware will not be accepted. A pull request that changes only the web UI does not need hardware testing.
+- Format C++ changes with the repository's `.clang-format`. VS Code formats C++ files on save with it. `scripts/check_format.sh` checks the files in `src/` and `test/`, and `scripts/check_format.sh --fix` formats them. The same check runs on every pull request with clang-format 21.1.8 (`pipx install clang-format==21.1.8`), so a pull request that it fails will not be merged until it is formatted.
 - State what changed, why it was needed, and how it was tested.
 - Include screenshots when the change affects the web UI or display behavior.
 

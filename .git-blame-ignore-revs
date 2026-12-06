@@ -6,3 +6,6 @@
 
 # End every text file with a newline
 434b36c42884f8e663048365ea3fb3b38e868bc0
+
+# Format the firmware sources with clang-format
+530b1034cab3ef0c6ed05aa3dbb3094144cc6faa
