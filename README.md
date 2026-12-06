@@ -321,13 +321,9 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 
 ### 1.4.1
 
-- Added a **No data** alarm, off by default: it sounds when the newest reading is older than a chosen time (20 minutes by default), whether the source stopped sending or the clock lost WiFi, and stops when a new reading arrives; it has its own sound, repeat interval, snooze and alert windows ([#209](https://github.com/ktomy/nightscout-clock/issues/209))
-- Added a **Red** brightness mode for dark bedrooms: the clock stays at the lowest brightness and shows everything in red only. The middle button now cycles OFF, RED, MIN, 10% to 100%, AUTO-1, AUTO-2; Red can also be chosen in the brightness schedule and through the HTTP API ([#294](https://github.com/ktomy/nightscout-clock/issues/294))
-- Changed alert repeats: high, low and urgent low each have their own **Repeat every** setting, from 1 to 30 minutes, 5 minutes by default. The previous shared repeat interval is not carried over, so a clock that used another value goes back to 5 minutes. A snooze can no longer be shorter than its alert's repeat interval ([#289](https://github.com/ktomy/nightscout-clock/issues/289))
-- Changed alerts moving from one range to another, such as low to urgent low: the new alert now sounds at once with its own repeat and snooze, instead of being kept quiet by the previous alert's snooze
-- Changed the faces to show LOW and HIGH for readings at the sensor's limits (39 mg/dL, and above 400), as Nightscout does; the Big text faces show HI there. The settings page and its preview show them the same way
-- Fixed readings above 401 mg/dL showing in gray and not sounding the high alert; urgent high and the high alert now have no upper limit
-- Renamed the Display tab's "Custom no data timer" to "Show data as old after"
+- Added a **No data** alarm, off by default: it sounds when no new reading has arrived for a chosen time, 20 minutes by default ([#209](https://github.com/ktomy/nightscout-clock/issues/209))
+- Added a **Red** brightness mode for dark bedrooms, which shows everything in red at the lowest brightness; the middle button now cycles OFF, RED, MIN, 10% to 100%, AUTO-1, AUTO-2 ([#294](https://github.com/ktomy/nightscout-clock/issues/294))
+- Changed alert repeats: high, low and urgent low each have their own **Repeat every** setting, 5 minutes by default; the old shared interval is not carried over ([#289](https://github.com/ktomy/nightscout-clock/issues/289))
 
 ### 1.4.0
 
