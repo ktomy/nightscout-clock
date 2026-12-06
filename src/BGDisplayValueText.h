@@ -40,6 +40,26 @@ inline std::string formatReading(int sgv, bool mmol) {
     return formatDisplayTenths(toDisplayTenths(sgv, mmol), mmol);
 }
 
+// The text shown at a sensor's limits, as Nightscout's main view does it (updateCurrentSGV in
+// lib/client/index.js): 39 mg/dL is LOW and anything above 400 is HIGH. Below 39, where Nightscout
+// shows error codes, the clock keeps the number. In the large font HIGH does not fit before the arrow,
+// so it is HI.
+inline const char* limitText(int sgv, bool largeFont) {
+    if (sgv == 39) {
+        return "LOW";
+    }
+    if (sgv > 400) {
+        return largeFont ? "HI" : "HIGH";
+    }
+    return nullptr;
+}
+
+// The on-screen text of a reading: LOW or HIGH at the sensor's limits, its value otherwise.
+inline std::string formatShownReading(int sgv, bool mmol, bool largeFont) {
+    const char* limit = limitText(sgv, largeFont);
+    return limit != nullptr ? limit : formatReading(sgv, mmol);
+}
+
 // Surprise mode celebrates a reading shown as exactly 100 mg/dL or 5.6 mmol/L.
 inline bool isSurpriseReading(int sgv, bool mmol) {
     return toDisplayTenths(sgv, mmol) == (mmol ? 56 : 100);

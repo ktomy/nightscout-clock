@@ -69,7 +69,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading
 
     DisplayManager.drawBitmap(0, 0, faceBmp, 8, 8, faceColor);
 
-    String readingToDisplay = getPrintableReading(reading.sgv);
+    String readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
     uint8_t hueOffset = (millis() / 25) % 256;
     uint8_t textLen = readingToDisplay.length();
     DisplayManager.setFont(FONT_TYPE::MEDIUM);

@@ -84,7 +84,7 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
     unsigned long now = millis();
     uint8_t leg = (now / 110) % 2, wave = (now / 110) % 4;
     auto lastReading = readings.back();
-    String valStr = getPrintableReading(lastReading.sgv);
+    String valStr = getPrintableReading(lastReading.sgv, FONT_TYPE::MEDIUM);
     int valWidth = DisplayManager.getTextWidth(valStr.c_str(), 2);
 
     if (nyanIsPaused) {

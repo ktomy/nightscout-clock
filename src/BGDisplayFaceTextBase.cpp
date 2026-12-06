@@ -16,10 +16,32 @@ void BGDisplayFaceTextBase::showReading(
 void BGDisplayFaceTextBase::printReading(
     const GlucoseReading& reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
     FONT_TYPE font) const {
-    String readingToDisplay = getPrintableReading(reading.sgv);
+    String readingToDisplay = getPrintableReading(reading.sgv, font);
     DisplayManager.setFont(font);
 
+    // A centered reading is already in the middle of the screen.
+    const int16_t shift = getLimitShift(reading.sgv, font);
+    if (alignment == TEXT_ALIGNMENT::LEFT) {
+        x += shift;
+    } else if (alignment == TEXT_ALIGNMENT::RIGHT) {
+        x -= shift;
+    }
+
     DisplayManager.printText(x, y, readingToDisplay.c_str(), alignment, 2);
+}
+
+// Lit widths in the fonts of lib/Fonts, gaps between characters included. In the medium font HIGH and
+// LOW are 13, as wide as 22.2, so they take its place unshifted. In the large font, where only
+// left-aligned faces use it, 400 is 23, 22.2 is 26, HI 14 and LOW 23. The shift is half the
+// difference, rounded down.
+int16_t BGDisplayFaceTextBase::getLimitShift(int sgv, FONT_TYPE font) const {
+    const char* limit = limitText(sgv, font == FONT_TYPE::LARGE);
+    if (limit == nullptr || font != FONT_TYPE::LARGE) {
+        return 0;
+    }
+    const bool high = limit[0] == 'H';
+    const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
+    return mmol ? (high ? 6 : 1) : (high ? 4 : 0);
 }
 
 uint16_t BGDisplayFaceTextBase::getColorByBGValue(const GlucoseReading& reading) const {
@@ -27,8 +49,9 @@ uint16_t BGDisplayFaceTextBase::getColorByBGValue(const GlucoseReading& reading)
     return getBandColor(bgLevel);
 }
 
-String BGDisplayFaceTextBase::getPrintableReading(const int sgv) const {
-    return String(formatReading(sgv, SettingsManager.settings.bg_units != BG_UNIT::MGDL).c_str());
+String BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) const {
+    const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
+    return String(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
 }
 
 #pragma region Show arrow

@@ -27,12 +27,12 @@ void BGDisplayFaceBigTextRainbow::showAnimationFrame(
 
 // Each character takes the next hue of a moving rainbow whatever the value; the arrow shows the range.
 void BGDisplayFaceBigTextRainbow::showAnimatedReading(const GlucoseReading& reading) const {
-    const String readingToDisplay = getPrintableReading(reading.sgv);
+    const String readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::LARGE);
     DisplayManager.setFont(FONT_TYPE::LARGE);
 
     const uint8_t hueOffset = (millis() / 20) % 256;
     const uint8_t textLength = readingToDisplay.length();
-    int16_t x = 0;
+    int16_t x = getLimitShift(reading.sgv, FONT_TYPE::LARGE);
     for (uint8_t i = 0; i < textLength; i++) {
         char text[2] = {readingToDisplay[i], '\0'};
         const uint8_t hue = map(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;

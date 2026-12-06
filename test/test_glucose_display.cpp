@@ -52,6 +52,22 @@ static void mgdlReadingIsShownAsIs() {
     assert(formatReading(401, false) == "401");
 }
 
+static void sensorLimitsAreShownAsLowAndHigh() {
+    for (bool mmol : {false, true}) {
+        for (bool large : {false, true}) {
+            assert(formatShownReading(39, mmol, large) == "LOW");
+            for (int high : {401, 402, 450}) {
+                assert(formatShownReading(high, mmol, large) == (large ? "HI" : "HIGH"));
+            }
+        }
+    }
+    assert(formatShownReading(38, false, false) == "38");
+    assert(formatShownReading(40, false, false) == "40");
+    assert(formatShownReading(400, false, false) == "400");
+    assert(formatShownReading(40, true, false) == "2.2");
+    assert(formatShownReading(400, true, false) == "22.2");
+}
+
 static void mmolReadingMatchesNightscout() {
     const std::pair<int, const char*> table[] = {
         {40, "2.2"},   {54, "3.0"},   {55, "3.1"},   {70, "3.9"},   {71, "3.9"},
@@ -242,6 +258,7 @@ static void calculateDeltaReportsInterpolation() {
 
 int main() {
     mgdlReadingIsShownAsIs();
+    sensorLimitsAreShownAsLowAndHigh();
     mmolReadingMatchesNightscout();
     everyMmolReadingRoundsToTheNearestTenth();
     surpriseReadingMatchesWhatIsShown();
