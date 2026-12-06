@@ -33,7 +33,8 @@ String BGDisplayFaceTextBase::getPrintableReading(const int sgv) const {
 
 #pragma region Show arrow
 
-// Glucose trends
+// Glucose trends: 5x5 pixel images, one row per line.
+// clang-format off
 const uint8_t symbol_doubleUp[] PROGMEM = {
     0b01010000,
     0b11111000,
@@ -100,6 +101,7 @@ const uint8_t symbol_dataOld[] PROGMEM = {
     0b01010000,
     0b10001000,
 };
+// clang-format on
 
 const std::map<BG_TREND, const uint8_t*> glucoseTrendSymbols = {
     {BG_TREND::NONE, symbol_empty},
