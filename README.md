@@ -205,7 +205,7 @@ While cycling is enabled, the left and right buttons restart the interval withou
 
 #### Face and brightness schedule
 
-The **Daily schedule** card on the **Display** tab can change the clock's face and brightness at up to eight times each day. Each row gives a time, an active face, and a manual brightness level or automatic mode. That selection lasts until the next row, including overnight. For example, use Big text in the morning and Simple at brightness 1 in the evening. The buttons still change the face between rows. Scheduling and automatic cycling cannot both be on; until the clock knows the time, it stays on its default face.
+The **Daily schedule** card on the **Display** tab can change the clock's face and brightness at up to eight times each day. Each row gives a time, an active face, and a manual brightness level, an automatic mode, or red. That selection lasts until the next row, including overnight. For example, use Big text in the morning and Simple at brightness 1 in the evening. The buttons still change the face between rows. Scheduling and automatic cycling cannot both be on; until the clock knows the time, it stays on its default face.
 
 ### Configuration web interface
 
@@ -271,8 +271,8 @@ High, low, and urgent-low alarms each have their own threshold, snooze duration,
 - Brightness adjustment
   - Brightness can be adjusted within the Web UI
   - Automatic brightness adjustment based on the ambient light
-  - A single press of the middle button steps through `OFF`, `MIN`, `10%` to `100%`, `AUTO-1` (the Web UI's "Auto: balanced") and `AUTO-2` ("Auto: for darker rooms"), showing the choice for a moment; the change lasts until the clock restarts, and a long press restores the brightness set in the Web UI
-  - When the display is off, a single press of the middle button turns it on at `MIN`, and a long press turns it on at the brightness set in the Web UI
+  - A single press of the middle button steps through `OFF`, `RED` (the lowest brightness with only the red LEDs lit, for a dark bedroom), `MIN`, `10%` to `100%`, `AUTO-1` (the Web UI's "Auto: balanced") and `AUTO-2` ("Auto: for darker rooms"), showing the choice for a moment; the change lasts until the clock restarts, and a long press restores the brightness set in the Web UI
+  - When the display is off, a single press of the middle button turns it on at `RED`, and a long press turns it on at the brightness set in the Web UI
 - Multiple clock faces support
   - Default clock face can be selected in the Web UI
   - Clock faces can be changed using arrow buttons on the clock

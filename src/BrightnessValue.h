@@ -4,10 +4,10 @@
 #include <cstring>
 #include <string>
 
-// A brightness the middle button can select, by the name the HTTP API uses for it: "off",
+// A brightness the middle button can select, by the name the HTTP API uses for it: "off", "red",
 // "min", "10" to "100" in steps of 10, "auto_linear" or "auto_dimmed".
 struct BrightnessValue {
-    enum Kind { OFF, MANUAL, AUTO_LINEAR, AUTO_DIMMED };
+    enum Kind { OFF, MANUAL, AUTO_LINEAR, AUTO_DIMMED, RED };
 
     BrightnessValue(Kind kind = OFF, int level = 0) : kind(kind), level(level) {}
 
@@ -22,6 +22,10 @@ inline bool parseBrightnessValue(const char* text, BrightnessValue& value) {
     }
     if (strcmp(text, "off") == 0) {
         value = {BrightnessValue::OFF, 0};
+        return true;
+    }
+    if (strcmp(text, "red") == 0) {
+        value = {BrightnessValue::RED, 0};
         return true;
     }
     if (strcmp(text, "min") == 0) {
@@ -53,6 +57,8 @@ inline std::string brightnessValueName(const BrightnessValue& value) {
             return "auto_linear";
         case BrightnessValue::AUTO_DIMMED:
             return "auto_dimmed";
+        case BrightnessValue::RED:
+            return "red";
         case BrightnessValue::MANUAL:
             break;
     }

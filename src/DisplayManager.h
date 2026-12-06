@@ -66,6 +66,7 @@ private:
     String brightnessOverlayText() const;
     void applyBrightnessValue(const BrightnessValue& value);
     void selectButtonPrevious();
+    void pushFrame();
 
     FONT_TYPE currentFontType = FONT_TYPE::MEDIUM;
     bool brightnessOverlayActive = false;

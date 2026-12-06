@@ -169,8 +169,10 @@ void PeripheryManager_::tick() {
         LDR_RAW = sampleAverage;
         CURRENT_LUX = (roundf(photocell.getSmoothedLux() * 1000) / 1000);
 
-        if (!MATRIX_OFF && SettingsManager.settings.brightness_mode != BRIGHTNES_MODE::MANUAL &&
-            !DisplayManager.isBrightnessOverlayActive()) {
+        const BRIGHTNES_MODE brightnessMode = SettingsManager.settings.brightness_mode;
+        const bool automatic = brightnessMode == BRIGHTNES_MODE::AUTO_LINEAR ||
+                               brightnessMode == BRIGHTNES_MODE::AUTO_DIMMED;
+        if (!MATRIX_OFF && automatic && !DisplayManager.isBrightnessOverlayActive()) {
             auto resultingBrightness = MIN_BRIGHTNESS;
 
             switch (SettingsManager.settings.brightness_mode) {
