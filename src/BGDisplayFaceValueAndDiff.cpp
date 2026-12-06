@@ -9,8 +9,10 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
     // treating special casse where the value representation is too wide, so we move it one pixel to the
     // right
 
-    if (SettingsManager.settings.bg_units == BG_UNIT::MMOLL &&
-        toDisplayTenths(lastReading.sgv, true) >= 100) {
+    // HIGH and LOW are as wide as 22.2, in either unit.
+    if ((SettingsManager.settings.bg_units == BG_UNIT::MMOLL &&
+         toDisplayTenths(lastReading.sgv, true) >= 100) ||
+        limitText(lastReading.sgv, false) != nullptr) {
         showReading(lastReading, 14, 6, TEXT_ALIGNMENT::RIGHT, FONT_TYPE::MEDIUM, dataIsOld);
     } else {
         showReading(lastReading, 13, 6, TEXT_ALIGNMENT::RIGHT, FONT_TYPE::MEDIUM, dataIsOld);

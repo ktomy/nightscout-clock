@@ -7,7 +7,7 @@
 
 void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     GlucoseReading reading = readings.back();
-    String printableReading = getPrintableReading(reading.sgv);
+    String printableReading = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
     uint8_t textWidth = DisplayManager.getTextWidth(printableReading.c_str(), 2);
     // 2 for arrow and space
     uint8_t graphWidth = MATRIX_WIDTH - textWidth - 2;
