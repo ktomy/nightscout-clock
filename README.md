@@ -243,10 +243,11 @@ The **Low battery alert** switch, off by default, makes the clock beep every two
 
 ### Alarm settings
 
-High, low, and urgent-low alarms each have their own threshold, snooze duration, sound, and optional alert windows in the Web UI.
+High, low, and urgent-low alarms each have their own threshold, repeat interval, snooze duration, sound, and optional alert windows in the Web UI.
 
 - Choose one or more alert windows by weekday and start/end time. With no windows, an enabled alarm can sound at any time. Windows use the clock's configured timezone; an overnight window starts on the selected weekday and continues into the next morning. If the clock has not obtained the time yet, it allows alarms regardless of their windows.
-- Set the repeat interval to 1, 2, or 5 minutes (default). Intensive mode overrides this and repeats every 2 seconds.
+- Set how often each alarm repeats until snoozed: every 1, 2, 5 (default), 10, 15, 20, or 30 minutes. The snooze must be at least as long as the repeat interval, so snoozing never brings the alarm back sooner. Intensive mode overrides the repeat intervals of all alarms and repeats every 2 seconds.
+- When glucose moves from one alarm's range into another's, for example from low to urgent low or back, the new alarm sounds at once with its own repeat interval and snooze, even if the previous one was snoozed.
 - Choose the default sound, one of six sound presets, or a custom RTTTL melody. The **Try** button plays the current melody on the clock without saving, even if that alarm is disabled.
 
 ### Features (technical stuff, feel free to ignore)

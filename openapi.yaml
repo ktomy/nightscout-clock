@@ -897,6 +897,9 @@ components:
         alarm_high_snooze_interval: { type: integer }
         alarm_low_snooze_interval: { type: integer }
         alarm_urgent_low_snooze_interval: { type: integer }
+        alarm_high_repeat_interval_seconds: { type: integer, enum: [60, 120, 300, 600, 900, 1200, 1800] }
+        alarm_low_repeat_interval_seconds: { type: integer, enum: [60, 120, 300, 600, 900, 1200, 1800] }
+        alarm_urgent_low_repeat_interval_seconds: { type: integer, enum: [60, 120, 300, 600, 900, 1200, 1800] }
         alarm_high_alert_windows: { type: array, items: { $ref: '#/components/schemas/AlertWindow' } }
         alarm_low_alert_windows: { type: array, items: { $ref: '#/components/schemas/AlertWindow' } }
         alarm_urgent_low_alert_windows: { type: array, items: { $ref: '#/components/schemas/AlertWindow' } }
@@ -904,7 +907,6 @@ components:
         alarm_low_melody: { type: string }
         alarm_urgent_low_melody: { type: string }
         alarm_intensive_mode: { type: boolean }
-        alarm_repeat_interval_seconds: { type: integer, enum: [60, 120, 300] }
         librelinkup_email: { type: string, format: email, writeOnly: true }
         librelinkup_password: { type: string, writeOnly: true }
         librelinkup_region: { type: string }

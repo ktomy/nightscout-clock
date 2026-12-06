@@ -899,27 +899,22 @@ async function loadFromNightscout() {
 
 /**
  * ---------- Alarms ----------
- * Assemble alarm cards and shared repeat controls, disabling repeat-interval choices in intensive mode.
+ * Assemble the alarm cards and the intensive-mode switch shared by every alert.
  * @returns {HTMLElement}
  */
 function alarmsTab() {
     return el("div.panel-stack",
         el("div.notice.info", icon("info"), el("div",
             el("b", "How alarms work. "),
-            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), then pauses for the repeat interval; intensive mode keeps beeping without a pause. This continues until glucose is back in range or you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
+            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), then pauses for its repeat time; intensive mode keeps beeping without a pause. This continues until glucose is back in range or you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
         ...ALARMS.map(alarmCard),
         card("Repeat", null, el("div.stack",
-            reactive(["alarm_intensive_mode"], () => {
-                const seg = segmented("alarm_repeat_interval_seconds", REPEATS, { numeric: true, label: "Repeat every" })
-                if (form.get("alarm_intensive_mode")) $$("button", seg).forEach(b => { b.disabled = true })
-                return field("alarm_repeat_interval_seconds", "Repeat every", seg, "Time between alarm repeats when not snoozed. Intensive mode overrides this setting.")
-            }),
-            toggleRow("alarm_intensive_mode", "Intensive mode", "The alarm sounds continuously until snoozed.")),
+            toggleRow("alarm_intensive_mode", "Intensive mode", "Every alert sounds continuously until snoozed, instead of at its repeat time.")),
             { id: "card_repeat" }))
 }
 
 /**
- * Build one alarm's threshold, snooze, melody, preview, and time-window controls from its descriptor.
+ * Build one alarm's threshold, repeat, snooze, melody, preview, and time-window controls from its descriptor.
  * Disable settings when the alarm is off while keeping sound preview available.
  * @param {AlarmDescriptor} a - Alarm type and labels used to bind its settings.
  * @returns {HTMLElement}
@@ -940,6 +935,19 @@ function alarmCard(a) {
         const off = !form.get(key("enabled"))
         fs.classList.toggle("off", off)
         $$("input,select,button", fs).forEach(x => { if (!x.dataset.alwaysOn) x.disabled = off })
+        syncTiming()
+    }
+    /**
+     * Intensive mode leaves no repeat time to choose. Otherwise each list offers only the choices that keep
+     * the snooze at least as long as the repeat time, so snoozing never brings the alert back sooner.
+     * @returns {void}
+     */
+    const syncTiming = () => {
+        const intensive = !!form.get("alarm_intensive_mode")
+        const repeat = $(`#${idFor(key("repeat_interval_seconds"))}`, fs), snooze = $(`#${idFor(key("snooze_interval"))}`, fs)
+        if (intensive) repeat.disabled = true
+        for (const o of repeat.options) o.disabled = !intensive && o.value !== "" && !snoozeCoversRepeat(form.get(key("snooze_interval")), o.value)
+        for (const o of snooze.options) o.disabled = !intensive && o.value !== "" && !snoozeCoversRepeat(o.value, form.get(key("repeat_interval_seconds")))
     }
 
     // Rebuild alarm value controls when units change, using the same underlying mg/dl settings.
@@ -978,15 +986,20 @@ function alarmCard(a) {
         } }, icon("speaker"), "Try on clock")
 
         return el("div.stack.alarm-body",
-            el("div.grid",
+            el("div.grid.align-start",
                 field(key("value"), a.compare, numberInput(key("value"), { units })),
-                field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), SNOOZES, { numeric: true }))),
+                field(key("repeat_interval_seconds"), "Repeat every", selectInput(key("repeat_interval_seconds"), REPEATS, { numeric: true })),
+                field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), SNOOZES, { numeric: true }),
+                    "At least the repeat time, so snoozing never brings the alert back sooner.")),
             field(key("melody"), "Alert sound", el("div.stack", el("div.row", preset, tryIt), melody), "Choose a sound or enter a custom RTTTL melody."),
             alertWindows(a))
     })
     fs.append(body)
     sync()
-    onChangeWhileAttached(fs, k => { if (k === key("enabled") || k === "units") sync() })
+    onChangeWhileAttached(fs, k => {
+        if (k === key("enabled") || k === "units" || k === "alarm_intensive_mode") sync()
+        else if (k === key("repeat_interval_seconds") || k === key("snooze_interval")) syncTiming()
+    })
     return el("section.card.alarm", { id: `card_alarm_${a.t}` }, toggleRow(key("enabled"), `${a.name} alert`, null), fs)
 }
 

@@ -2,6 +2,7 @@
 #define BGAlarmManager_h
 
 #include <Arduino.h>
+#include <BGAlarmSchedule.h>
 #include <SettingsAlarm.h>
 
 #include <vector>
@@ -10,19 +11,16 @@ struct AlarmData {
     // The shown values that sound the alarm, both ends included: whole mg/dL or tenths of a mmol/L.
     int bottom;
     int top;
-    unsigned long lastAlarmTime;
-    int snoozeTimeMinutes;
+    BGAlarmTiming timing;
     std::vector<AlertWindow> alertWindows;
     String alarmSound;
-    bool isSnoozed;
 };
 
 class BGAlarmManager_ {
 private:
     BGAlarmManager_() = default;
     std::vector<AlarmData> enabledAlarms;
-    AlarmData* activeAlarm;
-    int alarmIntervalSeconds;
+    BGAlarmSchedule schedule;
     bool mmol = false;
 
 public:

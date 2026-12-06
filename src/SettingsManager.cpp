@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+#include "BGAlarmSchedule.h"
 #include "ConfigStore.h"
 #include "SettingsAlarm.h"
 #include "SettingsOverlay.h"
@@ -41,6 +42,16 @@ const char* brightnessModeName(BRIGHTNES_MODE mode) {
         default:
             return "manual";
     }
+}
+
+// An alert's repeat interval, or the default of 5 minutes for one the settings page does not offer.
+int readAlarmRepeatInterval(JsonVariantConst configured) {
+    const int seconds = configured | 300;
+    if (!isValidAlarmRepeatInterval(seconds)) {
+        DEBUG_PRINTLN("Invalid alarm repeat interval in config, defaulting to 300 seconds");
+        return 300;
+    }
+    return seconds;
 }
 
 }  // namespace
@@ -113,10 +124,6 @@ bool SettingsManager_::readConfigJson(String& json) {
     serializeJson(*doc, json);
     delete doc;
     return true;
-}
-
-bool SettingsManager_::isValidAlarmRepeatInterval(int intervalSeconds) {
-    return intervalSeconds == 60 || intervalSeconds == 120 || intervalSeconds == 300;
 }
 
 bool SettingsManager_::parseCustomMac(const String& macStr, uint8_t* macBytes) {
@@ -241,25 +248,25 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.alarm_urgent_low_enabled = (*doc)["alarm_urgent_low_enabled"].as<bool>();
     settings.alarm_urgent_low_mgdl = (*doc)["alarm_urgent_low_value"].as<int>();
     settings.alarm_urgent_low_snooze_minutes = (*doc)["alarm_urgent_low_snooze_interval"].as<int>();
+    settings.alarm_urgent_low_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_urgent_low_repeat_interval_seconds"]);
     settings.alarm_urgent_low_alert_windows = readAlertWindows((*doc)["alarm_urgent_low_alert_windows"]);
     settings.alarm_low_enabled = (*doc)["alarm_low_enabled"].as<bool>();
     settings.alarm_low_mgdl = (*doc)["alarm_low_value"].as<int>();
     settings.alarm_low_snooze_minutes = (*doc)["alarm_low_snooze_interval"].as<int>();
+    settings.alarm_low_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_low_repeat_interval_seconds"]);
     settings.alarm_low_alert_windows = readAlertWindows((*doc)["alarm_low_alert_windows"]);
     settings.alarm_high_enabled = (*doc)["alarm_high_enabled"].as<bool>();
     settings.alarm_high_mgdl = (*doc)["alarm_high_value"].as<int>();
     settings.alarm_high_snooze_minutes = (*doc)["alarm_high_snooze_interval"].as<int>();
+    settings.alarm_high_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_high_repeat_interval_seconds"]);
     settings.alarm_high_alert_windows = readAlertWindows((*doc)["alarm_high_alert_windows"]);
     settings.alarm_high_melody = (*doc)["alarm_high_melody"].as<String>();
     settings.alarm_low_melody = (*doc)["alarm_low_melody"].as<String>();
     settings.alarm_urgent_low_melody = (*doc)["alarm_urgent_low_melody"].as<String>();
     settings.alarm_intensive_mode = (*doc)["alarm_intensive_mode"].as<bool>();
-
-    settings.alarm_repeat_interval_seconds = (*doc)["alarm_repeat_interval_seconds"] | 300;
-    if (!isValidAlarmRepeatInterval(settings.alarm_repeat_interval_seconds)) {
-        DEBUG_PRINTLN("Invalid alarm repeat interval in config, defaulting to 300 seconds");
-        settings.alarm_repeat_interval_seconds = 300;
-    }
 
     // Additional WiFi
     settings.additional_wifi_enable = (*doc)["additional_wifi_enable"].as<bool>();
@@ -445,20 +452,22 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["alarm_urgent_low_enabled"] = settings.alarm_urgent_low_enabled;
     (*doc)["alarm_urgent_low_value"] = settings.alarm_urgent_low_mgdl;
     (*doc)["alarm_urgent_low_snooze_interval"] = settings.alarm_urgent_low_snooze_minutes;
+    (*doc)["alarm_urgent_low_repeat_interval_seconds"] = settings.alarm_urgent_low_repeat_seconds;
     writeAlertWindows(*doc, "alarm_urgent_low_alert_windows", settings.alarm_urgent_low_alert_windows);
     (*doc)["alarm_low_enabled"] = settings.alarm_low_enabled;
     (*doc)["alarm_low_value"] = settings.alarm_low_mgdl;
     (*doc)["alarm_low_snooze_interval"] = settings.alarm_low_snooze_minutes;
+    (*doc)["alarm_low_repeat_interval_seconds"] = settings.alarm_low_repeat_seconds;
     writeAlertWindows(*doc, "alarm_low_alert_windows", settings.alarm_low_alert_windows);
     (*doc)["alarm_high_enabled"] = settings.alarm_high_enabled;
     (*doc)["alarm_high_value"] = settings.alarm_high_mgdl;
     (*doc)["alarm_high_snooze_interval"] = settings.alarm_high_snooze_minutes;
+    (*doc)["alarm_high_repeat_interval_seconds"] = settings.alarm_high_repeat_seconds;
     writeAlertWindows(*doc, "alarm_high_alert_windows", settings.alarm_high_alert_windows);
     (*doc)["alarm_high_melody"] = settings.alarm_high_melody;
     (*doc)["alarm_low_melody"] = settings.alarm_low_melody;
     (*doc)["alarm_urgent_low_melody"] = settings.alarm_urgent_low_melody;
     (*doc)["alarm_intensive_mode"] = settings.alarm_intensive_mode;
-    (*doc)["alarm_repeat_interval_seconds"] = settings.alarm_repeat_interval_seconds;
 
     // Additional WiFi
     (*doc)["additional_wifi_enable"] = settings.additional_wifi_enable;

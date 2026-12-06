@@ -9,8 +9,6 @@
 #include "ServerManager.h"
 #include "globals.h"
 
-#define ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS 2
-
 // The getter for the instantiated singleton instance
 BGAlarmManager_& BGAlarmManager_::getInstance() {
     static BGAlarmManager_ instance;
@@ -25,8 +23,6 @@ BGAlarmManager_& bgAlarmManager = bgAlarmManager.getInstance();
 int debounceTicks = 0;
 int debounceTicks2 = 0;
 int debounceTicks3 = 0;
-int debounceTicks7 = 0;
-int debounceTicks8 = 0;
 
 #endif
 
@@ -35,13 +31,15 @@ void BGAlarmManager_::setup() {
     // value on the screen: 180 and 181 mg/dL both show 10.0 and either both alarm or neither does.
     mmol = SettingsManager.settings.bg_units == BG_UNIT::MMOLL;
     const auto shown = [this](int mgdl) { return toDisplayTenths(mgdl, mmol); };
+    const bool intensive = SettingsManager.settings.alarm_intensive_mode;
     if (SettingsManager.settings.alarm_urgent_low_enabled) {
         AlarmData alarmData;
         alarmData.bottom = shown(1);
         alarmData.top = shown(SettingsManager.settings.alarm_urgent_low_mgdl);
-        alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_urgent_low_snooze_minutes;
+        alarmData.timing = makeAlarmTiming(
+            SettingsManager.settings.alarm_urgent_low_repeat_seconds,
+            SettingsManager.settings.alarm_urgent_low_snooze_minutes, intensive);
         alarmData.alertWindows = SettingsManager.settings.alarm_urgent_low_alert_windows;
-        alarmData.lastAlarmTime = 0;
         alarmData.alarmSound = SettingsManager.settings.alarm_urgent_low_melody;
         enabledAlarms.push_back(alarmData);
     }
@@ -49,9 +47,10 @@ void BGAlarmManager_::setup() {
         AlarmData alarmData;
         alarmData.bottom = shown(SettingsManager.settings.alarm_urgent_low_mgdl) + 1;
         alarmData.top = shown(SettingsManager.settings.alarm_low_mgdl) - 1;
-        alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_low_snooze_minutes;
+        alarmData.timing = makeAlarmTiming(
+            SettingsManager.settings.alarm_low_repeat_seconds,
+            SettingsManager.settings.alarm_low_snooze_minutes, intensive);
         alarmData.alertWindows = SettingsManager.settings.alarm_low_alert_windows;
-        alarmData.lastAlarmTime = 0;
         alarmData.alarmSound = SettingsManager.settings.alarm_low_melody;
         enabledAlarms.push_back(alarmData);
     }
@@ -60,17 +59,12 @@ void BGAlarmManager_::setup() {
         alarmData.bottom = shown(SettingsManager.settings.alarm_high_mgdl);
         // No upper end, so a reading above the sensor's range still alerts.
         alarmData.top = std::numeric_limits<int>::max();
-        alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_high_snooze_minutes;
+        alarmData.timing = makeAlarmTiming(
+            SettingsManager.settings.alarm_high_repeat_seconds,
+            SettingsManager.settings.alarm_high_snooze_minutes, intensive);
         alarmData.alertWindows = SettingsManager.settings.alarm_high_alert_windows;
-        alarmData.lastAlarmTime = 0;
         alarmData.alarmSound = SettingsManager.settings.alarm_high_melody;
         enabledAlarms.push_back(alarmData);
-    }
-
-    if (SettingsManager.settings.alarm_intensive_mode) {
-        alarmIntervalSeconds = ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS;  // repeat every 2 seconds
-    } else {
-        alarmIntervalSeconds = SettingsManager.settings.alarm_repeat_interval_seconds;
     }
 }
 
@@ -99,7 +93,7 @@ void BGAlarmManager_::tick() {
     if (glucoseReading == nullptr ||
         glucoseReading->getSecondsAgo() >
             SettingsManager.settings.bg_data_too_old_threshold_minutes * 60) {
-        activeAlarm = NULL;
+        schedule.clear();
 
 #ifdef DEBUG_ALARMS
 
@@ -114,7 +108,8 @@ void BGAlarmManager_::tick() {
         return;
     }
 
-    for (AlarmData& alarmData : enabledAlarms) {
+    for (size_t i = 0; i < enabledAlarms.size(); i++) {
+        AlarmData& alarmData = enabledAlarms[i];
         const int value = toDisplayTenths(glucoseReading->sgv, mmol);
         if (value >= alarmData.bottom && value <= alarmData.top) {
 #ifdef DEBUG_ALARMS
@@ -140,89 +135,31 @@ void BGAlarmManager_::tick() {
                     debounceTicks3 = 0;
                 }
 #endif
-                if (activeAlarm != NULL) {
-                    activeAlarm->isSnoozed = false;
-                    activeAlarm->lastAlarmTime = 0;
-                }
-                activeAlarm = NULL;
+                schedule.clear();
                 return;
             }
-            if (activeAlarm == NULL) {
-                if (bgDisplayManager.suppressesNewAlarms()) {
-                    return;
-                }
-                activeAlarm = &alarmData;
-                alarmData.lastAlarmTime = ServerManager.getUtcEpoch();
-                alarmData.isSnoozed = false;
+            if (schedule.update(
+                    i, alarmData.timing, ServerManager.getUtcEpoch(),
+                    !bgDisplayManager.suppressesNewAlarms())) {
                 PeripheryManager.playRTTTLString(alarmData.alarmSound);
-                DEBUG_PRINTLN("Playing alarm sound (nee alarm occurred)");
-            } else {
-                if (activeAlarm->isSnoozed) {
-                    if (activeAlarm->snoozeTimeMinutes != 0 &&
-                        ServerManager.getUtcEpoch() - activeAlarm->lastAlarmTime >
-                            60 * activeAlarm->snoozeTimeMinutes) {
-                        activeAlarm->isSnoozed = false;
-                        activeAlarm->lastAlarmTime = ServerManager.getUtcEpoch();
-                        PeripheryManager.playRTTTLString(alarmData.alarmSound);
-                        DEBUG_PRINTLN("Playing alarm sound after snooze");
-                    } else {
-#ifdef DEBUG_ALARMS
-
-                        if (debounceTicks8 % 5000 == 0) {
-                            DEBUG_PRINTLN(
-                                "Alarms: snoozed, too early to sound: " +
-                                String(ServerManager.getUtcEpoch() - activeAlarm->lastAlarmTime) +
-                                ", snooze interval: " + String(activeAlarm->snoozeTimeMinutes));
-                        }
-                        debounceTicks8++;
-                        if (debounceTicks8 > 5000) {
-                            debounceTicks8 = 0;
-                        }
-#endif
-                    }
-                } else {
-                    if (ServerManager.getUtcEpoch() - activeAlarm->lastAlarmTime >
-                        alarmIntervalSeconds) {
-                        activeAlarm->lastAlarmTime = ServerManager.getUtcEpoch();
-                        PeripheryManager.playRTTTLString(alarmData.alarmSound);
-                        DEBUG_PRINTLN("Playing alarm sound (alarm already active, not snoozed)");
-                    } else {
-#ifdef DEBUG_ALARMS
-
-                        if (debounceTicks7 % 5000 == 0) {
-                            DEBUG_PRINTLN(
-                                "Alarms: not snoozed, too early to sound: " +
-                                String(ServerManager.getUtcEpoch() - activeAlarm->lastAlarmTime));
-                        }
-                        debounceTicks7++;
-                        if (debounceTicks7 > 5000) {
-                            debounceTicks7 = 0;
-                        }
-#endif
-                    }
-                }
+                DEBUG_PRINTLN("Playing alarm sound");
             }
             return;
         }
     }
-    if (activeAlarm != NULL) {
-        activeAlarm->isSnoozed = false;
-        activeAlarm->lastAlarmTime = 0;
-    }
-    activeAlarm = NULL;
+    schedule.clear();
 }
 
 bool BGAlarmManager_::snoozeAlarm() {
-    if (activeAlarm != NULL && !activeAlarm->isSnoozed) {
-        DEBUG_PRINTLN("Snoozing alarm");
-        DisplayManager.clearMatrix();
-        DisplayManager.setTextColor(COLOR_CYAN);
-        DisplayManager.printText(0, 6, "Snoozed", TEXT_ALIGNMENT::CENTER, 0);
-        DisplayManager.update();
-        delay(2000);
-        bgDisplayManager.maybeRrefreshScreen(true);
-        activeAlarm->isSnoozed = true;
-        return true;
+    if (!schedule.snooze()) {
+        return false;
     }
-    return false;
+    DEBUG_PRINTLN("Snoozing alarm");
+    DisplayManager.clearMatrix();
+    DisplayManager.setTextColor(COLOR_CYAN);
+    DisplayManager.printText(0, 6, "Snoozed", TEXT_ALIGNMENT::CENTER, 0);
+    DisplayManager.update();
+    delay(2000);
+    bgDisplayManager.maybeRrefreshScreen(true);
+    return true;
 }
