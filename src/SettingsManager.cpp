@@ -266,6 +266,13 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.alarm_high_melody = (*doc)["alarm_high_melody"].as<String>();
     settings.alarm_low_melody = (*doc)["alarm_low_melody"].as<String>();
     settings.alarm_urgent_low_melody = (*doc)["alarm_urgent_low_melody"].as<String>();
+    settings.alarm_no_data_enabled = (*doc)["alarm_no_data_enabled"].as<bool>();
+    settings.alarm_no_data_minutes = (*doc)["alarm_no_data_minutes"].as<int>();
+    settings.alarm_no_data_snooze_minutes = (*doc)["alarm_no_data_snooze_interval"].as<int>();
+    settings.alarm_no_data_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_no_data_repeat_interval_seconds"]);
+    settings.alarm_no_data_alert_windows = readAlertWindows((*doc)["alarm_no_data_alert_windows"]);
+    settings.alarm_no_data_melody = (*doc)["alarm_no_data_melody"].as<String>();
     settings.alarm_intensive_mode = (*doc)["alarm_intensive_mode"].as<bool>();
 
     // Additional WiFi
@@ -467,6 +474,12 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["alarm_high_melody"] = settings.alarm_high_melody;
     (*doc)["alarm_low_melody"] = settings.alarm_low_melody;
     (*doc)["alarm_urgent_low_melody"] = settings.alarm_urgent_low_melody;
+    (*doc)["alarm_no_data_enabled"] = settings.alarm_no_data_enabled;
+    (*doc)["alarm_no_data_minutes"] = settings.alarm_no_data_minutes;
+    (*doc)["alarm_no_data_snooze_interval"] = settings.alarm_no_data_snooze_minutes;
+    (*doc)["alarm_no_data_repeat_interval_seconds"] = settings.alarm_no_data_repeat_seconds;
+    writeAlertWindows(*doc, "alarm_no_data_alert_windows", settings.alarm_no_data_alert_windows);
+    (*doc)["alarm_no_data_melody"] = settings.alarm_no_data_melody;
     (*doc)["alarm_intensive_mode"] = settings.alarm_intensive_mode;
 
     // Additional WiFi

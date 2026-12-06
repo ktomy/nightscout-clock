@@ -1,5 +1,5 @@
 // Tests when the firmware sounds a glucose alert again: repeat intervals, snoozes, and switching
-// between alerts.
+// between alerts, including the no-data alert.
 
 #include <cassert>
 #include <cstdio>
@@ -10,6 +10,7 @@
 static const int URGENT_LOW = 0;
 static const int LOW_ALERT = 1;
 static const int HIGH_ALERT = 2;
+static const int NO_DATA = 3;
 static const unsigned long MINUTE = 60;
 static const unsigned long START = 1000000;
 
@@ -21,6 +22,15 @@ static BGAlarmTiming timing(int repeatMinutes, int snoozeMinutes, bool intensive
 static const BGAlarmTiming URGENT_LOW_TIMING = timing(5, 15);
 static const BGAlarmTiming LOW_TIMING = timing(10, 30);
 static const BGAlarmTiming HIGH_TIMING = timing(20, 60);
+static const BGAlarmTiming NO_DATA_TIMING = timing(10, 20);
+
+// The choice BGAlarmManager makes with the factory times: data counts as old after 20 minutes and the
+// no-data alert, with every window open, sounds after `noDataMinutes`.
+static int choose(long ageMinutes, int glucoseAlarm, long noDataMinutes = 20, long ageExtraSeconds = 0) {
+    return chooseAlarm(
+        ageMinutes * 60 + ageExtraSeconds, 20 * 60, glucoseAlarm, true, NO_DATA, noDataMinutes * 60,
+        true);
+}
 
 static void acceptsOnlyTheOfferedRepeatIntervals() {
     const int offered[] = {60, 120, 300, 600, 900, 1200, 1800};
@@ -206,6 +216,75 @@ static void onAQuietFaceAnotherAlertsRangeEndsTheSoundingAlert() {
     assert(schedule.update(URGENT_LOW, URGENT_LOW_TIMING, START + 10 * MINUTE + 2, true));
 }
 
+static void noDataSoundsOnceTheReadingIsOlderThanItsTime() {
+    assert(choose(0, NO_ALARM) == NO_ALARM);
+    assert(choose(20, NO_ALARM) == NO_ALARM);
+    assert(choose(20, NO_ALARM, 20, 1) == NO_DATA);
+    assert(choose(180, NO_ALARM) == NO_DATA);
+    // Switched off.
+    assert(chooseAlarm(60 * 60, 20 * 60, NO_ALARM, true, NO_ALARM, 20 * 60, true) == NO_ALARM);
+    // Its alert windows are closed.
+    assert(chooseAlarm(60 * 60, 20 * 60, NO_ALARM, true, NO_DATA, 20 * 60, false) == NO_ALARM);
+}
+
+static void aGlucoseAlertComesFirstWhileTheReadingIsCurrent() {
+    // The no-data alert's 10 minutes have passed, but the low reading still counts as current.
+    assert(choose(15, LOW_ALERT, 10) == LOW_ALERT);
+    assert(choose(20, LOW_ALERT, 10) == LOW_ALERT);
+    // Once data counts as old, the glucose alert no longer applies.
+    assert(choose(20, LOW_ALERT, 10, 1) == NO_DATA);
+    assert(choose(30, URGENT_LOW, 20) == NO_DATA);
+    // Without the no-data alert, an old reading sounds nothing.
+    assert(chooseAlarm(30 * 60, 20 * 60, LOW_ALERT, true, NO_ALARM, 20 * 60, true) == NO_ALARM);
+    // A glucose alert outside its windows leaves the turn to the no-data alert.
+    assert(chooseAlarm(15 * 60, 20 * 60, LOW_ALERT, false, NO_DATA, 10 * 60, true) == NO_DATA);
+    assert(chooseAlarm(5 * 60, 20 * 60, LOW_ALERT, false, NO_DATA, 10 * 60, true) == NO_ALARM);
+    assert(chooseAlarm(5 * 60, 20 * 60, LOW_ALERT, true, NO_DATA, 10 * 60, true) == LOW_ALERT);
+}
+
+static void noDataWaitsForItsTimeWhenLongerThanTheOldDataTime() {
+    assert(choose(30, NO_ALARM, 60) == NO_ALARM);
+    assert(choose(30, LOW_ALERT, 60) == NO_ALARM);
+    assert(choose(60, LOW_ALERT, 60, 1) == NO_DATA);
+}
+
+static void aReadingWithAnUnknownClockTimeIsNotOld() {
+    // Before the clock knows the time, a reading's age is negative.
+    assert(chooseAlarm(-1700000000L, 20 * 60, NO_ALARM, true, NO_DATA, 10 * 60, true) == NO_ALARM);
+    assert(chooseAlarm(-1700000000L, 20 * 60, LOW_ALERT, true, NO_DATA, 10 * 60, true) == LOW_ALERT);
+}
+
+static void aNewReadingEndsTheNoDataAlert() {
+    BGAlarmSchedule schedule;
+    assert(schedule.update(NO_DATA, NO_DATA_TIMING, START, true));
+    assert(!schedule.update(NO_DATA, NO_DATA_TIMING, START + 10 * MINUTE, true));
+    assert(schedule.update(NO_DATA, NO_DATA_TIMING, START + 10 * MINUTE + 1, true));
+    assert(schedule.snooze());
+    assert(!schedule.update(NO_DATA, NO_DATA_TIMING, START + 30 * MINUTE + 1, true));
+    // A reading in range arrives, then data stops again: the no-data alert starts fresh.
+    schedule.clear();
+    assert(schedule.update(NO_DATA, NO_DATA_TIMING, START + 52 * MINUTE, true));
+}
+
+static void snoozeUntilDataReturnsLastsUntilAReadingArrives() {
+    const BGAlarmTiming untilData = timing(10, 0);
+    BGAlarmSchedule schedule;
+    assert(schedule.update(NO_DATA, untilData, START, true));
+    assert(schedule.snooze());
+    assert(!schedule.update(NO_DATA, untilData, START + 10 * 60 * MINUTE, true));
+    schedule.clear();
+    assert(schedule.update(NO_DATA, untilData, START + 10 * 60 * MINUTE + 1, true));
+}
+
+static void aReadingInAnAlertRangeTakesOverFromNoData() {
+    BGAlarmSchedule schedule;
+    assert(schedule.update(NO_DATA, NO_DATA_TIMING, START, true));
+    assert(schedule.snooze());
+    assert(schedule.update(URGENT_LOW, URGENT_LOW_TIMING, START + MINUTE, true));
+    // Data stops while urgent low sounds: once the reading is old, the no-data alert starts at once.
+    assert(schedule.update(NO_DATA, NO_DATA_TIMING, START + 22 * MINUTE, true));
+}
+
 int main() {
     acceptsOnlyTheOfferedRepeatIntervals();
     makesTheTimingFromTheSettings();
@@ -225,6 +304,13 @@ int main() {
     aQuietFaceStartsNoAlert();
     aQuietFaceKeepsTheSoundingAlertRepeating();
     onAQuietFaceAnotherAlertsRangeEndsTheSoundingAlert();
+    noDataSoundsOnceTheReadingIsOlderThanItsTime();
+    aGlucoseAlertComesFirstWhileTheReadingIsCurrent();
+    noDataWaitsForItsTimeWhenLongerThanTheOldDataTime();
+    aReadingWithAnUnknownClockTimeIsNotOld();
+    aNewReadingEndsTheNoDataAlert();
+    snoozeUntilDataReturnsLastsUntilAReadingArrives();
+    aReadingInAnAlertRangeTakesOverFromNoData();
     std::puts("alarm schedule: all tests passed");
     return 0;
 }

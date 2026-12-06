@@ -66,6 +66,25 @@ void BGAlarmManager_::setup() {
         alarmData.alarmSound = SettingsManager.settings.alarm_high_melody;
         enabledAlarms.push_back(alarmData);
     }
+    if (SettingsManager.settings.alarm_no_data_enabled) {
+        noDataAlarm = enabledAlarms.size();
+        noDataAfterSeconds = 60L * SettingsManager.settings.alarm_no_data_minutes;
+        // Intensive mode is for glucose alerts: the no-data alert keeps its own repeat interval.
+        noDataTiming = makeAlarmTiming(
+            SettingsManager.settings.alarm_no_data_repeat_seconds,
+            SettingsManager.settings.alarm_no_data_snooze_minutes, false);
+        noDataAlertWindows = SettingsManager.settings.alarm_no_data_alert_windows;
+        noDataSound = SettingsManager.settings.alarm_no_data_melody;
+    }
+}
+
+int BGAlarmManager_::glucoseAlarmFor(int value) const {
+    for (size_t i = 0; i < enabledAlarms.size(); i++) {
+        if (value >= enabledAlarms[i].bottom && value <= enabledAlarms[i].top) {
+            return i;
+        }
+    }
+    return NO_ALARM;
 }
 
 // True when this alarm is allowed to sound now: no windows means at any time,
@@ -90,15 +109,15 @@ static bool isInsideAlertWindow(const std::vector<AlertWindow>& alertWindows) {
 
 void BGAlarmManager_::tick() {
     auto glucoseReading = bgDisplayManager.getLastDisplayedGlucoseReading();
-    if (glucoseReading == nullptr ||
-        glucoseReading->getSecondsAgo() >
-            SettingsManager.settings.bg_data_too_old_threshold_minutes * 60) {
+    if (glucoseReading == nullptr) {
+        // No reading since the clock started, as before it first reaches its data source: not an alert,
+        // not even the no-data alert.
         schedule.clear();
 
 #ifdef DEBUG_ALARMS
 
         if (debounceTicks % 5000 == 0) {
-            DEBUG_PRINTLN("Alarms: no alarms as no glucose readings or readings are old");
+            DEBUG_PRINTLN("Alarms: no alarms as there are no glucose readings yet");
         }
         debounceTicks++;
         if (debounceTicks > 5000) {
@@ -108,46 +127,56 @@ void BGAlarmManager_::tick() {
         return;
     }
 
-    for (size_t i = 0; i < enabledAlarms.size(); i++) {
-        AlarmData& alarmData = enabledAlarms[i];
-        const int value = toDisplayTenths(glucoseReading->sgv, mmol);
-        if (value >= alarmData.bottom && value <= alarmData.top) {
+    const long ageSeconds = glucoseReading->getSecondsAgo();
+    const long oldAfterSeconds = 60L * SettingsManager.settings.bg_data_too_old_threshold_minutes;
+    const int glucoseAlarm = ageSeconds <= oldAfterSeconds
+                                 ? glucoseAlarmFor(toDisplayTenths(glucoseReading->sgv, mmol))
+                                 : NO_ALARM;
+    const bool glucoseWindowOpen =
+        glucoseAlarm != NO_ALARM && isInsideAlertWindow(enabledAlarms[glucoseAlarm].alertWindows);
+    const bool noDataWindowOpen = noDataAlarm != NO_ALARM && ageSeconds > noDataAfterSeconds &&
+                                  isInsideAlertWindow(noDataAlertWindows);
+    const int alarm = chooseAlarm(
+        ageSeconds, oldAfterSeconds, glucoseAlarm, glucoseWindowOpen, noDataAlarm, noDataAfterSeconds,
+        noDataWindowOpen);
+
 #ifdef DEBUG_ALARMS
 
-            if (debounceTicks2 % 5000 == 0) {
-                DEBUG_PRINTLN("Alarms: glucose reading in alarm range");
-            }
-            debounceTicks2++;
-            if (debounceTicks2 > 5000) {
-                debounceTicks2 = 0;
-            }
-
-#endif
-
-            if (!isInsideAlertWindow(alarmData.alertWindows)) {
-#ifdef DEBUG_ALARMS
-
-                if (debounceTicks3 % 5000 == 0) {
-                    DEBUG_PRINTLN("Alarms: outside every alert window, staying quiet");
-                }
-                debounceTicks3++;
-                if (debounceTicks3 > 5000) {
-                    debounceTicks3 = 0;
-                }
-#endif
-                schedule.clear();
-                return;
-            }
-            if (schedule.update(
-                    i, alarmData.timing, ServerManager.getUtcEpoch(),
-                    !bgDisplayManager.suppressesNewAlarms())) {
-                PeripheryManager.playRTTTLString(alarmData.alarmSound);
-                DEBUG_PRINTLN("Playing alarm sound");
-            }
-            return;
+    if (glucoseAlarm != NO_ALARM) {
+        if (debounceTicks2 % 5000 == 0) {
+            DEBUG_PRINTLN(
+                glucoseWindowOpen
+                    ? "Alarms: glucose reading in alarm range"
+                    : "Alarms: glucose reading in alarm range, outside every alert window");
+        }
+        debounceTicks2++;
+        if (debounceTicks2 > 5000) {
+            debounceTicks2 = 0;
         }
     }
-    schedule.clear();
+    if (alarm == noDataAlarm && alarm != NO_ALARM) {
+        if (debounceTicks3 % 5000 == 0) {
+            DEBUG_PRINTLN("Alarms: no new reading for the no-data alert's time");
+        }
+        debounceTicks3++;
+        if (debounceTicks3 > 5000) {
+            debounceTicks3 = 0;
+        }
+    }
+#endif
+
+    if (alarm == NO_ALARM) {
+        schedule.clear();
+        return;
+    }
+
+    const bool noData = alarm == noDataAlarm;
+    const BGAlarmTiming& timing = noData ? noDataTiming : enabledAlarms[alarm].timing;
+    if (schedule.update(
+            alarm, timing, ServerManager.getUtcEpoch(), !bgDisplayManager.suppressesNewAlarms())) {
+        PeripheryManager.playRTTTLString(noData ? noDataSound : enabledAlarms[alarm].alarmSound);
+        DEBUG_PRINTLN(noData ? "Playing no-data alarm sound" : "Playing alarm sound");
+    }
 }
 
 bool BGAlarmManager_::snoozeAlarm() {

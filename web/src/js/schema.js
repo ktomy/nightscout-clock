@@ -35,7 +35,8 @@
  *   tz_libc: string,
  *   alarm_high_alert_windows: AlertWindow[],
  *   alarm_low_alert_windows: AlertWindow[],
- *   alarm_urgent_low_alert_windows: AlertWindow[]
+ *   alarm_urgent_low_alert_windows: AlertWindow[],
+ *   alarm_no_data_alert_windows: AlertWindow[]
  * }} ClockConfig
  */
 /**
@@ -52,11 +53,15 @@
  * @property {string} value POSIX/libc timezone rule used by the firmware.
  */
 /**
- * Shared metadata used to build a high, low, or urgent-low alarm card.
+ * Shared metadata used to build a high, low, urgent-low, or no-data alarm card.
  * @typedef {Object} AlarmDescriptor
- * @property {'high' | 'low' | 'urgent_low'} t Alarm key suffix.
+ * @property {'high' | 'low' | 'urgent_low' | 'no_data'} t Alarm key suffix.
  * @property {string} name Display name.
  * @property {string} compare Label describing the threshold comparison.
+ * @property {SelectOption[]} snoozes Snooze choices in minutes; 0 lasts until the alert's condition ends.
+ * @property {boolean} [intensive] False for an alert that keeps its repeat interval in intensive mode.
+ * @property {SelectOption[]} [minutes] For the no-data alert, its choices of minutes without a reading,
+ *   stored as alarm_no_data_minutes; a glucose alert has a glucose threshold, alarm_<t>_value, instead.
  * @property {string} defaultMelody Default RTTTL sound.
  */
 
@@ -147,6 +152,9 @@ const DARK_VALUE_COLORS = [["white", "White"], ["cyan", "Cyan"], ["blue", "Blue"
 const CYCLE_INTERVALS = [[10, "10 s"], [30, "30 s"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"]]
 const TIME_FORMATS = [["24", "24h"], ["12", "AM/PM"]]
 const SNOOZES = [[5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [0, "Until next trigger"]]
+// The no-data alert's snooze choices; 0 lasts until a new reading arrives.
+const NO_DATA_SNOOZES = [[10, "10 minutes"], [20, "20 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [0, "Until data returns"]]
+const NO_DATA_MINUTES = [[10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 hour"]]
 const REPEATS = [[60, "1 minute"], [120, "2 minutes"], [300, "5 minutes"], [600, "10 minutes"], [900, "15 minutes"], [1200, "20 minutes"], [1800, "30 minutes"]]
 const WIFI_TYPES = [["wpa_psk", "WPA-PSK"], ["wpa_eap", "WPA-EAP"]]
 const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed", "Auto: for darker rooms", 101],
@@ -155,10 +163,15 @@ const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed"
 const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]]
 
 const ALARMS = [
-    { t: "high", name: "High", compare: "Alert at or above", defaultMelody: "high:d=4,o=5,b=125:4e7,p,4e7" },
-    { t: "low", name: "Low", compare: "Alert when below", defaultMelody: "low:d=4,o=5,b=200:4e5,4p,4e5,4p,4e5" },
-    { t: "urgent_low", name: "Urgent Low", compare: "Alert at or below", defaultMelody: "urgent_low:d=4,o=5,b=230:4e6,4p,4e6,4p,4e6,4p,4e6" },
+    { t: "high", name: "High", compare: "Alert at or above", snoozes: SNOOZES, defaultMelody: "high:d=4,o=5,b=125:4e7,p,4e7" },
+    { t: "low", name: "Low", compare: "Alert when below", snoozes: SNOOZES, defaultMelody: "low:d=4,o=5,b=200:4e5,4p,4e5,4p,4e5" },
+    { t: "urgent_low", name: "Urgent Low", compare: "Alert at or below", snoozes: SNOOZES, defaultMelody: "urgent_low:d=4,o=5,b=230:4e6,4p,4e6,4p,4e6,4p,4e6" },
+    { t: "no_data", name: "No data", compare: "Alert after no new reading for", minutes: NO_DATA_MINUTES, snoozes: NO_DATA_SNOOZES, intensive: false, defaultMelody: "signal_loss:d=8,o=6,b=156:c,g,c7,c,g,c7,c,g,c7" },
 ]
+// Whether intensive mode replaces this alert's repeat interval: not for the no-data alert.
+const followsIntensive = (a, intensiveMode) => !!intensiveMode && a.intensive !== false
+// The setting an alert's threshold is stored in: minutes for the no-data alert, a glucose value for the others.
+const alarmValueKey = a => `alarm_${a.t}_${a.minutes ? "minutes" : "value"}`
 const MELODY_PRESETS = [
     ["Double beep", "doublebeep:d=8,o=6,b=180:c,p,c"],
     ["Triple beep", "triplebeep:d=16,o=6,b=200:c,p,c,p,c"],
@@ -472,12 +485,13 @@ function validateConfig(c, ctx) {
     // Alarms
     for (const a of ALARMS) {
         if (!c[`alarm_${a.t}_enabled`]) continue
-        need(`alarm_${a.t}_value`, isGlucose(c[`alarm_${a.t}_value`], units), `${a.name} alert threshold value is required.`)
-        need(`alarm_${a.t}_snooze_interval`, inOptions(c[`alarm_${a.t}_snooze_interval`], SNOOZES), `Please select ${a.name} alert snooze interval.`)
+        if (a.minutes) need(alarmValueKey(a), inOptions(c[alarmValueKey(a)], a.minutes), `Please select how long without a reading before the ${a.name} alert.`)
+        else need(alarmValueKey(a), isGlucose(c[alarmValueKey(a)], units), `${a.name} alert threshold value is required.`)
+        need(`alarm_${a.t}_snooze_interval`, inOptions(c[`alarm_${a.t}_snooze_interval`], a.snoozes), `Please select ${a.name} alert snooze interval.`)
         const snooze = c[`alarm_${a.t}_snooze_interval`], repeat = c[`alarm_${a.t}_repeat_interval_seconds`]
         need(`alarm_${a.t}_repeat_interval_seconds`, inOptions(repeat, REPEATS), `Please select how often the ${a.name} alert repeats.`)
         // Intensive mode repeats every 2 seconds, so any snooze is longer.
-        if (!c.alarm_intensive_mode && inOptions(snooze, SNOOZES)) {
+        if (!followsIntensive(a, c.alarm_intensive_mode) && inOptions(snooze, a.snoozes)) {
             need(`alarm_${a.t}_repeat_interval_seconds`, snoozeCoversRepeat(snooze, repeat),
                 "The snooze time is shorter than this, so snoozing would bring the alert back sooner. Choose a shorter repeat time or a longer snooze.")
         }
@@ -530,7 +544,7 @@ function normalizeLoaded(c) {
         if (typeof out[k] === "string" && /^-?\d+$/.test(out[k].trim())) out[k] = parseInt(out[k], 10)
     }
     ;[...LIMIT_KEYS, "brightness_level", "face_cycle_interval_seconds", "custom_nodatatimer",
-        ...ALARMS.flatMap(a => [`alarm_${a.t}_value`, `alarm_${a.t}_snooze_interval`, `alarm_${a.t}_repeat_interval_seconds`])].forEach(num)
+        ...ALARMS.flatMap(a => [alarmValueKey(a), `alarm_${a.t}_snooze_interval`, `alarm_${a.t}_repeat_interval_seconds`])].forEach(num)
     if (!inOptions(out.face_cycle_interval_seconds, CYCLE_INTERVALS)) out.face_cycle_interval_seconds = 60
     // The firmware reads an interval it does not offer as 5 minutes.
     for (const a of ALARMS) {
@@ -572,7 +586,8 @@ const KEY_OPTIONS = {
     face_cycle_interval_seconds: CYCLE_INTERVALS, time_format: TIME_FORMATS, additional_wifi_type: WIFI_TYPES,
     default_face: FACES.map(f => [f.id]), inactive_faces: FACES.map(f => [f.id]),
     brightness_level: [...Array.from({ length: 10 }, (_, i) => [i + 1]), ...BRIGHTNESS_MODES.filter(m => m[2] != null).map(m => [m[2]])],
-    ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_snooze_interval`, SNOOZES])),
+    ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_snooze_interval`, a.snoozes])),
+    ...Object.fromEntries(ALARMS.filter(a => a.minutes).map(a => [alarmValueKey(a), a.minutes])),
     ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_repeat_interval_seconds`, REPEATS])),
 }
 // Alert windows, as the day buttons and time inputs write them; the clock's own list is often empty.

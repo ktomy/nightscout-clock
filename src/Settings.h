@@ -105,6 +105,14 @@ public:
     String alarm_high_melody;
     String alarm_low_melody;
     String alarm_urgent_low_melody;
+    // Sounds when the newest reading is older than alarm_no_data_minutes, and no glucose alert applies.
+    bool alarm_no_data_enabled = false;
+    int alarm_no_data_minutes = 20;
+    // 0 snoozes until a new reading arrives.
+    int alarm_no_data_snooze_minutes = 20;
+    int alarm_no_data_repeat_seconds = 600;
+    std::vector<AlertWindow> alarm_no_data_alert_windows;
+    String alarm_no_data_melody;
     bool additional_wifi_enable;
     String additional_wifi_type;
     String additional_wifi_ssid;

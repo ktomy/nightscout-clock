@@ -642,7 +642,7 @@ function oldDataCard() {
         field("data_old_color", "Color", swatches("data_old_color", OLD_DATA_COLORS, { label: "Color when data is old", fallback: "gray" }),
             "Also used for the \"no data\" screen. Gray is not visible at the lowest brightness, so if you run the clock dim, choose one of the others to keep stale readings readable."),
         el("hr.divider"),
-        toggleRow("custom_nodatatimer_enable", "Custom no data timer", "Minutes without a reading before the clock shows data as old. Otherwise 20 minutes."),
+        toggleRow("custom_nodatatimer_enable", "Show data as old after", "Minutes without a reading before the clock shows data as old. Otherwise 20 minutes."),
         reactive(["custom_nodatatimer_enable"], () => form.get("custom_nodatatimer_enable")
             ? el("div.grid", field("custom_nodatatimer", "Minutes (6 to 60)", numberInput("custom_nodatatimer")))
             : el("span", { hidden: true }))),
@@ -906,10 +906,10 @@ function alarmsTab() {
     return el("div.panel-stack",
         el("div.notice.info", icon("info"), el("div",
             el("b", "How alarms work. "),
-            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), then pauses for its repeat time; intensive mode keeps beeping without a pause. This continues until glucose is back in range or you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
+            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), or plays a rising three-note run 3 times (no data), then pauses for its repeat time; intensive mode keeps the high and low alerts beeping without a pause, while the no data alert keeps its repeat time. This continues until glucose is back in range, or for the no data alert until a new reading arrives, or until you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
         ...ALARMS.map(alarmCard),
         card("Repeat", null, el("div.stack",
-            toggleRow("alarm_intensive_mode", "Intensive mode", "Every alert sounds continuously until snoozed, instead of at its repeat time.")),
+            toggleRow("alarm_intensive_mode", "Intensive mode", "The high, low and urgent low alerts sound continuously until snoozed, instead of at their repeat time. The no data alert is not affected and keeps its own repeat time.")),
             { id: "card_repeat" }))
 }
 
@@ -938,12 +938,13 @@ function alarmCard(a) {
         syncTiming()
     }
     /**
-     * Intensive mode leaves no repeat time to choose. Otherwise each list offers only the choices that keep
-     * the snooze at least as long as the repeat time, so snoozing never brings the alert back sooner.
+     * Intensive mode leaves no repeat time to choose, except for the no data alert, which it does not affect.
+     * Otherwise each list offers only the choices that keep the snooze at least as long as the repeat time, so
+     * snoozing never brings the alert back sooner.
      * @returns {void}
      */
     const syncTiming = () => {
-        const intensive = !!form.get("alarm_intensive_mode")
+        const intensive = followsIntensive(a, form.get("alarm_intensive_mode"))
         const repeat = $(`#${idFor(key("repeat_interval_seconds"))}`, fs), snooze = $(`#${idFor(key("snooze_interval"))}`, fs)
         if (intensive) repeat.disabled = true
         for (const o of repeat.options) o.disabled = !intensive && o.value !== "" && !snoozeCoversRepeat(form.get(key("snooze_interval")), o.value)
@@ -987,9 +988,10 @@ function alarmCard(a) {
 
         return el("div.stack.alarm-body",
             el("div.grid.align-start",
-                field(key("value"), a.compare, numberInput(key("value"), { units })),
+                a.minutes ? field(key("minutes"), a.compare, selectInput(key("minutes"), a.minutes, { numeric: true }))
+                    : field(key("value"), a.compare, numberInput(key("value"), { units })),
                 field(key("repeat_interval_seconds"), "Repeat every", selectInput(key("repeat_interval_seconds"), REPEATS, { numeric: true })),
-                field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), SNOOZES, { numeric: true }),
+                field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), a.snoozes, { numeric: true }),
                     "At least the repeat time, so snoozing never brings the alert back sooner.")),
             field(key("melody"), "Alert sound", el("div.stack", el("div.row", preset, tryIt), melody), "Choose a sound or enter a custom RTTTL melody."),
             alertWindows(a))
@@ -1000,7 +1002,8 @@ function alarmCard(a) {
         if (k === key("enabled") || k === "units" || k === "alarm_intensive_mode") sync()
         else if (k === key("repeat_interval_seconds") || k === key("snooze_interval")) syncTiming()
     })
-    return el("section.card.alarm", { id: `card_alarm_${a.t}` }, toggleRow(key("enabled"), `${a.name} alert`, null), fs)
+    const about = a.minutes ? "Sounds when no new reading has arrived for this long, for example when the phone or uploader loses its connection, or the clock loses WiFi. Until the clock shows the last reading as old (When data is old, Display tab), its high or low alert sounds instead. Nothing sounds before the clock's first reading after it starts. Intensive mode does not apply: this alert always sounds at its repeat time." : null
+    return el("section.card.alarm", { id: `card_alarm_${a.t}` }, toggleRow(key("enabled"), `${a.name} alert`, about), fs)
 }
 
 /**

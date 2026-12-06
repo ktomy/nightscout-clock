@@ -20,6 +20,14 @@ class BGAlarmManager_ {
 private:
     BGAlarmManager_() = default;
     std::vector<AlarmData> enabledAlarms;
+    // The no-data alert's number in the schedule, after the glucose alerts, or NO_ALARM when it is off.
+    int noDataAlarm = NO_ALARM;
+    long noDataAfterSeconds = 0;
+    BGAlarmTiming noDataTiming = {0, 0};
+    std::vector<AlertWindow> noDataAlertWindows;
+    String noDataSound;
+    // The glucose alert whose range holds `value`, a shown value, or NO_ALARM.
+    int glucoseAlarmFor(int value) const;
     BGAlarmSchedule schedule;
     bool mmol = false;
 
