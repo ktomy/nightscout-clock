@@ -14,6 +14,35 @@ bool isValidFaceCycleInterval(int intervalSeconds) {
            intervalSeconds == 120 || intervalSeconds == 180 || intervalSeconds == 300;
 }
 
+// The brightness mode as the config names it.
+bool parseBrightnessMode(const String& name, BRIGHTNES_MODE& mode) {
+    if (name == "manual") {
+        mode = BRIGHTNES_MODE::MANUAL;
+    } else if (name == "auto_linear") {
+        mode = BRIGHTNES_MODE::AUTO_LINEAR;
+    } else if (name == "auto_dimmed") {
+        mode = BRIGHTNES_MODE::AUTO_DIMMED;
+    } else if (name == "red") {
+        mode = BRIGHTNES_MODE::RED;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+const char* brightnessModeName(BRIGHTNES_MODE mode) {
+    switch (mode) {
+        case BRIGHTNES_MODE::AUTO_LINEAR:
+            return "auto_linear";
+        case BRIGHTNES_MODE::AUTO_DIMMED:
+            return "auto_dimmed";
+        case BRIGHTNES_MODE::RED:
+            return "red";
+        default:
+            return "manual";
+    }
+}
+
 }  // namespace
 
 // The getter for the instantiated singleton instance
@@ -138,13 +167,7 @@ bool SettingsManager_::loadSettingsFromFile() {
         displayColorFromString((*doc)["bg_color_urgent_high"].as<String>(), DISPLAY_COLOR::RED);
 
     String brightness_mode = (*doc)["brightness_mode"].as<String>();
-    if (brightness_mode == "manual") {
-        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-    } else if (brightness_mode == "auto_linear") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
-    } else if (brightness_mode == "auto_dimmed") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
-    } else {
+    if (!parseBrightnessMode(brightness_mode, settings.brightness_mode)) {
         DEBUG_PRINTLN(
             "Unknown brightness mode in config: " + brightness_mode + ", defaulting to AUTO_LINEAR");
         settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
@@ -316,14 +339,7 @@ bool SettingsManager_::loadBrightnessFromFile() {
     if (doc == NULL) {
         return false;
     }
-    String brightness_mode = (*doc)["brightness_mode"].as<String>();
-    if (brightness_mode == "manual") {
-        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-    } else if (brightness_mode == "auto_linear") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
-    } else if (brightness_mode == "auto_dimmed") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
-    } else {
+    if (!parseBrightnessMode((*doc)["brightness_mode"].as<String>(), settings.brightness_mode)) {
         delete doc;
         return false;
     }
@@ -353,9 +369,7 @@ bool SettingsManager_::saveSettingsToFile() {
 
     (*doc)["units"] = settings.bg_units == BG_UNIT::MMOLL ? "mmol" : "mgdl";
 
-    (*doc)["brightness_mode"] = settings.brightness_mode == BRIGHTNES_MODE::AUTO_LINEAR   ? "auto_linear"
-                                : settings.brightness_mode == BRIGHTNES_MODE::AUTO_DIMMED ? "auto_dimmed"
-                                                                                          : "manual";
+    (*doc)["brightness_mode"] = brightnessModeName(settings.brightness_mode);
     (*doc)["brightness_level"] = settings.brightness_level + 1;
     (*doc)["default_face"] = settings.default_clockface;
     (*doc)["face_cycle_enabled"] = settings.face_cycle_enabled;

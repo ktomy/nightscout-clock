@@ -11,7 +11,7 @@
  * @typedef {Object} FaceScheduleEntry
  * @property {string} time Start time as HH:MM; may be empty while editing.
  * @property {string} face Registered clock-face ID.
- * @property {number} brightness Manual level 1–10, or automatic mode 100/101.
+ * @property {number} brightness Manual level 1–10, automatic mode 100/101, or red mode 102.
  */
 /**
  * A recurring alarm window; an end earlier than its start crosses midnight.
@@ -149,7 +149,8 @@ const TIME_FORMATS = [["24", "24h"], ["12", "AM/PM"]]
 const SNOOZES = [[5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [0, "Until next trigger"]]
 const REPEATS = [[60, "1 min"], [120, "2 min"], [300, "5 min"]]
 const WIFI_TYPES = [["wpa_psk", "WPA-PSK"], ["wpa_eap", "WPA-EAP"]]
-const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed", "Auto: for darker rooms", 101], ["manual", "Manual", null]]
+const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed", "Auto: for darker rooms", 101],
+    ["red", "Red", 102], ["manual", "Manual", null]]
 // Mon..Sun as the firmware numbers them (Sunday = 0).
 const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]]
 
@@ -168,11 +169,11 @@ const MELODY_PRESETS = [
 ]
 
 /**
- * Translate firmware brightness levels into UI modes: 100/101 are automatic; other levels are manual.
- * @param {number} level - Firmware brightness level: manual 1–10, automatic 100 or 101.
- * @returns {'auto_dimmed' | 'auto_linear' | 'manual'}
+ * Translate firmware brightness levels into UI modes: 100/101 are automatic, 102 is red; other levels are manual.
+ * @param {number} level - Firmware brightness level: manual 1–10, automatic 100 or 101, red 102.
+ * @returns {'auto_dimmed' | 'auto_linear' | 'red' | 'manual'}
  */
-const brightnessMode = level => (level === 101 ? "auto_dimmed" : level === 100 ? "auto_linear" : "manual")
+const brightnessMode = level => (level === 102 ? "red" : level === 101 ? "auto_dimmed" : level === 100 ? "auto_linear" : "manual")
 
 const SOURCE_STATUS_TEXT = {
     connected: "Connected", initialized: "Connecting", not_initialized: "Not started",

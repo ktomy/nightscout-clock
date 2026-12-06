@@ -78,7 +78,7 @@ test("openapi.yaml defines POST /api/brightness/prev", () => {
 
 test("openapi.yaml names the brightness values of the middle button's cycle", () => {
   const percents = Array.from({ length: 10 }, (_, i) => `'${(i + 1) * 10}'`);
-  const values = ["'off'", "'min'", ...percents, "'auto_linear'", "'auto_dimmed'"];
+  const values = ["'off'", "'red'", "'min'", ...percents, "'auto_linear'", "'auto_dimmed'"];
   assert.ok(spec.includes(`enum: [${values.join(", ")}]`));
   const brightness = spec.split("  /api/brightness:\n")[1]?.split(/\n  \//, 1)[0];
   assert.ok(brightness, "/api/brightness should be defined");

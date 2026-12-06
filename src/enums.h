@@ -63,6 +63,8 @@ enum class BRIGHTNES_MODE : uint8_t {
     MANUAL = 0,
     AUTO_LINEAR = 100,
     AUTO_DIMMED = 101,
+    // The lowest brightness with only the red LEDs lit, for a dark bedroom.
+    RED = 102,
 };
 
 // RGB565 values; cast to uint16_t when passing a color to the display.
@@ -183,6 +185,8 @@ inline String toString(BRIGHTNES_MODE mode) {
             return "AUTO_LINEAR";
         case BRIGHTNES_MODE::AUTO_DIMMED:
             return "AUTO_DIMMED";
+        case BRIGHTNES_MODE::RED:
+            return "RED";
         default:
             return "unknown";
     }

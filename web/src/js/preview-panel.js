@@ -103,7 +103,7 @@ function wirePreview(settings) {
         const face = FACES.find(f => f.id === s.face)
         $("#sim_face").textContent = face ? face.name : `Face ${s.face}`
         const level = settings.get("brightness_level")
-        $("#sim_brightness").textContent = level === 100 ? "auto" : level === 101 ? "auto, darker" : `level ${level}`
+        $("#sim_brightness").textContent = level === 100 ? "auto" : level === 101 ? "auto, darker" : level === 102 ? "red" : `level ${level}`
         $("#sim_note").textContent = s.displayOn ? `${s.drawn} LEDs lit` : "display off"
         // An animated face can lose a channel on a few frames only, so the warning shows the worst of the last
         // 3 s; otherwise it blinks on and off and moves the page. A new face, brightness or setting starts afresh.

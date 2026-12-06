@@ -10,11 +10,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The page's scripts are classic scripts sharing one scope, so load them the same way.
-const { compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig } =
+const { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig } =
     vm.runInThisContext(`(function () {
         ${read("web/src/js/util.js")}
         ${read("web/src/js/schema.js")}
-        return { compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig }
+        return { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, stepShown, tabOfKey, textToMgdl, validateConfig }
     })()`)
 
 const TZ_NAMES = new Set(["Europe/Berlin"])
@@ -153,6 +153,27 @@ test("a settings file value that fails validation keeps the clock's value", () =
     const merged = mergeSettingsFile({ custom_nodatatimer: 5 }, validConfig({ custom_nodatatimer: 20 }), { network: false, tzNames: TZ_NAMES })
     assert.equal(merged.config.custom_nodatatimer, 20)
     assert.deepEqual(merged.kept, ["custom_nodatatimer"])
+})
+
+test("red brightness is level 102 and saves as brightness_mode red", () => {
+    const saved = buildSaveJson(validConfig({ brightness_level: 102 }))
+    assert.equal(saved.brightness_level, 102)
+    assert.equal(saved.brightness_mode, "red")
+    assert.equal(buildSaveJson(validConfig({ brightness_level: 101 })).brightness_mode, "auto_dimmed")
+    assert.equal(buildSaveJson(validConfig({ brightness_level: 10 })).brightness_mode, "manual")
+})
+
+test("a settings file takes red brightness, also in the schedule, and keeps the clock's value for 103", () => {
+    const clock = validConfig()
+    const row = brightness => ({ time: "22:00", face: clock.default_face, brightness })
+    const merged = mergeSettingsFile({ brightness_level: 102, face_schedule: [row(102)] }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.deepEqual(merged.kept, [])
+    assert.equal(merged.config.brightness_level, 102)
+    assert.deepEqual(merged.config.face_schedule, [row(102)])
+    assert.deepEqual(buildSaveJson(merged.config).face_schedule, [row(102)])
+
+    const rejected = mergeSettingsFile({ brightness_level: 103, face_schedule: [row(103)] }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.deepEqual(rejected.kept, ["brightness_level", "face_schedule"])
 })
 
 test("versions compare by number, with missing parts as zero", () => {

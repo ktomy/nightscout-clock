@@ -15,6 +15,7 @@ static void roundTrip(const std::string& name) {
 
 // In the order the middle button selects them.
 static void everyButtonStepHasAName() {
+    roundTrip("red");
     roundTrip("min");
     for (int percent = 10; percent <= 100; percent += 10) {
         roundTrip(std::to_string(percent));
@@ -34,10 +35,12 @@ static void namesMapToTheButtonSteps() {
     assert(value.kind == BrightnessValue::OFF);
     assert(parseBrightnessValue("auto_dimmed", value));
     assert(value.kind == BrightnessValue::AUTO_DIMMED);
+    assert(parseBrightnessValue("red", value));
+    assert(value.kind == BrightnessValue::RED);
 }
 
 static void otherValuesAreRejected() {
-    const char* invalid[] = {"", "0", "5", "15", "110", "1", "101", "auto", "OFF", " 10", "10%"};
+    const char* invalid[] = {"", "0", "5", "15", "110", "1", "101", "auto", "OFF", " 10", "10%", "RED"};
     for (const char* name : invalid) {
         BrightnessValue value;
         assert(!parseBrightnessValue(name, value));

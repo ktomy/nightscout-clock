@@ -497,8 +497,8 @@ void ServerManager_::handleBrightnessPost(AsyncWebServerRequest* request, JsonVa
         !parseBrightnessValue(json.as<JsonObject>()["value"].as<const char*>(), value)) {
         request->send(
             400, "application/json",
-            "{\"status\": \"error\", \"error\": \"value must be off, min, 10 to 100 in steps of 10, "
-            "auto_linear or auto_dimmed\"}");
+            "{\"status\": \"error\", \"error\": \"value must be off, red, min, 10 to 100 in steps "
+            "of 10, auto_linear or auto_dimmed\"}");
         return;
     }
     DisplayManager.requestBrightnessValue(value);

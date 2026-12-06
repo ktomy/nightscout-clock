@@ -2,6 +2,7 @@
 
 #include <FastLED_NeoMatrix.h>
 
+#include <algorithm>
 #include <map>
 
 #include "AwtrixFont.h"
@@ -97,6 +98,10 @@ void DisplayManager_::setup() {
 }
 
 void DisplayManager_::applySettings() {
+    if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::RED) {
+        DisplayManager.setBrightness(MIN_BRIGHTNESS);
+        return;
+    }
     if (SettingsManager.settings.brightness_mode != BRIGHTNES_MODE::MANUAL) {
         // Keep the current brightness until the light-sensor loop updates automatic mode.
         return;
@@ -135,6 +140,8 @@ String DisplayManager_::brightnessOverlayText() const {
             return "AUTO-1";
         case BRIGHTNES_MODE::AUTO_DIMMED:
             return "AUTO-2";
+        case BRIGHTNES_MODE::RED:
+            return "RED";
         default:
             break;
     }
@@ -217,6 +224,8 @@ BrightnessValue DisplayManager_::getBrightnessValue() const {
             return {BrightnessValue::AUTO_LINEAR, 0};
         case BRIGHTNES_MODE::AUTO_DIMMED:
             return {BrightnessValue::AUTO_DIMMED, 0};
+        case BRIGHTNES_MODE::RED:
+            return {BrightnessValue::RED, 0};
         default:
             return {BrightnessValue::MANUAL, SettingsManager.settings.brightness_level};
     }
@@ -241,6 +250,8 @@ void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
         settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
     } else if (value.kind == BrightnessValue::AUTO_DIMMED) {
         settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+    } else if (value.kind == BrightnessValue::RED) {
+        settings.brightness_mode = BRIGHTNES_MODE::RED;
     } else {
         settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
         settings.brightness_level = value.level;
@@ -301,7 +312,7 @@ void DisplayManager_::setTextColor(uint16_t color) { matrix->setTextColor(color)
 void DisplayManager_::clearMatrix(bool updateMatrix) {
     matrix->clear();
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }
 
@@ -338,7 +349,7 @@ void DisplayManager_::printText(
     }
 
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }
 
@@ -396,7 +407,7 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
     }
     hueOffset++;
     if (clear)
-        matrix->show();
+        pushFrame();
 }
 
 void DisplayManager_::showFatalError(String errorMessage) {
@@ -430,7 +441,7 @@ void DisplayManager_::showFatalError(String errorMessage) {
 void DisplayManager_::drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updateMatrix) {
     matrix->drawPixel(x, y, color);
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }
 
@@ -444,7 +455,7 @@ void DisplayManager_::setBrightness(int bri) {
         currentBrightness = bri;
     }
 
-    matrix->show();
+    pushFrame();
 }
 
 void DisplayManager_::setPower(bool state) {
@@ -491,20 +502,23 @@ void DisplayManager_::rightButtonLong() {
     }
 }
 
-// The cycle: OFF, MIN, 10%..100%, AUTO-1, AUTO-2, and back to OFF. Button tweaks apply in memory
-// only and never overwrite the brightness configured in the web UI; a long press restores it.
+// The cycle: OFF, RED, MIN, 10%..100%, AUTO-1, AUTO-2, and back to OFF. Button tweaks apply in
+// memory only and never overwrite the brightness configured in the web UI; a long press restores it.
 void DisplayManager_::selectButton() {
     Settings& settings = SettingsManager.settings;
 
     if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
-        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-        settings.brightness_level = 0;
+        settings.brightness_mode = BRIGHTNES_MODE::RED;
         // setPower(true) restores currentBrightness; set it first so that the first frame is
         // already dim rather than a flash at the brightness the display had before going off.
         currentBrightness = MIN_BRIGHTNESS;
         setPower(true);
     } else {
         switch (settings.brightness_mode) {
+            case BRIGHTNES_MODE::RED:
+                settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+                settings.brightness_level = 0;
+                break;
             case BRIGHTNES_MODE::MANUAL:
                 if (settings.brightness_level < 10) {
                     settings.brightness_level++;
@@ -539,12 +553,15 @@ void DisplayManager_::selectButtonPrevious() {
         }
     } else {
         switch (settings.brightness_mode) {
+            case BRIGHTNES_MODE::RED:
+                powerOffAfterBrightnessOverlay = true;
+                setBrightness(MIN_BRIGHTNESS);
+                break;
             case BRIGHTNES_MODE::MANUAL:
                 if (settings.brightness_level > 0) {
                     settings.brightness_level--;
                 } else {
-                    powerOffAfterBrightnessOverlay = true;
-                    setBrightness(MIN_BRIGHTNESS);
+                    settings.brightness_mode = BRIGHTNES_MODE::RED;
                 }
                 break;
             case BRIGHTNES_MODE::AUTO_LINEAR:
@@ -572,12 +589,25 @@ void DisplayManager_::selectButtonLong() {
     startBrightnessOverlay();
 }
 
-void DisplayManager_::update() { matrix->show(); }
+void DisplayManager_::update() { pushFrame(); }
+
+// Sends the frame to the LEDs. In red mode each LED first turns red at the level of its brightest
+// channel: green and blue pixels show red instead of going dark, and a pixel too dim for the lowest
+// brightness stays dark. The frame itself changes, so the preview and the Wokwi console see what the
+// LEDs show, and a face that redraws only part of it gets the same result again.
+void DisplayManager_::pushFrame() {
+    if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::RED) {
+        for (CRGB& led : leds) {
+            led = CRGB(std::max(led.r, std::max(led.g, led.b)), 0, 0);
+        }
+    }
+    matrix->show();
+}
 
 void DisplayManager_::clearMatrixPart(
     uint8_t x, uint8_t y, uint8_t width, uint8_t height, bool updateMatrix) {
     matrix->fillRect(x, y, width, height, 0);
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }

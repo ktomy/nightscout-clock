@@ -413,7 +413,7 @@ paths:
       tags: [Device control]
       summary: Select the next brightness, like a press of the middle button
       description: |
-        Steps through the middle button's cycle: off, min, 10 to 100, auto_linear, auto_dimmed,
+        Steps through the middle button's cycle: off, red, min, 10 to 100, auto_linear, auto_dimmed,
         and back to off. Like the button, the change is not saved; a long press of the middle
         button restores the brightness configured in the settings.
       responses:
@@ -777,10 +777,10 @@ components:
     BrightnessValue:
       type: string
       description: |
-        A step of the middle button's brightness cycle: `off`, `min`, `10` to `100` percent in
-        steps of 10, `auto_linear` (automatic, balanced) or `auto_dimmed` (automatic, for darker
-        rooms).
-      enum: ['off', 'min', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100', 'auto_linear', 'auto_dimmed']
+        A step of the middle button's brightness cycle: `off`, `red` (the lowest brightness with
+        only the red LEDs lit, for a dark bedroom), `min`, `10` to `100` percent in steps of 10,
+        `auto_linear` (automatic, balanced) or `auto_dimmed` (automatic, for darker rooms).
+      enum: ['off', 'red', 'min', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100', 'auto_linear', 'auto_dimmed']
     UpdateState:
       type: string
       enum: [idle, stopping, ready, receiving, succeeded, failed]
@@ -840,7 +840,7 @@ components:
       properties:
         time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
         face: { type: string }
-        brightness: { type: integer, minimum: 1, maximum: 101 }
+        brightness: { type: integer, minimum: 1, maximum: 102 }
     ClockConfig:
       type: object
       description: Persisted settings object. The firmware accepts the complete JSON settings object and preserves source-specific fields.
@@ -876,8 +876,8 @@ components:
         bg_color_normal: { type: string }
         bg_color_high: { type: string }
         bg_color_urgent_high: { type: string }
-        brightness_mode: { type: string, enum: [auto_linear, auto_dimmed, manual] }
-        brightness_level: { type: integer, minimum: 1, maximum: 101 }
+        brightness_mode: { type: string, enum: [auto_linear, auto_dimmed, red, manual] }
+        brightness_level: { type: integer, minimum: 1, maximum: 102 }
         default_face: { type: string }
         face_cycle_enabled: { type: boolean }
         inactive_faces: { type: array, items: { type: string } }

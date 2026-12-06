@@ -527,7 +527,7 @@ function faceScheduleCard() {
          * @returns {FaceScheduleEntry[]}
          */
         const list = () => clone(form.get(key))
-        const brightnessOptions = [[100, "Auto: balanced"], [101, "Auto: for darker rooms"],
+        const brightnessOptions = [[100, "Auto: balanced"], [101, "Auto: for darker rooms"], [102, "Red: for dark bedrooms"],
             ...Array.from({ length: 10 }, (_, i) => [i + 1, `Manual: ${i + 1}`])]
         /**
          * Rebuild schedule rows from the draft and disable Add time at the eight-row limit.
@@ -600,7 +600,7 @@ function surpriseModeCard() {
 }
 
 /**
- * Build automatic brightness choices and a manual slider, remembering the last manual level within the card.
+ * Build automatic and red brightness choices and a manual slider, remembering the last manual level within the card.
  * @returns {HTMLElement}
  */
 function brightnessCard() {
@@ -608,12 +608,14 @@ function brightnessCard() {
     // Rebuild the mode choices and optional manual slider whenever the stored brightness level changes.
     const body = reactive(["brightness_level"], () => {
         const level = form.get("brightness_level")
-        const mode = level === 100 ? "auto_linear" : level === 101 ? "auto_dimmed" : "manual"
+        const mode = brightnessMode(level)
         const seg = el("div.seg", { role: "group", "aria-label": "Brightness", id: idFor("brightness_level") },
             ...BRIGHTNESS_MODES.map(([m, text, value]) => el("button", {
                 type: "button", "aria-pressed": String(mode === m), dataset: { value: m },
                 onclick: () => form.set("brightness_level", value == null ? lastManual : value),
             }, text)))
+        if (mode === "red") return el("div.stack", field("brightness_level", null, seg,
+            "The lowest brightness with only the red LEDs lit, for a dark bedroom. Every reading shows in red, so the glucose range colors are not shown."))
         if (mode !== "manual") return el("div.stack", field("brightness_level", null, seg, "Follows the clock's light sensor. Try the room light slider in the preview."))
         const range = el("input", { type: "range", min: 1, max: 10, step: 1, id: "f_brightness_manual", "aria-label": "Manual brightness" })
         range.value = String(level)
