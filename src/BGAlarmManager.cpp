@@ -3,6 +3,8 @@
 #include <PeripheryManager.h>
 #include <SettingsManager.h>
 
+#include <limits>
+
 #include "BGDisplayValueText.h"
 #include "ServerManager.h"
 #include "globals.h"
@@ -56,7 +58,8 @@ void BGAlarmManager_::setup() {
     if (SettingsManager.settings.alarm_high_enabled) {
         AlarmData alarmData;
         alarmData.bottom = shown(SettingsManager.settings.alarm_high_mgdl);
-        alarmData.top = shown(401);
+        // No upper end, so a reading above the sensor's range still alerts.
+        alarmData.top = std::numeric_limits<int>::max();
         alarmData.snoozeTimeMinutes = SettingsManager.settings.alarm_high_snooze_minutes;
         alarmData.alertWindows = SettingsManager.settings.alarm_high_alert_windows;
         alarmData.lastAlarmTime = 0;
