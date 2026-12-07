@@ -65,6 +65,7 @@ If the clock does not install, connect to WiFi, show data, or keeps restarting, 
 
 <details>
 <summary>Clock faces, configuration, alarms, features and the TODO list</summary>
+<br>
 
 Nightscout Clock is a custom firmware for Ulanzi TC001. It can also run (with minor changes) on AWTRIX-Light custom hardware, so if you need a bigger display, feel free to research.
 
@@ -339,6 +340,10 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 - Fixed the clock staying in setup access-point mode after a WiFi outage until it was restarted ([#296](https://github.com/ktomy/nightscout-clock/issues/296))
 - Improved the contributor tooling: pull requests are checked for C++ formatting and whitespace-only changes, and `scripts/ota.sh` installs a local build over WiFi
 
+<details>
+<summary>Previous changes (1.3.5 and older)</summary>
+<br>
+
 ### 1.3.5
 
 - Optimized memory use and made another attempt to fix LibreLinkUp connection issues
@@ -592,6 +597,8 @@ curl -X POST http://<clock_ip>/api/displaypower \
 - Improved WiFi reconnection handling [#15](https://github.com/ktomy/nightscout-clock/issues/15)
 - Migrated development environment to Linux
 - Removed boot sound
+
+</details>
 
 ## Do you want to contribute?
 
