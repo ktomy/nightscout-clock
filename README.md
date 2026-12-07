@@ -63,6 +63,9 @@ If the clock does not install, connect to WiFi, show data, or keeps restarting, 
 
 ## More information
 
+<details>
+<summary>Clock faces, configuration, alarms, features and the TODO list</summary>
+
 Nightscout Clock is a custom firmware for Ulanzi TC001. It can also run (with minor changes) on AWTRIX-Light custom hardware, so if you need a bigger display, feel free to research.
 
 ### Clockfaces
@@ -316,6 +319,8 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 - Smooth color change (rainbow) based on the value and boundaries
 - Add more data sources
   - ...more... (if you are the author of a CGM data collecting app/service and you want your data to be displayed on the Nightscout Clock, please contact me)
+
+</details>
 
 ## Changes
 
