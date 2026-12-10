@@ -6,7 +6,8 @@ info:
     OpenAPI description of the HTTP API exposed by the clock firmware and consumed by
     the bundled web UI. The device serves this API over HTTP on port 80. Some routes
     are installed only when the corresponding glucose source is active: `/api/v1/entries`
-    is available for the API source and `/api/llu/patients` for LibreLinkUp. `/api/logs`
+    is available for the API source, `/api/llu/patients` for LibreLinkUp, and the
+    `/api/carelink/` routes for Medtronic CareLink. `/api/logs`
     exists only in debug firmware builds.
 servers:
   - url: /
@@ -21,6 +22,7 @@ tags:
   - name: Firmware update
   - name: Glucose API source
   - name: LibreLinkUp
+  - name: Medtronic CareLink
 paths:
   /api/auth/status:
     get:
@@ -653,6 +655,133 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/SourceStopped'
+  /api/carelink/signin:
+    post:
+      tags: [Medtronic CareLink]
+      summary: Start a CareLink sign-in
+      description: >-
+        Registered when Medtronic CareLink is the selected source. Answers the CareLink (Auth0) sign-in address to
+        open in a browser, with a PKCE challenge whose verifier stays on the clock. A new sign-in replaces one
+        not finished. The request object is not read; send `{}`.
+      responses:
+        '200':
+          description: The address to open
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
+  /api/carelink/callback:
+    get:
+      tags: [Medtronic CareLink]
+      summary: Finish a CareLink sign-in from the sign-in helper
+      description: >-
+        Where the sign-in helper sends the browser when the sign-in ends at
+        `com.medtronic.carepartner:/sso?code=...&state=...`. Needs no web session: the state must be that of the
+        sign-in the clock started last, within 20 minutes. The clock then exchanges the code in its main loop.
+        Answers a page for the browser.
+      security: []
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Accepted; an HTML page that returns to the settings page
+          content:
+            text/html:
+              schema: { type: string }
+        '400':
+          description: No code, or not the state of the sign-in started last, or too late; an HTML page
+          content:
+            text/html:
+              schema: { type: string }
+        '503':
+          $ref: '#/components/responses/SourceStopped'
+  /api/carelink/code:
+    post:
+      tags: [Medtronic CareLink]
+      summary: Finish a CareLink sign-in with the address it ended at
+      description: For a sign-in in a browser of the user's own; the same checks as `/api/carelink/callback`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, example: 'com.medtronic.carepartner:/sso?code=...&state=...' }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionStatus' }
+        '400':
+          description: Not accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorStatus' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
+  /api/carelink/status:
+    get:
+      tags: [Medtronic CareLink]
+      summary: Read the clock's CareLink sign-in
+      responses:
+        '200':
+          description: The sign-in, and the account once the clock has read it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [signedIn, signingIn, error, account]
+                properties:
+                  signedIn: { type: boolean, description: The clock has a refresh token. }
+                  signingIn: { type: boolean, description: A code waits to be exchanged. }
+                  error: { type: string, nullable: true, description: Why the last sign-in failed or ended. }
+                  account:
+                    type: object
+                    nullable: true
+                    properties:
+                      username: { type: string }
+                      role: { type: string, example: CARE_PARTNER_OUS }
+                      patientId: { type: string, description: "The patient whose readings the clock shows; empty while a care partner who follows several patients has not chosen one." }
+                      patients:
+                        type: array
+                        items:
+                          type: object
+                          required: [patientId, name]
+                          properties:
+                            patientId: { type: string }
+                            name: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
+  /api/carelink/signout:
+    post:
+      tags: [Medtronic CareLink]
+      summary: Sign the clock out of CareLink
+      description: The clock revokes its refresh token at CareLink and forgets it, in its main loop.
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionStatus' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/SourceStopped'
   /api/v1/entries:
     post:
       tags: [Glucose API source]
@@ -917,6 +1046,8 @@ components:
         librelinkup_password: { type: string, writeOnly: true }
         librelinkup_region: { type: string }
         librelinkup_patient_id: { type: string }
+        carelink_region: { type: string, enum: [EU, US] }
+        carelink_patient_id: { type: string, description: 'Username of the patient a CareLink care partner shows; empty for the first.' }
         additional_wifi_enable: { type: boolean }
         additional_wifi_type: { type: string, enum: [wpa_psk, wpa_eap, ''] }
         additional_ssid: { type: string }

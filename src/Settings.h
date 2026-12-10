@@ -85,6 +85,10 @@ public:
     // Medtrum Easy Follow
     String medtrum_email;
     String medtrum_password;
+    // Medtronic CareLink: "EU" or "US", and the patient a care partner follows (empty: the first).
+    // The sign-in itself is not a setting; BGSourceMedtronic keeps it.
+    String carelink_region;
+    String carelink_patient_id;
     String tz_libc_value;
     TIME_FORMAT time_format;
     bool alarm_urgent_low_enabled;

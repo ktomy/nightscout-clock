@@ -107,12 +107,11 @@ function readFaceIds(c) {
 // The config stores the faces switched off, so a face added later starts active.
 const activeFaceIds = inactive => FACES.map(f => f.id).filter(id => !(inactive || []).includes(id))
 
-// "carelink" is not a clock source: choosing it explains the xDrip+ and Nightscout bridge instead.
 const SOURCES = [
     ["dexcom", "Dexcom"],
     ["nightscout", "Nightscout"],
     ["librelinkup", "LibreLinkUp"],
-    ["carelink", "Medtronic CareLink"],
+    ["medtronic", "Medtronic CareLink"],
     ["medtrum", "Medtrum Easy Follow"],
     ["api", "API (see project documentation)"],
 ]
@@ -122,6 +121,11 @@ const LLU_REGIONS = [
     ["EU", "Europe"], ["EU2", "Europe 2"], ["FR", "France"], ["JP", "Japan"], ["US", "United States"],
     ["LA", "Latin America"], ["RU", "Russia"],
 ]
+// CareLink has one service for the US and one for everywhere else.
+const CARELINK_REGIONS = [["EU", "Outside the US"], ["US", "United States"]]
+// Runs the CareLink sign-in, with its reCAPTCHA, in a browser it streams to this page's user, and
+// sends the end of the sign-in back to the clock (server/carelink-login/).
+const CARELINK_SIGN_IN_HELPER = "https://carelink.nsromania.info"
 const UNITS = [["mgdl", "mg/dl"], ["mmol", "mmol/l"]]
 // Lowest range first. `color` is the key of the range's color; `limit` is the key that ends (or starts) the range.
 const BANDS = [
@@ -194,7 +198,8 @@ const SOURCE_STATUS_TEXT = {
     invalid_url: "Bad address", not_configured: "Not set up", no_connections: "No one followed",
     multiple_patients_no_match: "Choose a patient", get_connections_failed: "Can't list patients",
     get_glucose_failed: "No readings", get_history_failed: "No history", invalid_response: "Unexpected answer",
-    deserialization_error: "Unreadable data",
+    deserialization_error: "Unreadable data", signin_required: "Sign-in needed", token_failed: "Can't renew sign-in",
+    account_failed: "Can't read account", no_patients: "No one followed",
 }
 
 /** mg/dl per mmol/l, the factor Nightscout uses. Keep it equal to MGDL_PER_MMOL in src/GlucoseUnits.h. */
@@ -382,9 +387,7 @@ function validateConfig(c, ctx) {
 
     // Data source
     const src = c.data_source
-    need("data_source", src !== "carelink" && SOURCES.some(([v]) => v === src), src === "carelink"
-        ? "Medtronic CareLink requires xDrip+ and Nightscout. Select Nightscout after setting up that bridge."
-        : "Please select glucose data source.")
+    need("data_source", SOURCES.some(([v]) => v === src), "Please select glucose data source.")
     if (src === "nightscout") {
         const ns = parseNightscoutUrl(c.nightscout_url)
         need("ns_host", RX.nsHostname.test(ns.host), "Please enter a valid hostname.")
@@ -405,6 +408,7 @@ function validateConfig(c, ctx) {
         need("medtrum_email", RX.email.test(text(c.medtrum_email)), "Medtrum email is required.")
         need("medtrum_password", RX.password.test(text(c.medtrum_password)), "Medtrum password is required (8 to 20 characters).")
     }
+    if (src === "medtronic") need("carelink_region", inOptions(c.carelink_region, CARELINK_REGIONS), "Please select the CareLink region.")
 
     // Glucose
     need("units", inOptions(units, UNITS), "Please select blood glucose units type.")
@@ -570,7 +574,7 @@ function normalizeLoaded(c) {
 function tabOfKey(key) {
     if (/^(ssid|password|additional_|custom_hostname|custom_mac|web_auth|low_battery_)/.test(key)) return "system"
     if (/^alarm_/.test(key)) return "alarms"
-    if (/^(data_source|ns_|api_secret|nightscout|dexcom|librelinkup|medtrum|units|low_|high_|bg_color)/.test(key)) return "glucose"
+    if (/^(data_source|ns_|api_secret|nightscout|dexcom|librelinkup|medtrum|carelink|units|low_|high_|bg_color)/.test(key)) return "glucose"
     return "display"
 }
 
@@ -582,7 +586,7 @@ const NETWORK_KEYS = ["ssid", "password", "custom_mac", "dhcp", "ip", "netmask",
     "additional_wifi_enable", "additional_wifi_type", "additional_ssid", "additional_wifi_username", "additional_wifi_password"]
 // The list the page offers for each setting that is picked from one.
 const KEY_OPTIONS = {
-    data_source: SOURCES, dexcom_server: DEXCOM_SERVERS, librelinkup_region: LLU_REGIONS, units: UNITS, data_old_color: OLD_DATA_COLORS,
+    data_source: SOURCES, dexcom_server: DEXCOM_SERVERS, librelinkup_region: LLU_REGIONS, carelink_region: CARELINK_REGIONS, units: UNITS, data_old_color: OLD_DATA_COLORS,
     face_cycle_interval_seconds: CYCLE_INTERVALS, time_format: TIME_FORMATS, additional_wifi_type: WIFI_TYPES,
     default_face: FACES.map(f => [f.id]), inactive_faces: FACES.map(f => [f.id]),
     brightness_level: [...Array.from({ length: 10 }, (_, i) => [i + 1]), ...BRIGHTNESS_MODES.filter(m => m[2] != null).map(m => [m[2]])],

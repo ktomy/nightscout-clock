@@ -22,6 +22,7 @@ const char* NAMESPACE = "settings";
 // A blob, not a string: NVS strings stop at 4000 bytes, and the config is already 3 KB. A blob can
 // take most of the 64 KB partition, and a rewrite keeps the old copy until the new one is complete.
 const char* KEY = "json";
+const char* SECRETS_NAMESPACE = "secrets";
 
 void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
     DeserializationError error =
@@ -86,6 +87,35 @@ bool ConfigStore::write(const String& json) {
     size_t written = prefs.putBytes(KEY, json.c_str(), json.length());
     prefs.end();
     return written == json.length();
+}
+
+String ConfigStore::readSecret(const char* key) {
+    Preferences prefs;
+    if (!prefs.begin(SECRETS_NAMESPACE, true, PARTITION)) {
+        return "";
+    }
+    String value = prefs.isKey(key) ? prefs.getString(key, "") : "";
+    prefs.end();
+    return value;
+}
+
+bool ConfigStore::writeSecret(const char* key, const String& value) {
+    Preferences prefs;
+    if (!prefs.begin(SECRETS_NAMESPACE, false, PARTITION)) {
+        return false;
+    }
+    bool ok = value.length() == 0 ? (!prefs.isKey(key) || prefs.remove(key))
+                                  : prefs.putString(key, value) == value.length();
+    prefs.end();
+    return ok;
+}
+
+void ConfigStore::eraseSecrets() {
+    Preferences prefs;
+    if (prefs.begin(SECRETS_NAMESPACE, false, PARTITION)) {
+        prefs.clear();
+        prefs.end();
+    }
 }
 
 void ConfigStore::loadFactorySettings(JsonDocument& doc) {

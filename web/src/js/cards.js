@@ -710,9 +710,7 @@ function sourceCard() {
         if (src === "medtrum") parts.push(el("div.grid",
             field("medtrum_email", "Medtrum email", textInput("medtrum_email", { type: "email", autocomplete: "username" })),
             field("medtrum_password", "Medtrum password", textInput("medtrum_password", { type: "password", autocomplete: "current-password" }))))
-        if (src === "carelink") parts.push(el("div.notice.info",
-            "Medtronic CareLink is not configured directly on the clock. Install xDrip+ on the phone connected to the sensor, connect xDrip+ to a Nightscout site, then connect the clock to that same Nightscout site by selecting the Nightscout source here. More details: ",
-            el("a", { href: "https://github.com/ktomy/nightscout-clock/discussions/53", target: "_blank", rel: "noopener noreferrer" }, "GitHub discussion #53"), "."))
+        if (src === "medtronic") parts.push(carelinkFields())
         if (src === "api") parts.push(el("div.notice.info", "Send readings to the clock with POST ", el("code", `${location.origin}/api/v1/entries`), " (see the project documentation)."))
         return el("div.stack", ...parts)
     })
@@ -760,6 +758,132 @@ function nightscoutFields() {
             field("ns_port", "Port (optional)", port)),
         field("api_secret", "API secret", textInput("api_secret", { type: "password" }), "Only needed when viewing Nightscout data is protected."),
         toggleRow("nightscout_simplified_api", "Use simplified API", "To be used with xDrip+ Open Web Service or similar."))
+}
+
+/**
+ * CareLink's region and the clock's sign-in. CareLink signs in only in a browser, with a reCAPTCHA, so the clock
+ * keeps no password: it is signed in once, and keeps itself signed in.
+ * @returns {HTMLElement}
+ */
+function carelinkFields() {
+    return el("div.stack",
+        el("p.help", "Use a CareLink account for the clock alone: a care-partner account the patient invites in their app, or the patient's own. ",
+            "A care-partner account stays signed in in one place only, so signing in with it on a phone signs the clock out."),
+        el("div.grid", field("carelink_region", "CareLink region", selectInput("carelink_region", CARELINK_REGIONS))),
+        carelinkSignInPanel())
+}
+
+/**
+ * The clock's CareLink sign-in, once Medtronic CareLink is its active source: sign in, the patient to show, sign out.
+ * @returns {HTMLElement}
+ */
+function carelinkSignInPanel() {
+    return reactive(["ctx.status", "ctx.carelink"], () => {
+        if (!(ui.status && ui.status.bgSource === "MEDTRONIC")) {
+            return el("div.notice.info", "Save these settings first. Once the clock has restarted, sign in to CareLink here.")
+        }
+        const s = ui.carelink
+        if (!s) { loadCarelink(); return el("p.help", { id: "carelink_panel" }, "Reading the clock's CareLink sign-in…") }
+        const error = s.error ? el("div.notice.warn", s.error) : null
+        if (s.signingIn) return el("div.stack", { id: "carelink_panel" }, el("p.help", "The clock is finishing the sign-in…"))
+        if (s.signedIn) {
+            const a = s.account
+            const who = a && a.username ? `Signed in to CareLink as ${a.username}${a.role && a.role.startsWith("CARE_PARTNER") ? " (care partner)" : ""}.` : "Signed in to CareLink."
+            const pick = a && a.patients && a.patients.length > 1
+                ? field("carelink_patient_id", "Patient", selectInput("carelink_patient_id", a.patients.map(p => [p.patientId, p.name || p.patientId])), "Save to show this patient's readings.")
+                : null
+            return el("div.stack", { id: "carelink_panel" }, error, el("p", who), pick,
+                el("div.row", el("button.btn.sm", { type: "button", onclick: carelinkSignOut }, "Sign out")))
+        }
+        return el("div.stack", { id: "carelink_panel" }, error,
+            el("div.help",
+                el("p", "CareLink's sign-in is more complex than most, so the clock can't do it by itself. Choose one of two ways:"),
+                el("ul",
+                    el("li", el("b", "Sign in to CareLink"), " opens CareLink's own sign-in page in a special window. It works on a phone or a computer, but it can be slow on phones, and its picture puzzle (reCAPTCHA) can take several tries."),
+                    el("li", el("b", "On a computer"), ", you can also sign in in your own Chrome, following the steps under \"Sign in in your own browser instead\".")),
+                el("p", "Either way, the clock keeps no password, only the sign-in.")),
+            el("div.row", el("button.btn", { type: "button", id: "carelink_signin", onclick: carelinkHelperSignIn }, "Sign in to CareLink")),
+            carelinkOwnBrowser())
+    })
+}
+
+/**
+ * The sign-in in the user's own browser, for those who would rather not use the helper: the browser's developer
+ * tools show the address the sign-in ends at, which the clock takes pasted.
+ * @returns {HTMLElement}
+ */
+function carelinkOwnBrowser() {
+    const address = el("input", { id: "f_carelink_code", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "com.medtronic.carepartner:/sso?code=…" })
+    const msg = el("p.help")
+    const open = async () => {
+        const r = await api.carelinkSignIn()
+        if (!r.ok) { msg.textContent = "The clock could not start a sign-in."; return }
+        window.open(r.data.url, "_blank", "noopener")
+        msg.textContent = "In the CareLink tab, open the developer tools' Network tab before you sign in."
+    }
+    const finish = async () => {
+        const r = await api.carelinkCode(address.value.trim())
+        if (!r.ok) { msg.textContent = (r.data && r.data.error) || "The clock did not take that address."; return }
+        address.value = ""
+        msg.textContent = "The clock is finishing the sign-in…"
+        setTimeout(loadCarelink, 2000)
+    }
+    return el("details",
+        el("summary", "Sign in in your own browser instead (advanced users, needs a computer)"),
+        el("div.stack",
+            el("ol.help",
+                el("li", "Open the CareLink sign-in. In its tab, before you sign in, open the developer tools (F12) on the Network tab and tick Keep log."),
+                el("li", "Sign in. At the end the browser offers to open an app, such as xdg-open: cancel. The address it wanted to open holds the sign-in."),
+                el("li", "In the Network tab, filter for code=, right-click the address that starts with com.medtronic.carepartner:/sso, select Copy, then Copy URL. If there is no such address, the Location header of the last minimed.eu request holds it."),
+                el("li", "Paste it below and finish.")),
+            el("div.row", el("button.btn.sm", { type: "button", onclick: open }, "Open the CareLink sign-in")),
+            field("carelink_code", "Address the sign-in ended at", address),
+            el("div.row", el("button.btn.sm", { type: "button", onclick: finish }, "Finish sign-in")), msg))
+}
+
+/**
+ * Start a sign-in and open it in the sign-in helper, which sends the browser back to the clock when it is done.
+ * @returns {Promise<void>}
+ */
+async function carelinkHelperSignIn() {
+    const r = await api.carelinkSignIn()
+    if (!r.ok) { alert("The clock could not start a CareLink sign-in."); return }
+    const back = `${location.origin}/api/carelink/callback`
+    location.href = `${CARELINK_SIGN_IN_HELPER}/start?${new URLSearchParams({ auth: r.data.url, return: back })}`
+}
+
+/**
+ * Sign the clock out of CareLink, after asking.
+ * @returns {Promise<void>}
+ */
+async function carelinkSignOut() {
+    if (!confirm("Sign the clock out of CareLink? It shows no readings until it is signed in again.")) return
+    await api.carelinkSignOut()
+    // The clock forgets the patient too; so does the page, or the next save would choose it again.
+    const edits = form.saveJson()
+    form.discard()
+    const saved = form.saveJson()
+    saved.carelink_patient_id = edits.carelink_patient_id = ""
+    form.load(saved)
+    form.edit(edits)
+    setTimeout(loadCarelink, 2000)
+}
+
+/**
+ * Read the clock's CareLink sign-in, and read it again every 10 seconds while the sign-in panel is shown.
+ * @returns {Promise<void>}
+ */
+async function loadCarelink() {
+    clearTimeout(ui.carelinkTimer)
+    try {
+        const r = await api.carelinkStatus()
+        if (r.ok && r.data) {
+            const before = JSON.stringify(ui.carelink)
+            ui.carelink = r.data
+            if (JSON.stringify(r.data) !== before) form.setCtx("carelink", Date.now())
+        }
+    } catch (e) { /* tried again below */ }
+    ui.carelinkTimer = setTimeout(() => { if (document.getElementById("carelink_panel")) loadCarelink() }, 10000)
 }
 
 /**
@@ -1546,7 +1670,7 @@ async function downloadDebugLogs() {
 
 // ---------- tabs ----------
 const TABS = { display: displayTab, glucose: glucoseTab, alarms: alarmsTab, system: systemTab }
-const ui = { tab: "display", timezones: null, timezoneNames: null, status: null, patients: null, patientsLoading: false, versions: {}, fileNetwork: null, fileReport: null, openDrawers: new Set() }
+const ui = { tab: "display", timezones: null, timezoneNames: null, status: null, patients: null, patientsLoading: false, carelink: null, carelinkTimer: 0, versions: {}, fileNetwork: null, fileReport: null, openDrawers: new Set() }
 
 /**
  * Replace one tab's contents using its builder and reapply visible validation errors.

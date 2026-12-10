@@ -308,6 +308,27 @@ const api = (() => {
      */
     const patients = () => request("GET", "/api/llu/patients")
     /**
+     * Read the clock's Medtronic CareLink sign-in: whether it has one, the account and its patients.
+     * @returns {Promise<ApiReply<CareLinkStatus>>}
+     */
+    const carelinkStatus = () => request("GET", "/api/carelink/status")
+    /**
+     * Start a CareLink sign-in: the clock answers with the CareLink address to open.
+     * @returns {Promise<ApiReply<{url: string}>>}
+     */
+    const carelinkSignIn = () => request("POST", "/api/carelink/signin", { body: {} })
+    /**
+     * Finish a CareLink sign-in with the address it ended at, com.medtronic.carepartner:/sso?code=...
+     * @param {string} url - The address, pasted from the browser's developer tools.
+     * @returns {Promise<ApiReply<ActionStatus>>}
+     */
+    const carelinkCode = url => request("POST", "/api/carelink/code", { body: { url } })
+    /**
+     * Sign the clock out of CareLink.
+     * @returns {Promise<ApiReply<ActionStatus>>}
+     */
+    const carelinkSignOut = () => request("POST", "/api/carelink/signout")
+    /**
      * Ask the clock to scan for nearby WiFi networks and wait for the list. The clock scans in the
      * background and answers 202 until the results are ready; status polling pauses meanwhile.
      * @returns {Promise<WifiNetwork[]>}
@@ -507,5 +528,6 @@ const api = (() => {
     return {
         on: events.on, startStatus, saveSettings, updateFirmware, goBackFirmware,
         authStatus, login, logout, loadConfig, version, status, previousFirmware, downloadLogs, timezones, tryAlarm, switchFace, patients, scanWifi,
+        carelinkStatus, carelinkSignIn, carelinkCode, carelinkSignOut,
     }
 })()

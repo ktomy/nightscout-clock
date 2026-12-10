@@ -69,6 +69,8 @@
     "librelinkup_password": "",
     "librelinkup_region": "EU",
     "librelinkup_patient_id": "",
+    "carelink_region": "EU",
+    "carelink_patient_id": "",
     "additional_wifi_enable": false,
     "additional_wifi_type": "",
     "additional_ssid": "",

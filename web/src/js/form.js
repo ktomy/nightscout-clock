@@ -7,6 +7,7 @@
  * @property {Set<string> | null} tzNames Known timezone names, or null before loading them.
  * @property {string} [status] Last source name announced to dependent controls.
  * @property {number} [patients] Patient count used to notify the patient picker of newly loaded data.
+ * @property {number} [carelink] When the clock's CareLink sign-in last changed, to redraw the sign-in panel.
  */
 
 // Keep the saved configuration, editable draft, validation errors, and subscriptions private.

@@ -71,12 +71,12 @@ function renderSignal(rssi) {
 
 /**
  * Store the latest clock status and refresh connection, source, and glucose badges.
- * Notify dependent controls when the clock first reports LibreLinkUp as its active source.
+ * Notify dependent controls when the clock first reports LibreLinkUp or Medtronic CareLink as its active source.
  * @param {ClockStatus} s - Latest status response from the clock.
  * @returns {void}
  */
 function renderStatus(s) {
-    const wasLlu = ui.status && ui.status.bgSource === "LIBRELINKUP"
+    const was = ui.status && ui.status.bgSource
     ui.status = s
     const rssi = s.isConnected && !s.isInAPMode && s.rssi < 0 ? s.rssi : null
     const wifi = s.isInAPMode ? "Setup mode" : rssi !== null ? SIGNAL_WORDS[signalLevel(rssi) - 1] : s.isConnected ? "Connected" : "Not connected"
@@ -93,7 +93,7 @@ function renderStatus(s) {
     const shown = reading === "LOW" || reading === "HIGH" ? reading : `${reading} ${unitLabel(units)}`
     pill("pill_reading", s.sgv ? "info" : "", s.sgv ? shown : "–")
     $("#clock_sub").textContent = `${ui.versions.current ? "v" + ui.versions.current + " · " : ""}${location.host} · online`
-    if (s.bgSource === "LIBRELINKUP" && !wasLlu) form.setCtx("status", s.bgSource)
+    if ((s.bgSource === "LIBRELINKUP" || s.bgSource === "MEDTRONIC") && was !== s.bgSource) form.setCtx("status", s.bgSource)
 }
 
 /**
@@ -197,6 +197,9 @@ async function reloadAfterSave() {
     if (!(r && r.ok)) return toast("Saved and restarted, but the settings couldn't be read back. Reload the page.", "warn", 8000)
     form.load(r.data)
     ui.patients = null
+    // The saved source's controls, such as the CareLink sign-in, follow the status: read it now rather than at the next poll.
+    const st = await api.status().catch(() => null)
+    if (st && st.ok && st.data) renderStatus(st.data)
     renderAll()
     preview.setConfig(form.saveJson())
     toast("Saved. The clock restarted with the new settings.")

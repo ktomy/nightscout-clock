@@ -45,7 +45,8 @@ Thanks [@CallumMcK](https://github.com/CallumMcK)
 6. Follow the instructions. If installation fails, see the [troubleshooting guide](TROUBLESHOOTING.md#installation) and the [installation troubleshooting discussion](https://github.com/ktomy/nightscout-clock/discussions/57).
 7. Once the clock is installed, take out your phone and join `nsclock` wi-fi network. Then go to `http://192.168.4.1/`
 8. Set up your device, provide the Wi-Fi network details, your Dexcom, Nightscout, LibreLink Up or Medtrum EasyFollow credentials, glucose warning limits and other parameters
-9. You're all set, enjoy!
+9. For Medtronic CareLink, choose the source and region and save. Once the clock has joined your WiFi and scrolls its address, open that address from a phone on the same network and select **Sign in to CareLink** on the Glucose tab
+10. You're all set, enjoy!
 
 ## How to update
 
@@ -274,7 +275,7 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 - Dexcom Share data source
 - LibreLinkUp (libreview) data source
 - Medtrum EasyFollow data source
-- Medtronic users can bridge data through xDrip+ to Nightscout, then connect the clock to that Nightscout site. See [discussion #53](https://github.com/ktomy/nightscout-clock/discussions/53)
+- Medtronic CareLink data source (MiniMed 780G and other pumps and sensors that upload to CareLink), with a care-partner account or the patient's own. CareLink signs in with a reCAPTCHA, so the clock is signed in once from the Web UI, in a browser the [sign-in helper](server/carelink-login/README.md) streams to your phone, and then stays signed in by itself
 - Brightness adjustment
   - Brightness can be adjusted within the Web UI
   - Automatic brightness adjustment based on the ambient light
