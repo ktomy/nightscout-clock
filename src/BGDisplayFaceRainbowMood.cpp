@@ -79,7 +79,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading
     for (uint8_t i = 0; i < textLen; i++) {
         char buf[2] = {readingToDisplay[i], '\0'};
         uint8_t charHue = hueOffset + (i * 35);
-        uint16_t color = dataIsOld ? getDataOldColor() : getRainbowColor(charHue);
+        uint16_t color = dataIsOld ? getDataOldColor() : DisplayManager.rainbowColor(charHue);
         DisplayManager.setTextColor(color);
         DisplayManager.printText(x, 6, buf, TEXT_ALIGNMENT::LEFT, 2);
         x += DisplayManager.getTextWidth(buf, 2);
