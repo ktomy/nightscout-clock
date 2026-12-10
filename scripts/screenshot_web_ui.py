@@ -63,6 +63,7 @@ def main():
     config.update({
         "ssid": "Home WiFi",
         "password": "example-password",
+        "data_source": "nightscout",
         "nightscout_url": "https://example.com",
         "units": "mgdl",
         "tz": "Europe/Amsterdam",

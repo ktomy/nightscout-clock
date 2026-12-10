@@ -986,7 +986,8 @@ components:
         dns2: { type: string }
         data_source:
           type: string
-          enum: [no_source, nightscout, dexcom, medtronic, librelinkup, medtrum, api]
+          description: Empty in the factory settings, until a source is chosen.
+          enum: ['', no_source, nightscout, dexcom, medtronic, librelinkup, medtrum, api]
         dexcom_username: { type: string, writeOnly: true }
         dexcom_password: { type: string, writeOnly: true }
         dexcom_server: { type: string, enum: [us, ous, jp, ''] }

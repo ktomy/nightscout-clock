@@ -38,12 +38,10 @@ void BGSourceManager_::setup(BG_SOURCE bgSourceType) {
             bgSource = new BGSourceMedtrum();
             break;
         default:
-            DEBUG_PRINTLN(
-                "BGSourceManager_::setup: Unknown BG_SOURCE: " + toString(bgSourceType) + " (" +
-                String((int)bgSourceType) + ")");
-            DisplayManager.showFatalError(
-                "Unknown data source: " + toString(bgSourceType) + " (" + String((int)bgSourceType) +
-                ")");
+            // None chosen, as in the factory settings, or one this firmware does not know.
+            DEBUG_PRINTLN("BGSourceManager_::setup: no data source: " + toString(bgSourceType));
+            bgSource = new BGSourceNone();
+            bgSourceType = BG_SOURCE::NO_SOURCE;
     }
     bgSource->setup();
     currentSourceType = bgSourceType;

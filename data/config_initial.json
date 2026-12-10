@@ -8,7 +8,7 @@
     "gateway": "",
     "dns1": "",
     "dns2": "",
-    "data_source": "nightscout",
+    "data_source": "",
     "dexcom_username": "",
     "dexcom_password": "",
     "dexcom_server": "",

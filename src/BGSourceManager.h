@@ -10,6 +10,7 @@
 #include "BGSourceMedtronic.h"
 #include "BGSourceMedtrum.h"
 #include "BGSourceNightscout.h"
+#include "BGSourceNone.h"
 #include "DisplayManager.h"
 #include "enums.h"
 

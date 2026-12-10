@@ -25,6 +25,7 @@ function validConfig(overrides = {}) {
         ...JSON.parse(read("data/config_initial.json")),
         ssid: "home",
         password: "password1",
+        data_source: "nightscout",
         nightscout_url: "https://ns.example.com/",
         units: "mgdl",
         tz: "Europe/Berlin",
@@ -36,6 +37,11 @@ const errorsOf = config => validateConfig(config, { openNetwork: false, tzNames:
 
 test("factory settings are valid once the required fields are filled in", () => {
     assert.deepEqual(errorsOf(validConfig()), {})
+})
+
+test("factory settings choose no data source, so the page asks for one", () => {
+    assert.equal(JSON.parse(read("data/config_initial.json")).data_source, "")
+    assert.ok(errorsOf(validConfig({ data_source: "" })).data_source)
 })
 
 test("the no data timer accepts 6 to 60 minutes only when it is enabled", () => {
