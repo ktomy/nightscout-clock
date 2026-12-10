@@ -61,7 +61,7 @@ void BGDisplayFaceRainbowClock::showTime() const {
     for (uint8_t i = 0; i < textLength; i++) {
         char ch[2] = {text[i], '\0'};
         uint8_t hue = map(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;
-        DisplayManager.setTextColor(getRainbowColor(hue));
+        DisplayManager.setTextColor(DisplayManager.rainbowColor(hue));
         DisplayManager.printText(x, 6, ch, TEXT_ALIGNMENT::LEFT, 2);
         x += DisplayManager.getTextWidth(ch, 2);
     }

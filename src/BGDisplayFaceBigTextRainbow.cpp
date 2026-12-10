@@ -36,7 +36,7 @@ void BGDisplayFaceBigTextRainbow::showAnimatedReading(const GlucoseReading& read
     for (uint8_t i = 0; i < textLength; i++) {
         char text[2] = {readingToDisplay[i], '\0'};
         const uint8_t hue = map(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;
-        DisplayManager.setTextColor(getRainbowColor(hue));
+        DisplayManager.setTextColor(DisplayManager.rainbowColor(hue));
         DisplayManager.printText(x, 7, text, TEXT_ALIGNMENT::LEFT, 2);
         x += DisplayManager.getTextWidth(text, 2);
     }
