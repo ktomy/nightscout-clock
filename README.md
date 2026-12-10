@@ -255,6 +255,7 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 - The optional **No data** alarm, off by default, sounds when no new reading has arrived for 10, 15, 20 (default), 30, 45 or 60 minutes, for example when the phone or uploader loses its connection or the clock loses WiFi, and stops when a new reading arrives. Until the clock shows the last reading as old (20 minutes, or **Show data as old after** on the Display tab), a high or low alarm for that reading sounds instead. Nothing sounds before the clock's first reading after it starts, so a clock that cannot reach its data source after a restart stays quiet. Its snooze lasts 10, 20 (default), 30, 60 or 120 minutes, or until data returns.
 - Choose the default sound, one of six sound presets, or a custom RTTTL melody. The **Try** button plays the current melody on the clock without saving, even if that alarm is disabled.
 
+- The clock's buzzer is small and its volume cannot be changed, but some notes sound much louder on it than others. If an alarm is too quiet, try other presets or melodies with **Try** and keep the loudest.
 ### Features (technical stuff, feel free to ignore)
 
 - Web-based installation (no need to install flashing tools, you just need the clock and a web browser). The clock hosts a website where the user can configure all the parameters (data source, limits, alarms, display)
