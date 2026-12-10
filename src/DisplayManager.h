@@ -38,7 +38,9 @@ public:
     // index N at palette[N-1]. Arrays may be in RAM or memory-mapped PROGMEM on ESP32.
     void drawIndexedSprite(
         int16_t x, int16_t y, const uint8_t sprite[], int16_t w, int16_t h, const uint16_t palette[]);
-    void showFatalError(String errorMessage);
+    // Scrolls the message in white, readable at any brightness, until the clock restarts itself
+    // after 160 s; with `restart` false, scrolls it once and returns.
+    void showFatalError(String errorMessage, bool restart = true);
     void scrollColorfulText(String message);
     void drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updateMatrix = false);
     void leftButton();

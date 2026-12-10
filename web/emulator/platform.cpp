@@ -194,6 +194,7 @@ bool ConfigStore::write(const String& json) {
     emuConfig() = json;
     return true;
 }
+void ConfigStore::eraseSecrets() {}
 void ConfigStore::loadFactorySettings(JsonDocument&) {}
 
 // hsv2rgb.cpp (FastLED 3.6.0), non-AVR path.

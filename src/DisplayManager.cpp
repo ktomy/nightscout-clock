@@ -410,15 +410,15 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
         pushFrame();
 }
 
-void DisplayManager_::showFatalError(String errorMessage) {
-    DEBUG_PRINTF("Fatal error: %s\n", errorMessage.c_str());
+void DisplayManager_::showFatalError(String errorMessage, bool restart) {
+    DEBUG_PRINTF("%s: %s\n", restart ? "Fatal error" : "Error", errorMessage.c_str());
     setFont(FONT_TYPE::MEDIUM);
     setTextColor(COLOR_WHITE);
 
     auto startMills = millis();
 
     while (true) {
-        if (millis() - startMills > 16 * 1000 * 10) {
+        if (restart && millis() - startMills > 16 * 1000 * 10) {
             ESP.restart();
         }
 
@@ -435,6 +435,9 @@ void DisplayManager_::showFatalError(String errorMessage) {
         }
 
         clearMatrix();
+        if (!restart) {
+            return;
+        }
     }
 }
 

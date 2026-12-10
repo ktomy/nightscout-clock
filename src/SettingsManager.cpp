@@ -71,6 +71,7 @@ void SettingsManager_::factoryReset() {
     JsonDocument doc;
     ConfigStore::loadFactorySettings(doc);
     trySaveJsonAsSettings(doc);
+    ConfigStore::eraseSecrets();
     ESP.restart();
 }
 
@@ -217,6 +218,8 @@ bool SettingsManager_::loadSettingsFromFile() {
     }
     settings.medtrum_email = (*doc)["medtrum_email"].as<String>();
     settings.medtrum_password = (*doc)["medtrum_password"].as<String>();
+    settings.carelink_region = (*doc)["carelink_region"].as<String>();
+    settings.carelink_patient_id = (*doc)["carelink_patient_id"].as<String>();
     settings.dexcom_username = (*doc)["dexcom_username"].as<String>();
     settings.dexcom_password = (*doc)["dexcom_password"].as<String>();
     String dexcomServerStr = (*doc)["dexcom_server"].as<String>();
@@ -424,6 +427,8 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["data_source"] = data_source;
     (*doc)["medtrum_email"] = settings.medtrum_email;
     (*doc)["medtrum_password"] = settings.medtrum_password;
+    (*doc)["carelink_region"] = settings.carelink_region;
+    (*doc)["carelink_patient_id"] = settings.carelink_patient_id;
 
     (*doc)["dexcom_username"] = settings.dexcom_username;
     (*doc)["dexcom_password"] = settings.dexcom_password;
