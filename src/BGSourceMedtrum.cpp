@@ -168,6 +168,7 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(String& username, bool& ok) {
     reading.trend = trend;
     reading.epoch = glucoseTimestamp;
     client->end();
+    ServerManager.failedAttempts = 0;
     ok = true;
     return reading;
 }
