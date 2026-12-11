@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <esp32-hal.h>
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 
 #include "BGAlarmManager.h"
 #include "BGDisplayManager.h"
@@ -24,13 +25,39 @@ SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the screen
 
+// For the boot log: tells a crash or a watchdog apart from a power cut or the reset line, which the
+// USB serial adapter pulls when a computer opens the port, or when the port comes back after a USB
+// hiccup. The ESP32 reports both of those as power-on.
+[[maybe_unused]] static const char* resetReasonName(esp_reset_reason_t reason) {
+    switch (reason) {
+        case ESP_RST_POWERON:
+            return "power-on or the reset line";
+        case ESP_RST_SW:
+            return "a software restart";
+        case ESP_RST_PANIC:
+            return "a crash";
+        case ESP_RST_INT_WDT:
+            return "the interrupt watchdog";
+        case ESP_RST_TASK_WDT:
+            return "the task watchdog";
+        case ESP_RST_WDT:
+            return "another watchdog";
+        case ESP_RST_BROWNOUT:
+            return "a brownout";
+        case ESP_RST_DEEPSLEEP:
+            return "waking from deep sleep";
+        default:
+            return "an unknown reason";
+    }
+}
+
 void setup() {
     pinMode(15, OUTPUT);
     digitalWrite(15, LOW);
     delay(2000);
     Serial.begin(115200);
     // Serial.setDebugOutput(true);
-    DEBUG_PRINTF("Nightscout clock %s", VERSION);
+    DEBUG_PRINTF("Nightscout clock %s, restarted by %s", VERSION, resetReasonName(esp_reset_reason()));
     TlsMemory::setup();
 
     DisplayManager.setup();
