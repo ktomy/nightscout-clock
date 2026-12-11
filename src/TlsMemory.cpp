@@ -84,4 +84,6 @@ String TlsMemory::stats() {
         failedCount);
     return String(buf);
 }
+
+size_t TlsMemory::bytesNow() { return bytesInUse; }
 #endif
