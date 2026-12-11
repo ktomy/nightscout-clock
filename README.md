@@ -4,7 +4,7 @@
 
 This is an active and developing project, new versions land every few weeks
 
-### Current version: 1.4.1
+### Current version: 1.5.0
 
 ![Build and Release](https://github.com/ktomy/nightscout-clock/actions/workflows/build_release.yml/badge.svg)
 
@@ -326,6 +326,12 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 </details>
 
 ## Changes
+
+### 1.5.0
+
+- Added **Medtronic CareLink** as a data source, EU and US regions, with a care-partner account or the patient's own. CareLink's sign-in has a reCAPTCHA, so you sign the clock in once from the Glucose tab with **Sign in to CareLink**, in a browser on your phone or computer; the clock then stays signed in by itself. A care partner who follows several patients chooses one there ([#304](https://github.com/ktomy/nightscout-clock/pull/304))
+- Changed the factory settings: a new or reset clock no longer starts set to Nightscout, and the settings page asks you to choose a data source before saving. Clocks that are already set up keep their source ([#305](https://github.com/ktomy/nightscout-clock/pull/305))
+- Fixed a clock without a data source, or with one its firmware does not know, showing "Unknown data source" and restarting every 160 seconds: it now scrolls that it is not configured, without restarting ([#305](https://github.com/ktomy/nightscout-clock/pull/305))
 
 ### 1.4.1
 
