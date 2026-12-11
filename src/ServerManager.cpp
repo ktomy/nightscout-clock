@@ -204,6 +204,10 @@ bool tryConnectToWiFi(String wifi_type, String ssid, String username, String pas
     int timeout = WIFI_CONNECT_TIMEOUT;
 
     WiFi.mode(WIFI_STA);
+    // A network can have several access points with the same name. By default the WiFi library joins
+    // the first one it finds, which after an outage was a distant one (-80 dBm instead of -60). This
+    // scans all channels first and joins the strongest; reconnects use the same setting.
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
 
     // Apply a custom MAC address if one is configured (stored like any other setting).
     String customMac = SettingsManager.settings.custom_mac;
@@ -961,5 +965,74 @@ void ServerManager_::tick() {
         dnsServer.processNextRequest();
     } else {
         initTimeIfNeeded();
+        keepWifiConnected();
     }
+}
+
+// The WiFi library reconnects by itself only after some disconnect reasons. When the access points
+// were switched off and on, a connection attempt ended in a timeout (reason 39), and the clock stayed
+// off the network for 9 minutes, until 10 failed data requests made it reconnect. So while it is not
+// connected, this asks again every 30 seconds.
+void ServerManager_::keepWifiConnected() {
+    if (WiFi.status() == WL_CONNECTED) {
+        wifiLostMs = 0;
+        roamIfWeak();
+        return;
+    }
+    unsigned long now = millis();
+    if (wifiLostMs == 0) {
+        wifiLostMs = now;
+        wifiRetryMs = now;
+        return;
+    }
+    if (now - wifiRetryMs < 30000 || WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
+        return;
+    }
+    wifiRetryMs = now;
+    DEBUG_PRINTF("WiFi lost %lu s ago, reconnecting", (now - wifiLostMs) / 1000);
+    WiFi.reconnect();
+}
+
+// The WiFi library does not roam: when the nearest access point was off for a while, the clock moved
+// to a far one (-77 dBm instead of -59) and stayed there after the near one came back. So while the
+// signal is weak, every 5 minutes this scans for the network's other access points in the background,
+// and reconnects when one is 10 dB stronger; a connection joins the strongest.
+void ServerManager_::roamIfWeak() {
+    if (roamScanning) {
+        int16_t count = WiFi.scanComplete();
+        if (count == WIFI_SCAN_RUNNING) {
+            return;
+        }
+        roamScanning = false;
+        if (count < 0 || WiFi.status() != WL_CONNECTED) {
+            return;
+        }
+        String ssid = WiFi.SSID();
+        uint8_t* current = WiFi.BSSID();
+        int32_t rssi = WiFi.RSSI();
+        int32_t best = -127;
+        for (int i = 0; i < count; i++) {
+            if (WiFi.SSID(i) == ssid && memcmp(WiFi.BSSID(i), current, 6) != 0) {
+                best = max(best, WiFi.RSSI(i));
+            }
+        }
+        // The settings page starts a new scan when it finds no results.
+        WiFi.scanDelete();
+        if (best >= rssi + 10) {
+            DEBUG_PRINTF(
+                "WiFi signal %d dBm, another access point has %d dBm, reconnecting", (int)rssi,
+                (int)best);
+            WiFi.reconnect();
+        }
+        return;
+    }
+    unsigned long now = millis();
+    if (now - roamCheckMs < 5 * 60 * 1000) {
+        return;
+    }
+    roamCheckMs = now;
+    if (WiFi.RSSI() >= -70 || WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
+        return;
+    }
+    roamScanning = WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING;
 }

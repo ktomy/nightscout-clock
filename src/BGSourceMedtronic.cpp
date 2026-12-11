@@ -613,6 +613,7 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
         status = "get_glucose_failed";
         return false;
     }
+    ServerManager.failedAttempts = 0;
     return true;
 }
 

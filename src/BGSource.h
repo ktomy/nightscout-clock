@@ -60,6 +60,8 @@ protected:
     // For the web handlers a source adds: true, after answering 503, once the source is stopped.
     bool rejectIfStopped(AsyncWebServerRequest* request) const;
     unsigned long long lastCallAttemptEpoch = 0;
+    // A request was due while the clock was off the network.
+    bool wasOffline = false;
     bool firstConnectionSuccess = false;
     GlucoseReadings glucoseReadings;
     // Requests the readings newer than the newest in `readings` and adds them.
