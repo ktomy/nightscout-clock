@@ -26,6 +26,8 @@ public:
     // The bytes mbedTLS holds now, the most it held since the previous call, and the number of
     // failed allocations, for the memory debug lines.
     static String stats();
+    // The bytes mbedTLS holds now.
+    static size_t bytesNow();
 #endif
 };
 
