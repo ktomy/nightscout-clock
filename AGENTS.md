@@ -121,7 +121,7 @@ Note: The spec is written by hand; only its list of paths is checked against the
 
 ## Testing Guidelines
 
-`test/run_tests.sh` runs the host-side tests, which need only `g++` and Node.js and also run on every pull request. They cover logic that compiles without Arduino, such as `src/SettingsAlertWindow.h`, and the web UI's `web/src/js/schema.js`. Tests must exercise the real source rather than a copy of it; to test firmware logic, move it into an Arduino-free header in `src/`.
+`test/run_tests.sh` runs the host-side tests, which need only `g++`, Node.js and ArduinoJson (the copy PlatformIO installs for a firmware build; without it, the tests that use it are skipped) and also run on every pull request. They cover logic that compiles without Arduino, such as `src/SettingsAlertWindow.h` and `src/SettingsMigration.h`, and the web UI's `web/src/js/schema.js`. Tests must exercise the real source rather than a copy of it; to test firmware logic, move it into an Arduino-free header in `src/`.
 
 Host-side tests do not replace hardware testing: firmware changes must be validated by building and testing on a real device before a pull request is created, as described in "Pull request rules" in `CONTRIBUTING.md`. The normal workflow is `scripts/build.sh --upload --monitor`, or `scripts/ota.sh` over WiFi.
 
