@@ -66,16 +66,17 @@ inline std::string ageText(const DeviceAge& age, unsigned long long nowEpoch) {
     if (!age.known) {
         return MISSING_VALUE_TEXT;
     }
-    const unsigned long long hours =
-        nowEpoch > age.changedEpoch ? (nowEpoch - age.changedEpoch) / 3600 : 0;
-    const unsigned long long days = hours / 24;
+    const unsigned hours = nowEpoch > age.changedEpoch ? (nowEpoch - age.changedEpoch) / 3600 : 0;
+    const unsigned days = hours / 24;
+    char text[16];
     if (days == 0) {
-        return std::to_string(hours) + "h";
+        std::snprintf(text, sizeof(text), "%uh", hours);
+    } else if (days < 10) {
+        std::snprintf(text, sizeof(text), "%ud%uh", days, hours % 24);
+    } else {
+        std::snprintf(text, sizeof(text), "%ud", days);
     }
-    if (days < 10) {
-        return std::to_string(days) + "d" + std::to_string(hours % 24) + "h";
-    }
-    return std::to_string(days) + "d";
+    return text;
 }
 
 // Units with one decimal, or none from 10 units up, which leaves room for three-digit carbs.

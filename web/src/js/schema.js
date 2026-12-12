@@ -29,6 +29,7 @@
  *   face_schedule?: FaceScheduleEntry[],
  *   face_cycle_enabled: boolean,
  *   inactive_faces: string[],
+ *   device_faces_added?: boolean,
  *   brightness_level: number,
  *   default_face: string,
  *   tz: string,
@@ -107,7 +108,11 @@ function readFaceIds(c) {
     return out
 }
 
-// The config stores the faces switched off, so a face added later starts active.
+// Faces that start switched off on every clock, also one set up before they existed. Settings that account for
+// them have device_faces_added (keepNewFacesOff in SettingsOverlay.h).
+const DEVICE_FACES = ["sensor", "pump", "iob_cob"]
+
+// The config stores the faces switched off, so a face added later starts active, except DEVICE_FACES.
 const activeFaceIds = inactive => FACES.map(f => f.id).filter(id => !(inactive || []).includes(id))
 
 const SOURCES = [
@@ -630,6 +635,11 @@ function fitsSetting(key, value, clockValue) {
 // reject, keeps the clock's value and is listed in `kept`. Keys the clock doesn't have are ignored.
 function mergeSettingsFile(file, clock, { network, tzNames }) {
     file = readFaceIds(file)
+    // A file from before DEVICE_FACES can't say whether they are on, so they stay as they are on the clock.
+    if (Array.isArray(file.inactive_faces) && !("device_faces_added" in file)) {
+        const off = DEVICE_FACES.filter(id => clock.inactive_faces.includes(id) && !file.inactive_faces.includes(id))
+        file.inactive_faces = [...file.inactive_faces, ...off]
+    }
     const config = clone(clock)
     const taken = [], kept = []
     for (const key of Object.keys(clock)) {

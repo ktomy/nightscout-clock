@@ -421,3 +421,24 @@ test("intensive mode leaves the no-data alert's repeat interval in force", () =>
     assert.deepEqual(errorsOf(validConfig({ ...on, alarm_low_enabled: true, alarm_low_repeat_interval_seconds: 1800, alarm_low_snooze_interval: 5 })), {})
     assert.match(read("src/BGAlarmManager.cpp"), /alarm_no_data_snooze_minutes, false\)/)
 })
+
+const DEVICE_FACES = ["sensor", "pump", "iob_cob"]
+
+test("the sensor, pump and IoB faces start switched off", () => {
+    const factory = JSON.parse(read("data/config_initial.json"))
+    for (const id of DEVICE_FACES) assert.ok(factory.inactive_faces.includes(id))
+    assert.equal(factory.device_faces_added, true)
+})
+
+test("a settings file from before the sensor, pump and IoB faces leaves them as they are on the clock", () => {
+    const clock = validConfig({ inactive_faces: ["graph", "pump", "iob_cob"] })
+    const merged = mergeSettingsFile({ inactive_faces: ["dragon"] }, clock, { network: false, tzNames: TZ_NAMES })
+    assert.deepEqual([...merged.config.inactive_faces].sort(), ["dragon", "iob_cob", "pump"])
+})
+
+test("a settings file that knows the sensor, pump and IoB faces decides about them", () => {
+    const clock = validConfig({ inactive_faces: ["graph", ...DEVICE_FACES] })
+    const file = { inactive_faces: ["dragon"], device_faces_added: true }
+    const merged = mergeSettingsFile(file, clock, { network: false, tzNames: TZ_NAMES })
+    assert.deepEqual(merged.config.inactive_faces, ["dragon"])
+})
