@@ -49,8 +49,11 @@ private:
     // See setup().
     bool keepConnection = true;
     int keptConnectionFailures = 0;
+    // Graph requests that failed in a row since the last gap; the readings before it are missing.
+    int historyFailures = 0;
     void closeConnection();
     int requestConnections(const String& url);
+    void handleFailedRequest(const String& message, int responseCode);
     bool hasValidAuthentication();
     void deleteAuthTicket();
     AuthTicket login();

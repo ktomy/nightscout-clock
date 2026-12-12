@@ -1,12 +1,15 @@
 #include "BGSourceMedtronic.h"
 
 #include <AsyncJson.h>
+#include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <mbedtls/sha256.h>
 
+#include "CareLinkReadingsTail.h"
 #include "CareLinkText.h"
 #include "ConfigStore.h"
 #include "SettingsManager.h"
+#include "TlsMemory.h"
 
 namespace {
 // The CareLink Connect app's own Auth0 clients, from its SSO configuration
@@ -28,6 +31,65 @@ const unsigned long long SIGN_IN_WINDOW_SECONDS = 20 * 60;
 // CareLink has a reading every 5 minutes, uploaded a minute or two after it.
 const unsigned long long READING_INTERVAL_SECONDS = 5 * 60;
 const unsigned long long UPLOAD_DELAY_SECONDS = 30;
+// Readings read from the data: 4 hours, the 3 the clock keeps and some to spare.
+const size_t READINGS_KEPT = 4 * 60 * 60 / READING_INTERVAL_SECONDS;
+
+// Passes a stream on through CareLinkReadingsTail, one character at a time as the parser asks.
+class ReadingsTailStream : public Stream {
+public:
+    ReadingsTailStream(Stream& source, size_t keep) : source(source), tail(keep) {}
+    int available() override { return fill() ? static_cast<int>(pending.size() - position) : 0; }
+    int read() override { return fill() ? static_cast<unsigned char>(pending[position++]) : -1; }
+    int peek() override { return fill() ? static_cast<unsigned char>(pending[position]) : -1; }
+    size_t write(uint8_t) override { return 0; }
+#ifdef DEBUG_MEMORY
+    // The least free heap seen while reading: sampled every 64 characters and at each reading kept,
+    // with what mbedTLS held then and the characters read until then.
+    size_t lowestFreeHeap = SIZE_MAX;
+    size_t tlsAtLowest = 0;
+    size_t readAtLowest = 0;
+#endif
+
+private:
+    Stream& source;
+    CareLinkReadingsTail tail;
+    std::string pending;
+    size_t position = 0;
+    bool ended = false;
+#ifdef DEBUG_MEMORY
+    size_t steps = 0;
+#endif
+
+    bool fill() {
+        while (position >= pending.size()) {
+            pending.clear();
+            position = 0;
+            if (!tail.takeKept(pending)) {
+                if (ended) {
+                    return false;
+                }
+                char c;
+                if (source.readBytes(&c, 1) == 1) {
+                    tail.put(c, pending);
+                } else {
+                    ended = true;
+                    tail.finish();
+                }
+            }
+#ifdef DEBUG_MEMORY
+            if (++steps % 64 == 0 || pending.size() > 1) {
+                size_t free = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+                if (free < lowestFreeHeap) {
+                    lowestFreeHeap = free;
+                    tlsAtLowest = TlsMemory::bytesNow();
+                    readAtLowest = steps;
+                }
+            }
+#endif
+        }
+        return true;
+    }
+};
 
 void addRoute(const char* uri, WebRequestMethodComposite method, ArRequestHandlerFunction onRequest) {
     auto handler = new AsyncCallbackWebHandler();
@@ -501,7 +563,7 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
     serializeJson(request, body);
 
     // About 45 KB, a day of readings and the pump's state, read as it arrives with only the fields
-    // used kept. HTTP/1.0, so the body is never chunked.
+    // and readings used kept. HTTP/1.0, so the body is never chunked.
     client->useHTTP10(true);
     client->begin(*wifiSecureClient, String(region().cloudBase) + DATA_PATH);
     client->setTimeout(15000);
@@ -523,7 +585,16 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
         data["lastConduitUpdateServerDateTime"] = true;
         data["medicalDeviceTime"] = true;
         data["currentServerTime"] = true;
-        error = deserializeJson(doc, client->getStream(), DeserializationOption::Filter(filter));
+        // Only the last readings: a whole day of them took 30 KB.
+        ReadingsTailStream readings(client->getStream(), READINGS_KEPT);
+        error = deserializeJson(doc, readings, DeserializationOption::Filter(filter));
+#ifdef DEBUG_MEMORY
+        DEBUG_PRINTF(
+            "[net] read CareLink data: lowest free heap while reading %u (TLS memory %u, after %u "
+            "steps), free heap now %u",
+            readings.lowestFreeHeap, readings.tlsAtLowest, readings.readAtLowest,
+            heap_caps_get_free_size(MALLOC_CAP_8BIT));
+#endif
     }
     client->end();
     client->useHTTP10(false);
@@ -542,6 +613,7 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
         status = "get_glucose_failed";
         return false;
     }
+    ServerManager.failedAttempts = 0;
     return true;
 }
 

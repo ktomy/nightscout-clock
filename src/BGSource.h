@@ -60,15 +60,25 @@ protected:
     // For the web handlers a source adds: true, after answering 503, once the source is stopped.
     bool rejectIfStopped(AsyncWebServerRequest* request) const;
     unsigned long long lastCallAttemptEpoch = 0;
+    // A request was due while the clock was off the network.
+    bool wasOffline = false;
     bool firstConnectionSuccess = false;
     GlucoseReadings glucoseReadings;
     // Requests the readings newer than the newest in `readings` and adds them.
     virtual void updateReadings(GlucoseReadings& readings) = 0;
     BG_TREND parseDirection(String directionInput);
     void handleFailedAttempt();
+    // For a request that failed before the first connection. A refused request (HTTP 4xx) is usually a
+    // setting to correct, so its message stays until the clock restarts. Without an answer (a negative
+    // code), for example when the clock started before the router was online after a power cut, or with
+    // a server error (HTTP 5xx), the message passes once and the next poll tries again.
+    void showConnectionError(const String& message, int responseCode);
     // With DEBUG_MEMORY, logs the WiFi signal and free memory around each request, so a log tells
     // a weak signal apart from memory too fragmented for the TLS handshake.
     void logNetworkAndMemoryStats(const char* stage, const char* request) const;
+    // How often history that could not be read is requested again, once per poll. After that only a
+    // new gap requests it.
+    static constexpr int MAX_HISTORY_RETRIES = 5;
     String status = "not_initialized";
 };
 

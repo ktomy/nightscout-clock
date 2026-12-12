@@ -14,6 +14,10 @@ void BGSource::setup() {
     // The default handshake timeout is 120 s. A handshake that stalls blocks the main loop, so the
     // display, alarms and polling stop for that long; a normal one takes one or two seconds.
     wifiSecureClient->setHandshakeTimeout(15);
+    // A response is read through Stream, which waits 1 s for each byte by default: the setTimeout of
+    // WiFiClientSecure, which HTTPClient calls, sets only the connection's timeout. A pause of over a
+    // second in a large response, seen a few times a day with CareLink, made the read fail.
+    wifiSecureClient->Stream::setTimeout(5000);
     status = "initialized";
 }
 
@@ -46,6 +50,13 @@ void BGSource::handleFailedAttempt() {
     }
 }
 
+void BGSource::showConnectionError(const String& message, int responseCode) {
+    // No answer, or an error on the server's side: the next poll can succeed without a restart.
+    bool isTemporary = responseCode <= 0 || responseCode >= HTTP_CODE_INTERNAL_SERVER_ERROR;
+    DisplayManager.showFatalError(message, !isTemporary);
+    handleFailedAttempt();
+}
+
 void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) const {
 #ifdef DEBUG_MEMORY
     // The memory malloc() can use; see the [mem] line in main.cpp.
@@ -61,7 +72,29 @@ void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) 
 
 void BGSource::tick() {
     unsigned long long currentTime = ServerManager.getUtcEpoch();
+    bool online = WiFi.status() == WL_CONNECTED;
+    if (online && wasOffline) {
+        // Back on the network: ask now, rather than up to a minute later. The failures counted while
+        // off it are over, and not every source resets them after a successful request.
+        wasOffline = false;
+        lastCallAttemptEpoch = 0;
+        ServerManager.failedAttempts = 0;
+        // A connection kept open from before is usually dead by now, and the request would fail on it.
+        if (wifiSecureClient != nullptr) {
+            wifiSecureClient->stop();
+        }
+        DEBUG_PRINTLN("Back on the network, requesting data now");
+    }
     if (lastCallAttemptEpoch == 0 || currentTime > lastCallAttemptEpoch + 60) {
+        if (!online) {
+            // Off the network a request can only fail. It counts as a failed one, so after 10 the WiFi
+            // is still restarted.
+            DEBUG_PRINTLN("Off the network, the data request waits until the clock is back");
+            wasOffline = true;
+            lastCallAttemptEpoch = currentTime;
+            handleFailedAttempt();
+            return;
+        }
 #ifdef DEBUG_BG_SOURCE
         DEBUG_PRINTF(
             "BGSource::tick: Collecting data as > 60 seconds since last reading. Current time: %llu, "

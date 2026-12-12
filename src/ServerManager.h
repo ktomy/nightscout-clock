@@ -20,6 +20,12 @@ private:
     IPAddress setAPmode(String ssid, String psk);
     void saveConfigHandler();
     bool initTimeIfNeeded();
+    void keepWifiConnected();
+    unsigned long wifiLostMs = 0;
+    unsigned long wifiRetryMs = 0;
+    void roamIfWeak();
+    unsigned long roamCheckMs = 0;
+    bool roamScanning = false;
     void setTimezone();
     String getHostname();
     bool isWebAuthEnabled() const;
