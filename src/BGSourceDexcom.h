@@ -22,7 +22,7 @@ private:
         GlucoseReadings& readings);
     std::list<GlucoseReading> retrieveReadings(
         DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword, int forMinutes,
-        int readingsCount);
+        int readingsCount, bool isRetry = false);
     String accountId;
     String sessionId;
     String getAccountId(DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword);
