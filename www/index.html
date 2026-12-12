@@ -527,7 +527,7 @@ async function boot() {
     const next = await window.createClockEmu({ print() {}, printErr() {} })
     const now = Math.floor(Date.now() / 1000)
     next._emu_set_clock(now, tzOffset(now))
-    const config = { ...factory, units, inactive_faces: [], face_cycle_enabled: false, face_schedule_enabled: false }
+    const config = { ...factory, units, face_cycle_enabled: false, face_schedule_enabled: false }
     if (!next.ccall("emu_boot", "number", ["string", "number"], [JSON.stringify(config), 40])) throw new Error("boot")
     M = next
     const known = JSON.parse(M.ccall("emu_face_ids", "string", [], []))

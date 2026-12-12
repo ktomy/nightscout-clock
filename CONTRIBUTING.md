@@ -68,7 +68,11 @@ Register the face instance, label, and a unique, stable snake_case ID (for examp
 `web/src/js/schema.js`, and use it in `FACE_DRAWERS` if the face has settings. Keep
 both lists in the intended navigation/display order. IDs do not depend on that
 order; no numeric ID allocation or face-count update is needed. Configuration
-stores these IDs in `default_face`, `inactive_faces`, and schedule rows.
+stores these IDs in `default_face`, `faces`, and schedule rows.
+
+Add an entry for the face to `faces` in `data/config_initial.json`, with `active` and
+the factory values of the face's own settings. Existing clocks get this entry when they
+are updated, so `"active": false` adds the face without it appearing on anyone's clock.
 
 The browser face simulator and the settings page's preview both come from `data/clockemu.js.gz`,
 which every firmware build compiles from the faces; see below.
