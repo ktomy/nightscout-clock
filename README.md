@@ -172,7 +172,7 @@ A little dragon breathes fire at the value, with age bars below it. The flame is
 
 <img width="768" alt="Big text (dark)" src="docs/images/faces/big_text_dark.png" />
 
-Big text's large digits in the Simple (dark) number color, readable across a dark room, and the trend arrow in the glucose range color. Both dark faces share one number color setting. Big text's age dots are available too, off by default; turn them on in the Big text (dark) drawer of the Clock faces card.
+Big text's large digits in one chosen color, readable across a dark room, and the trend arrow in the glucose range color. Its number color is separate from Simple (dark)'s. Big text's age dots are available too, off by default; set both in the Big text (dark) drawer of the Clock faces card.
 
 ##### Rainbow clock
 
