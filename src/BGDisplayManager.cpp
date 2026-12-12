@@ -45,6 +45,9 @@ void BGDisplayManager_::setup() {
         {"big_text_rainbow", "Rainbow big text", new BGDisplayFaceBigTextRainbow()},
         {"rainbow_mood", "Rainbow mood", new BGDisplayFaceRainbowMood()},
         {"battery_uptime", "Battery and uptime", new BGDisplayFaceBatteryUptime()},
+        {"sensor", "Sensor age and uploader battery", new BGDisplayFaceSensor()},
+        {"pump", "Pump age and battery", new BGDisplayFacePump()},
+        {"iob_cob", "IoB and CoB", new BGDisplayFaceIobCob()},
     };
 
     configureActiveFaces();
@@ -111,6 +114,13 @@ int BGDisplayManager_::findFaceIndex(const String& id) const {
 }
 
 bool BGDisplayManager_::suppressesNewAlarms() const { return currentFace->suppressesNewAlarms(); }
+
+bool BGDisplayManager_::usesDeviceValues() const {
+    return currentFace->showsDeviceValues() ||
+           std::any_of(activeFaces.begin(), activeFaces.end(), [this](int index) {
+               return faces[index].instance->showsDeviceValues();
+           });
+}
 
 const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
 

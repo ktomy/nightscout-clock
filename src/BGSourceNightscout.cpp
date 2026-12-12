@@ -4,8 +4,18 @@
 #include <Hash.h>
 #include <StreamUtils.h>
 
+#include "BGDisplayManager.h"
+#include "NightscoutProperties.h"
 #include "SettingsManager.h"
 #include "globals.h"
+
+void BGSourceNightscout::tick() {
+    if (deviceValuesSchedule.takeDue(bgDisplayManager.usesDeviceValues(), ServerManager.getUtcEpoch())) {
+        updateDeviceValues();
+        return;
+    }
+    BGSource::tick();
+}
 
 void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
     auto baseUrl = SettingsManager.settings.nightscout_url;
@@ -13,6 +23,29 @@ void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
     bool simplifiedApi = SettingsManager.settings.nightscout_simplified_api;
 
     updateReadings(baseUrl, apiKey, simplifiedApi, readings);
+
+    // The simplified API has no such values.
+    deviceValuesSchedule.readingsRequested(!requestFailed && !simplifiedApi);
+}
+
+void BGSourceNightscout::updateDeviceValues() {
+    const auto& settings = SettingsManager.settings;
+    LCBUrl url;
+    if (!url.setUrl(settings.nightscout_url + NIGHTSCOUT_PROPERTIES_PATH)) {
+        return;
+    }
+    // Read as it arrives, because a looping app's status can be large. HTTP/1.0, so the body is never
+    // chunked.
+    client->useHTTP10(true);
+    const int responseCode = initiateCall(url, url.getScheme() == "https", settings.nightscout_api_key);
+    if (responseCode != HTTP_CODE_OK) {
+        DEBUG_PRINTF("Nightscout properties: request failed with %d", responseCode);
+    } else if (!readNightscoutProperties(
+                   client->getStream(), ServerManager.getUtcEpoch(), deviceValues)) {
+        DEBUG_PRINTLN("Nightscout properties: unreadable answer");
+    }
+    client->end();
+    client->useHTTP10(false);
 }
 
 void BGSourceNightscout::updateReadings(
@@ -96,6 +129,7 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
 #endif
 
     auto responseCode = initiateCall(url, ssl, apiKey);
+    requestFailed = responseCode != HTTP_CODE_OK;
     String responseContent = client->getString();
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("Response: " + responseContent);

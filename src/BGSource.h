@@ -8,6 +8,7 @@
 #include <atomic>
 #include <list>
 
+#include "DeviceValues.h"
 #include "DisplayManager.h"
 #include "GlucoseReadingBuffer.h"
 #include "ServerManager.h"
@@ -50,6 +51,8 @@ public:
     bool isStopped() const { return stopped; }
     virtual bool hasNewData(unsigned long long epochToCompare);
     virtual const GlucoseReadings& getGlucoseData() const;
+    // Empty unless the source fills them.
+    const DeviceValues& getDeviceValues() const { return deviceValues; }
     virtual String getStatus() const { return status; }
 
 protected:
@@ -62,6 +65,7 @@ protected:
     unsigned long long lastCallAttemptEpoch = 0;
     bool firstConnectionSuccess = false;
     GlucoseReadings glucoseReadings;
+    DeviceValues deviceValues;
     // Requests the readings newer than the newest in `readings` and adds them.
     virtual void updateReadings(GlucoseReadings& readings) = 0;
     BG_TREND parseDirection(String directionInput);

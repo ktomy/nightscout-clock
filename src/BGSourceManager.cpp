@@ -67,3 +67,5 @@ bool BGSourceManager_::hasNewData(unsigned long long epochToCompare) {
 }
 
 const GlucoseReadings& BGSourceManager_::getGlucoseData() { return bgSource->getGlucoseData(); }
+
+const DeviceValues& BGSourceManager_::getDeviceValues() const { return bgSource->getDeviceValues(); }

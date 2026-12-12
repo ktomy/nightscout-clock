@@ -26,6 +26,7 @@ public:
     bool isStopped() const { return bgSource != nullptr && bgSource->isStopped(); }
     bool hasNewData(unsigned long long epochToCompare);
     const GlucoseReadings& getGlucoseData();
+    const DeviceValues& getDeviceValues() const;
     // A copy of the newest reading, for the web server task: the readings change in the main loop.
     GlucoseReading getLatestReading() const { return latestReading; }
     BG_SOURCE getCurrentSourceType() const { return currentSourceType; }

@@ -1011,6 +1011,7 @@ components:
         default_face: { type: string }
         face_cycle_enabled: { type: boolean }
         inactive_faces: { type: array, items: { type: string } }
+        device_faces_added: { type: boolean, description: 'Set once the inactive faces account for the sensor, pump, and IoB and CoB faces.' }
         face_cycle_interval_seconds: { type: integer, enum: [10, 30, 60, 120, 180, 300] }
         surprise_mode: { type: boolean }
         face_schedule_enabled: { type: boolean }
