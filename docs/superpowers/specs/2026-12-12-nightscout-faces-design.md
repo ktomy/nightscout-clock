@@ -1,6 +1,6 @@
 # Sensor, pump, and IoB/CoB clock faces
 
-Status: waiting for the owner's approval.
+Status: approved by the owner on 2026-12-12.
 
 Entries marked **(proposed)** are the designer's choices. Everything else was asked for or agreed to by
 the owner.
@@ -180,18 +180,9 @@ the CareLink source does this with HTTP/1.0, which costs a new TLS handshake for
 
 ## Off by default
 
-A clock saves the list of faces that are off (`inactive_faces`), and that list replaces the factory one, so
-a new face comes up switched on after an update. The comment in `schema.js` describes this as intended, and
-it stays the rule for other faces.
-
-- **New clocks:** the three IDs go in `inactive_faces` in `data/config_initial.json`.
-- **Clocks that update:** a new marker setting exists in the factory settings. When the saved settings have
-  no marker, the three IDs are added to the list as the settings are read. From the first save the marker
-  is stored with them, so a face the customer turns on stays on.
-- **Settings file from an earlier version,** loaded in the settings page: a file without the marker leaves
-  the three faces as they are on the clock **(proposed)**.
-
-Going back to an earlier version and then updating again is not handled.
+Each face has an entry in `faces` in `data/config_initial.json`, and a face that a clock's saved settings do
+not have takes the factory one. So `"active": false` there keeps the three faces off on new clocks, on
+clocks that update, and when a settings file from an earlier version is loaded. No code is needed for it.
 
 ## Settings page, preview, and documentation
 
@@ -204,7 +195,7 @@ Going back to an earlier version and then updating again is not handled.
   CoB 30**)**. The preview replaces `BGSourceManager.h`, so its replacement provides them.
 - README: the three faces with rendered pictures, the face count, and the sentence about which faces are
   off by default.
-- `openapi.yaml`: the marker setting joins the settings it describes. No routes change.
+- `openapi.yaml`: no change. It describes faces without settings of their own in general.
 
 ## Constraints
 
@@ -218,14 +209,14 @@ Going back to an earlier version and then updating again is not handled.
 
 - Host tests for an Arduino-free header: age, IoB, and CoB text, with the edges (23 h to 1 day, 9d23h to
   10d, 9.95 units, small negative IoB), bar length, level to color choice, and cannula before insulin.
-- Schema tests: factory settings have the three faces off, and an older settings file does not turn them on.
-- The step for existing clocks, with and without the marker.
+- Schema tests: every face has a factory entry, and the three faces are off there. The migration tests
+  already cover faces that saved settings or an older settings file do not have.
 - The longest values fit: `9d23h`, IoB `12` with CoB `120`, IoB `-0.4` with CoB `12`.
 - On a real clock with Nightscout: the faces against the Nightscout page, free memory before and after the
   request, and readings continuing when the properties request fails. Flashing a clock is the owner's call.
 
 ## Left to the builder
 
-Names of the structure, its header, and the marker setting; whether the three faces share a base class;
+Names of the structure and its header; whether the three faces share a base class;
 how the source learns that one of the faces is in use; how chunked responses are handled, within the
 memory rule above; and the exact wording of the settings page's note.
