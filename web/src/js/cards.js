@@ -421,7 +421,7 @@ function facesCard() {
     const activeCount = () => `${activeFaceIds(form.get("inactive_faces")).length} of ${FACES.length} active`
     const countTag = el("span.tag", activeCount())
     onChangeWhileAttached(countTag, key => { if (key === "inactive_faces") countTag.textContent = activeCount() })
-    return card("Clock faces", "Pictures are drawn by the clock's own firmware code, with the settings on this page.", el("div.stack", faces, defaultFace, faceDrawers(), el("hr.divider"),
+    return card("Clock faces", "Pictures are drawn by the clock's own firmware code, with the settings on this page.", el("div.stack", faces, defaultFace, faceDrawers(), deviceFacesNote(), el("hr.divider"),
         cyclingToggle, interval), { aside: countTag, id: "card_faces" })
 }
 
@@ -437,6 +437,17 @@ function faceDrawers() {
         const builds = [...new Set(faces.map(f => FACE_DRAWERS[f.id]))]
         return el("div.stack", el("hr.divider"), ...builds.map(build =>
             drawer(faces.filter(f => FACE_DRAWERS[f.id] === build).map(f => f.name).join(" and "), build())))
+    })
+}
+
+// What the sensor, pump, and IoB and CoB faces need from Nightscout, shown while one of them is active.
+function deviceFacesNote() {
+    return reactive(["inactive_faces"], () => {
+        const active = activeFaceIds(form.get("inactive_faces"))
+        if (!DEVICE_FACES.some(id => active.includes(id))) return el("span", { hidden: true })
+        return el("p.help", "The sensor, pump, and IoB and CoB faces need Nightscout as the data source. Add their plugins to the ENABLE "
+            + "setting of your Nightscout site: sage for the sensor, cage or iage and pump for the pump, iob and cob. Ages and batteries "
+            + "change color at the limits set in Nightscout. Its sensor limits fit a 7-day sensor unless you change SAGE_WARN and SAGE_URGENT.")
     })
 }
 

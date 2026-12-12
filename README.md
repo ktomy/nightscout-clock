@@ -16,7 +16,7 @@ _Nightscout Clock (or NSClock) is an open-source product aimed at helping caregi
 
 ## Here is what it can do
 
-- 16 clock faces, including animated characters, rainbow faces, dark-room layouts, and a time-only face
+- 19 clock faces, including animated characters, rainbow faces, dark-room layouts, and a time-only face
 - Can get glucose data from Dexcom Share, Nightscout, LibreLink Up or Medtrum EasyFollow
 - Supports mg/dl and mmol/l
 - 10 minutes setup through web browser
@@ -198,9 +198,35 @@ A smiley, the value in rainbow digits, and the trend arrow. The smiley takes the
 
 The clock's battery level as a bar and a percentage, and the time since the clock started, in minutes, hours or days. It shows no glucose. Off by default; turn it on in the Clock faces card. Contributed by [@adamecker](https://github.com/adamecker).
 
+##### Sensor age and uploader battery
+
+<img width="768" alt="Sensor age and uploader battery" src="docs/images/faces/sensor.png" />
+
+How long the current sensor has been in use, and below it the battery of the phone or other device that uploads to Nightscout, as a bar. Needs [values from Nightscout](#values-from-nightscout), with the `sage` plugin. Off by default.
+
+##### Pump age and battery
+
+<img width="768" alt="Pump age and battery" src="docs/images/faces/pump.png" />
+
+The age of the cannula, or of the insulin if no cannula change is logged, and below it the pump's battery as a bar. A patch pump reports no battery, so no bar shows; a battery reported in volts shows a full bar in the color of its state. Needs [values from Nightscout](#values-from-nightscout), with the `pump` plugin and `cage` or `iage`. Off by default.
+
+##### IoB and CoB
+
+<img width="768" alt="IoB and CoB" src="docs/images/faces/iob_cob.png" />
+
+Active insulin in units, beside the drop, and active carbs in grams, beside the fork. Needs [values from Nightscout](#values-from-nightscout), with the `iob` and `cob` plugins. Off by default.
+
+##### Values from Nightscout
+
+The sensor, pump, and IoB and CoB faces show values that Nightscout calculates, so they need Nightscout as the data source. Add the plugins named above to the `ENABLE` setting of your Nightscout site. The clock asks for the values every 5 minutes while one of these faces is active, and a dash means that Nightscout does not have the value.
+
+Ages and batteries take the low and urgent low glucose colors, yellow and red by default, at the warning and urgent limits set in Nightscout. Its sensor limits fit a 7-day sensor; for a sensor that lasts longer, change `SAGE_WARN` and `SAGE_URGENT` there. When the clock gets no answer for as long as makes a reading old, the values take the old-data color.
+
+These faces show no glucose, so they work best as part of a rotation. Alarms sound as usual while they show.
+
 #### Active clock faces
 
-The Web UI's Clock faces card selects which faces are active. All of them except Battery and uptime are active out of the box; turning off the ones you never use shortens what the left and right buttons move between, and the default face is chosen among the active ones.
+The Web UI's Clock faces card selects which faces are active. Big text, Value and delta, Current time and BG value, and Unicorn are active out of the box; turning off the ones you never use shortens what the left and right buttons move between, and the default face is chosen among the active ones.
 
 #### Automatic clock-face cycling
 
@@ -303,6 +329,7 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
   - Rainbow big text: BIG DIGITS in a moving rainbow
   - Rainbow mood: a smiley whose expression follows the glucose range, beside the value in rainbow digits
   - Battery and uptime: battery level and time since start, off by default
+  - Sensor age and uploader battery, pump age and battery, and IoB and CoB: three faces with values from Nightscout, off by default
 - 100/5.6 surprise mode: when a new reading shows exactly 100 mg/dl or 5.6 mmol/l, a Nyan unicorn runs across the screen once, then the selected face returns. It is on by default in new configurations; turn it off on the Display tab of the Web UI
 - Configurable color for old readings and no-data screens: gray (default), cyan, magenta, or blue. Choose it on the Display tab of the Web UI; the alternatives help keep stale readings visible at low brightness
 - Smart data and screen update timings: read data once it appears, refresh screen when needed
