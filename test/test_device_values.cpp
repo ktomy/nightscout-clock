@@ -92,6 +92,6 @@ int main() {
     levelsComeFromNightscout();
     theCannulaGoesBeforeInsulin();
     valuesAreOldAfterTheLimit();
-    std::puts("device values: all tests passed");
+    std::puts("test_device_values: all assertions passed");
     return 0;
 }
