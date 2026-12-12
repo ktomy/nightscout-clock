@@ -1,6 +1,6 @@
 # Sensor, pump, and IoB/CoB clock faces
 
-Status: waiting for the owner's approval.
+Status: approved by the owner on 2026-12-12.
 
 Entries marked **(proposed)** are the designer's choices. Everything else was asked for or agreed to by
 the owner.
