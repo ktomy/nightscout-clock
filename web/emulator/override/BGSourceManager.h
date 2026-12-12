@@ -12,6 +12,7 @@ public:
     static BGSourceManager_& getInstance();
     bool hasNewData(unsigned long long epochToCompare);
     const GlucoseReadings& getGlucoseData();
+    const DeviceValues& getDeviceValues() const;
 
     GlucoseReadings readings;
 };

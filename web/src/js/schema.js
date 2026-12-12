@@ -83,6 +83,9 @@ const FACES = [
     { id: "big_text_rainbow", name: "Rainbow big text", about: "Large value in a moving rainbow" },
     { id: "rainbow_mood", name: "Rainbow mood", about: "A smiley whose expression follows the glucose range" },
     { id: "battery_uptime", name: "Battery and uptime", about: "Battery level and time since start, no glucose" },
+    { id: "sensor", name: "Sensor age and uploader battery", about: "Sensor age and the phone's battery, from Nightscout" },
+    { id: "pump", name: "Pump age and battery", about: "Cannula or insulin age and the pump's battery, from Nightscout" },
+    { id: "iob_cob", name: "IoB and CoB", about: "Active insulin and carbs, from Nightscout" },
 ]
 
 // Clocks set up on 1.0.0 or earlier stored each face as its number, the face's index in this order.
