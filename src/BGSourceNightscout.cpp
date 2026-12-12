@@ -9,10 +9,13 @@
 #include "SettingsManager.h"
 #include "globals.h"
 
-namespace {
-// The values change with each reading at most, and the request ends the connection kept for readings.
-const unsigned long long DEVICE_VALUES_INTERVAL_SECONDS = 5 * 60;
-}  // namespace
+void BGSourceNightscout::tick() {
+    if (deviceValuesSchedule.takeDue(bgDisplayManager.usesDeviceValues(), ServerManager.getUtcEpoch())) {
+        updateDeviceValues();
+        return;
+    }
+    BGSource::tick();
+}
 
 void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
     auto baseUrl = SettingsManager.settings.nightscout_url;
@@ -22,30 +25,23 @@ void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
     updateReadings(baseUrl, apiKey, simplifiedApi, readings);
 
     // The simplified API has no such values.
-    if (!requestFailed && !simplifiedApi) {
-        updateDeviceValues(baseUrl, apiKey);
-    }
+    deviceValuesSchedule.readingsRequested(!requestFailed && !simplifiedApi);
 }
 
-void BGSourceNightscout::updateDeviceValues(const String& baseUrl, const String& apiKey) {
-    const unsigned long long now = ServerManager.getUtcEpoch();
-    if (!bgDisplayManager.usesDeviceValues() ||
-        now < lastDeviceValuesEpoch + DEVICE_VALUES_INTERVAL_SECONDS) {
-        return;
-    }
-    lastDeviceValuesEpoch = now;
-
+void BGSourceNightscout::updateDeviceValues() {
+    const auto& settings = SettingsManager.settings;
     LCBUrl url;
-    if (!url.setUrl(baseUrl + NIGHTSCOUT_PROPERTIES_PATH)) {
+    if (!url.setUrl(settings.nightscout_url + NIGHTSCOUT_PROPERTIES_PATH)) {
         return;
     }
     // Read as it arrives, because a looping app's status can be large. HTTP/1.0, so the body is never
     // chunked.
     client->useHTTP10(true);
-    const int responseCode = initiateCall(url, url.getScheme() == "https", apiKey);
+    const int responseCode = initiateCall(url, url.getScheme() == "https", settings.nightscout_api_key);
     if (responseCode != HTTP_CODE_OK) {
         DEBUG_PRINTF("Nightscout properties: request failed with %d", responseCode);
-    } else if (!readNightscoutProperties(client->getStream(), now, deviceValues)) {
+    } else if (!readNightscoutProperties(
+                   client->getStream(), ServerManager.getUtcEpoch(), deviceValues)) {
         DEBUG_PRINTLN("Nightscout properties: unreadable answer");
     }
     client->end();
