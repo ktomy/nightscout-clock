@@ -49,6 +49,8 @@ public:
     virtual bool ticksEverySecond() const;
     // Suppress new alarms while this face is selected; existing alarms continue normally.
     virtual bool suppressesNewAlarms() const;
+    // Whether the face shows the data source's DeviceValues, requested only while such a face is in use.
+    virtual bool showsDeviceValues() const { return false; }
 
 protected:
     // Configurable color for old readings and no-data screens;

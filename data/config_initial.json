@@ -45,7 +45,10 @@
         "rainbow_clock": { "active": false },
         "big_text_rainbow": { "active": false },
         "rainbow_mood": { "active": false },
-        "battery_uptime": { "active": false }
+        "battery_uptime": { "active": false },
+        "sensor": { "active": false },
+        "pump": { "active": false },
+        "iob_cob": { "active": false }
     },
     "face_cycle_interval_seconds": 60,
     "face_schedule_enabled": false,

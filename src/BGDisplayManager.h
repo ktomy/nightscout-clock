@@ -15,10 +15,13 @@
 #include "BGDisplayFaceDragon.h"
 #include "BGDisplayFaceGraph.h"
 #include "BGDisplayFaceGraphAndBG.h"
+#include "BGDisplayFaceIobCob.h"
 #include "BGDisplayFaceNyanUnicorn.h"
+#include "BGDisplayFacePump.h"
 #include "BGDisplayFaceRaceCar.h"
 #include "BGDisplayFaceRainbowClock.h"
 #include "BGDisplayFaceRainbowMood.h"
+#include "BGDisplayFaceSensor.h"
 #include "BGDisplayFaceSimple.h"
 #include "BGDisplayFaceSimpleDark.h"
 #include "BGDisplayFaceTimeOnly.h"
@@ -88,6 +91,8 @@ public:
     bool isFaceActive(int index) const;
     String getCurrentFaceId() const;
     bool suppressesNewAlarms() const;
+    // Whether an active face, or the one on the display, shows the data source's DeviceValues.
+    bool usesDeviceValues() const;
 
     void setFace(const String& id);
     bool requestFace(const String& id);
