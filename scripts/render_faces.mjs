@@ -48,10 +48,10 @@ function option(name) {
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The settings page's face list and settings conversion, loaded the way the page loads its classic scripts.
-const { FACES, buildSaveJson, normalizeLoaded } = vm.runInThisContext(`(function () {
+const { FACES, buildSaveJson, normalizeLoaded, withActiveFaces } = vm.runInThisContext(`(function () {
     ${read("web/src/js/util.js")}
     ${read("web/src/js/schema.js")}
-    return { FACES, buildSaveJson, normalizeLoaded }
+    return { FACES, buildSaveJson, normalizeLoaded, withActiveFaces }
 })()`)
 
 /**
@@ -170,7 +170,8 @@ const only = option("--face")
 
 // The factory settings with every face active, as the face simulator shows them.
 const factory = JSON.parse(read("data/config_initial.json"))
-const config = buildSaveJson(normalizeLoaded({ ...factory, units: "mgdl", inactive_faces: [] }))
+const loaded = normalizeLoaded({ ...factory, units: "mgdl" })
+const config = buildSaveJson({ ...loaded, faces: withActiveFaces(loaded.faces, FACES.map(f => f.id)) })
 
 const M = await loadEmulator()
 M._emu_set_clock(CLOCK_EPOCH, 0)

@@ -9,7 +9,8 @@ const FACTORY_CONFIG = /*__CONFIG__*/null
 const settings = (() => {
     const events = emitter()
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""
-    let draft = normalizeLoaded({ ...FACTORY_CONFIG, units: "mgdl", tz: zone, inactive_faces: [] })
+    let draft = normalizeLoaded({ ...FACTORY_CONFIG, units: "mgdl", tz: zone })
+    draft.faces = withActiveFaces(draft.faces, FACES.map(f => f.id))
     return {
         on: events.on,
         /**

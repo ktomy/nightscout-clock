@@ -71,6 +71,25 @@ const clone = v => JSON.parse(JSON.stringify(v))
  */
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /**
+ * Read a nested setting by its dotted path, such as faces.unicorn.speed; a plain key is a path of one part.
+ * @param {Record<string, any>} obj - Settings to read from.
+ * @param {string} path - Keys from the outermost in, joined by dots.
+ * @returns {any} Undefined when any part is missing.
+ */
+const getPath = (obj, path) => path.split(".").reduce((node, part) => (node == null ? undefined : node[part]), obj)
+/**
+ * Set a nested setting by its dotted path in place, creating the blocks on the way that are missing.
+ * @param {Record<string, any>} obj - Settings to change.
+ * @param {string} path - Keys from the outermost in, joined by dots.
+ * @param {any} value - New value.
+ * @returns {void}
+ */
+function setPath(obj, path, value) {
+    const parts = path.split("."), last = parts.pop()
+    const block = parts.reduce((node, part) => (node[part] && typeof node[part] === "object" ? node[part] : (node[part] = {})), obj)
+    block[last] = value
+}
+/**
  * Return a promise that resolves after the requested milliseconds without blocking the browser.
  * @param {number} ms - Delay in milliseconds.
  * @returns {Promise<void>}

@@ -28,7 +28,7 @@
  *   face_schedule_enabled?: boolean,
  *   face_schedule?: FaceScheduleEntry[],
  *   face_cycle_enabled: boolean,
- *   inactive_faces: string[],
+ *   faces: Record<string, {active: boolean} & Record<string, JsonValue>>,
  *   brightness_level: number,
  *   default_face: string,
  *   tz: string,
@@ -85,9 +85,15 @@ const FACES = [
     { id: "battery_uptime", name: "Battery and uptime", about: "Battery level and time since start, no glucose" },
 ]
 
+// The version of the settings format, and the faces version 0 knew. Must match SettingsMigration.h.
+const CONFIG_VERSION = 1
+const VERSION_0_FACES = ["simple", "graph", "graph_and_bg", "big_text", "value_and_diff", "clock", "unicorn", "time_only",
+    "simple_dark", "race_car", "dragon", "big_text_dark", "rainbow_clock", "big_text_rainbow", "rainbow_mood", "battery_uptime"]
+// The top-level blocks that held a face's settings in version 0, with their face.
+const VERSION_0_FACE_BLOCKS = { face_big_text: "big_text", face_unicorn: "unicorn", face_race_car: "race_car",
+    face_simple_dark: "simple_dark", face_big_text_dark: "big_text_dark", face_dragon: "dragon" }
 // Clocks set up on 1.0.0 or earlier stored each face as its number, the face's index in this order.
-// Must match NUMBERED_FACE_IDS in SettingsSchedule.cpp.
-const NUMBERED_FACE_IDS = FACES.slice(0, 12).map(f => f.id)
+const NUMBERED_FACE_IDS = VERSION_0_FACES.slice(0, 12)
 // Any other number is left as it is, so it is refused like any unknown face.
 const readFaceId = id => typeof id === "number" ? NUMBERED_FACE_IDS[id] ?? id : id
 
@@ -99,13 +105,53 @@ const readFaceId = id => typeof id === "number" ? NUMBERED_FACE_IDS[id] ?? id : 
 function readFaceIds(c) {
     const out = { ...c }
     if ("default_face" in out) out.default_face = readFaceId(out.default_face)
-    if (Array.isArray(out.inactive_faces)) out.inactive_faces = out.inactive_faces.map(readFaceId)
     if (Array.isArray(out.face_schedule)) out.face_schedule = out.face_schedule.map(row => isBlock(row) ? { ...row, face: readFaceId(row.face) } : row)
     return out
 }
 
-// The config stores the faces switched off, so a face added later starts active.
-const activeFaceIds = inactive => FACES.map(f => f.id).filter(id => !(inactive || []).includes(id))
+/**
+ * Bring settings saved by an earlier firmware to the current format, as migrateSettings() in SettingsMigration.h
+ * does on the clock. Settings from the clock are already migrated; a settings file may not be.
+ * @param {ClockConfig} c - Settings from the clock or a settings file.
+ * @returns {ClockConfig} A migrated copy; the keys of earlier versions stay in it.
+ */
+function migrateSettings(c) {
+    const out = clone(c), version = isInt(out.config_version) ? out.config_version : 0
+    // Version 1 keeps each face's active flag and settings in `faces`, by face ID.
+    if (version < 1) {
+        if (Array.isArray(out.inactive_faces)) {
+            const inactive = out.inactive_faces.map(readFaceId)
+            for (const id of VERSION_0_FACES) setPath(out, `faces.${id}.active`, !inactive.includes(id))
+        }
+        for (const [key, id] of Object.entries(VERSION_0_FACE_BLOCKS)) {
+            if (!isBlock(out[key])) continue
+            for (const [setting, value] of Object.entries(out[key])) setPath(out, `faces.${id}.${setting}`, value)
+        }
+        // Both dark faces used this color.
+        const darkColor = getPath(out, "face_simple_dark.value_color")
+        if (typeof darkColor === "string") setPath(out, "faces.big_text_dark.value_color", darkColor)
+    }
+    if (version < CONFIG_VERSION) out.config_version = CONFIG_VERSION
+    return out
+}
+
+/**
+ * List the active faces, in the order the page shows them.
+ * @param {ClockConfig["faces"]} faces - Faces from the settings.
+ * @returns {string[]}
+ */
+const activeFaceIds = faces => FACES.map(f => f.id).filter(id => getPath(faces, `${id}.active`) === true)
+/**
+ * Copy the faces with exactly these ones active, leaving their other settings alone.
+ * @param {ClockConfig["faces"]} faces - Faces from the settings.
+ * @param {string[]} ids - Faces to activate; every other face of this page is switched off.
+ * @returns {ClockConfig["faces"]}
+ */
+function withActiveFaces(faces, ids) {
+    const out = clone(faces)
+    for (const f of FACES) setPath(out, `${f.id}.active`, ids.includes(f.id))
+    return out
+}
 
 const SOURCES = [
     ["dexcom", "Dexcom"],
@@ -151,6 +197,7 @@ const AGE_DOTS = [["on", "On"], ["off", "Off"]]
 const MANE_MODES = [["still", "Still"], ["moving", "Moving"]]
 const MANE_FLOWS = [["down", "Top to bottom"], ["back", "Colors scroll back"], ["run", "Light runs along the bands"]]
 const ANIMATION_SPEEDS = [["calm", "Calm"], ["normal", "Normal"], ["lively", "Lively"]]
+const DARK_FACES = ["simple_dark", "big_text_dark"]
 // No glucose colors, which would read as a glucose state, and no gray, which is dark at the lowest brightness.
 const DARK_VALUE_COLORS = [["white", "White"], ["cyan", "Cyan"], ["blue", "Blue"], ["magenta", "Magenta"]]
 const CYCLE_INTERVALS = [[10, "10 s"], [30, "30 s"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"]]
@@ -436,10 +483,10 @@ function validateConfig(c, ctx) {
     if (c.custom_nodatatimer_enable) need("custom_nodatatimer", RX.noDataMinutes.test(text(c.custom_nodatatimer)), "A valid time between 6 and 60 minutes is required.")
 
     // Display
-    const active = activeFaceIds(c.inactive_faces)
-    need("inactive_faces", active.length >= 1, "No faces active. Tap at least one face before saving.")
+    const active = activeFaceIds(c.faces)
+    need("faces", active.length >= 1, "No faces active. Tap at least one face before saving.")
     if (c.face_cycle_enabled) {
-        need("inactive_faces", active.length >= 2, "1 face active. Cycling needs at least two.")
+        need("faces", active.length >= 2, "1 face active. Cycling needs at least two.")
     } else if (active.length) {
         need("default_face", active.includes(c.default_face), "Please select default clock face.")
     }
@@ -453,33 +500,33 @@ function validateConfig(c, ctx) {
     }
     // Big text's late color has to start before data counts as old, which the no data timer sets, and look
     // different from old data.
-    const bigText = c.face_big_text || {}
+    const bigText = getPath(c, "faces.big_text") || {}
     const oldMinutes = c.custom_nodatatimer_enable && c.custom_nodatatimer > 5 && c.custom_nodatatimer <= 60 ? c.custom_nodatatimer : 20
     const oldColor = c.data_old_color || "gray"
     if (active.includes("big_text") && (bigText.early_stale_color || "off") !== "off") {
-        need("face_big_text_early_stale_color", bigText.early_stale_color !== oldColor,
+        need("faces.big_text.early_stale_color", bigText.early_stale_color !== oldColor,
             `The Big text late color must differ from the old data color (${OLD_DATA_COLORS.find(([v]) => v === oldColor)[1]}), or the two can't be told apart.`)
         const lateBand = BANDS.find(b => c[b.color] === bigText.early_stale_color)
         if (lateBand) {
-            need("face_big_text_early_stale_color", false,
+            need("faces.big_text.early_stale_color", false,
                 `${lateBand.name} readings use this color. Choose another late color, or a late reading could look ${lateBand.name.toLowerCase()}.`)
             need(lateBand.color, false, "Big text shows late readings in this color. Choose another color.")
         }
-        need("face_big_text_early_stale_minutes", bigText.early_stale_minutes < oldMinutes,
+        need("faces.big_text.early_stale_minutes", bigText.early_stale_minutes < oldMinutes,
             `The Big text late color must start before data counts as old (${oldMinutes} minutes). Choose fewer minutes, a longer no data timer, or Off.`)
     }
     // A fresh number in the old data color would read as old data.
-    const darkValueColor = (c.face_simple_dark || {}).value_color
-    if (active.includes("simple_dark") || active.includes("big_text_dark")) {
-        need("face_simple_dark_value_color", darkValueColor !== oldColor,
-            `The dark faces' number color must differ from the old data color (${OLD_DATA_COLORS.find(([v]) => v === oldColor)[1]}), or a fresh reading would look old.`)
-        need("face_simple_dark_value_color", inOptions(darkValueColor, DARK_VALUE_COLORS), "Please choose a number color.")
+    for (const { id, name } of FACES.filter(f => DARK_FACES.includes(f.id) && active.includes(f.id))) {
+        const key = `faces.${id}.value_color`, darkValueColor = getPath(c, key)
+        need(key, darkValueColor !== oldColor,
+            `The number color of ${name} must differ from the old data color (${OLD_DATA_COLORS.find(([v]) => v === oldColor)[1]}), or a fresh reading would look old.`)
+        need(key, inOptions(darkValueColor, DARK_VALUE_COLORS), "Please choose a number color.")
         // The number keeps one color whatever the reading, so it must not match a range color.
         const numberBand = BANDS.find(b => c[b.color] === darkValueColor)
         if (numberBand) {
-            need("face_simple_dark_value_color", false,
-                `${numberBand.name} readings use this color. Choose another number color, or every reading would look ${numberBand.name.toLowerCase()}.`)
-            need(numberBand.color, false, "The dark faces' number uses this color. Choose another color.")
+            need(key, false,
+                `${numberBand.name} readings use this color. Choose another number color for ${name}, or every reading would look ${numberBand.name.toLowerCase()}.`)
+            need(numberBand.color, false, `The number of ${name} uses this color. Choose another color.`)
         }
     }
     need("tz", RX.timezone.test(text(c.tz_libc)) && (!ctx.tzNames || ctx.tzNames.has(c.tz)), "Please select your time zone.")
@@ -532,12 +579,12 @@ function buildSaveJson(c) {
 
 /**
  * Copy incoming settings, convert numeric strings, initialize absent schedules, and normalize cycle options.
- * Supply supported interval defaults and remove duplicate or unknown cycling face IDs.
+ * Supply supported interval defaults and an entry for every face this page knows.
  * @param {ClockConfig} c - Configuration to copy and normalize.
  * @returns {ClockConfig}
  */
 function normalizeLoaded(c) {
-    const out = readFaceIds(clone(c))
+    const out = readFaceIds(migrateSettings(c))
     out.face_schedule ??= []
     /**
      * Convert one integer-string setting to a number in the copied configuration, leaving other values alone.
@@ -554,9 +601,9 @@ function normalizeLoaded(c) {
     for (const a of ALARMS) {
         if (!inOptions(out[`alarm_${a.t}_repeat_interval_seconds`], REPEATS)) out[`alarm_${a.t}_repeat_interval_seconds`] = 300
     }
-    const inactive = Array.isArray(out.inactive_faces) ? out.inactive_faces : []
-    out.inactive_faces = [...new Set(inactive.filter(id => FACES.some(f => f.id === id)))]
-    const active = activeFaceIds(out.inactive_faces)
+    // Like the firmware, take a face without an active flag as switched off.
+    const active = activeFaceIds(out.faces)
+    out.faces = withActiveFaces(out.faces || {}, active)
     if (active.length && !active.includes(out.default_face)) out.default_face = active[0]
     // The schedule card is not drawn while the schedule is off, so a row the clock cannot apply would otherwise
     // never be seen and would be posted back on every save. The firmware drops such a row in silence, so leaving
@@ -580,7 +627,9 @@ function tabOfKey(key) {
 
 // ---------- settings file ----------
 // Never taken from a file, so a file can't lock anyone out of the clock.
-const NEVER_FROM_FILE = ["web_auth_enable", "web_auth_password"]
+const NEVER_FROM_FILE = ["web_auth_enable", "web_auth_password",
+    // The file is migrated first, so its version and the face keys of version 0 no longer say anything.
+    "config_version", "inactive_faces", ...Object.keys(VERSION_0_FACE_BLOCKS)]
 // Taken only when asked: another clock's file would move this clock to that network.
 const NETWORK_KEYS = ["ssid", "password", "custom_mac", "dhcp", "ip", "netmask", "gateway", "dns1", "dns2",
     "additional_wifi_enable", "additional_wifi_type", "additional_ssid", "additional_wifi_username", "additional_wifi_password"]
@@ -588,7 +637,11 @@ const NETWORK_KEYS = ["ssid", "password", "custom_mac", "dhcp", "ip", "netmask",
 const KEY_OPTIONS = {
     data_source: SOURCES, dexcom_server: DEXCOM_SERVERS, librelinkup_region: LLU_REGIONS, carelink_region: CARELINK_REGIONS, units: UNITS, data_old_color: OLD_DATA_COLORS,
     face_cycle_interval_seconds: CYCLE_INTERVALS, time_format: TIME_FORMATS, additional_wifi_type: WIFI_TYPES,
-    default_face: FACES.map(f => [f.id]), inactive_faces: FACES.map(f => [f.id]),
+    default_face: FACES.map(f => [f.id]),
+    "faces.big_text.early_stale_color": EARLY_STALE_COLORS, "faces.big_text.early_stale_minutes": EARLY_STALE_MINUTES, "faces.big_text.age_dots": AGE_DOTS,
+    "faces.unicorn.mane": MANE_MODES, "faces.unicorn.speed": ANIMATION_SPEEDS, "faces.unicorn.flow": MANE_FLOWS,
+    "faces.race_car.speed": ANIMATION_SPEEDS, "faces.dragon.speed": ANIMATION_SPEEDS,
+    "faces.simple_dark.value_color": DARK_VALUE_COLORS, "faces.big_text_dark.value_color": DARK_VALUE_COLORS, "faces.big_text_dark.age_dots": AGE_DOTS,
     brightness_level: [...Array.from({ length: 10 }, (_, i) => [i + 1]), ...BRIGHTNESS_MODES.filter(m => m[2] != null).map(m => [m[2]])],
     ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_snooze_interval`, a.snoozes])),
     ...Object.fromEntries(ALARMS.filter(a => a.minutes).map(a => [alarmValueKey(a), a.minutes])),
@@ -610,7 +663,6 @@ function fitsSetting(key, value, clockValue) {
     if (Array.isArray(clockValue)) {
         if (!Array.isArray(value)) return false
         if (KEY_ITEMS[key]) return value.every(KEY_ITEMS[key])
-        if (key === "inactive_faces") return value.every(id => typeof id === "string" && inOptions(id, options))
         // Items shaped like the clock's first item; an empty list takes numbers or blocks, and the checks decide.
         const [sample] = clockValue
         return value.every(item => sample === undefined ? (isInt(item) && (!options || inOptions(item, options))) || isBlock(item)
@@ -624,20 +676,28 @@ function fitsSetting(key, value, clockValue) {
 }
 
 // The clock's settings with a file's values applied. A value that doesn't fit, or that the checks run before a save
-// reject, keeps the clock's value and is listed in `kept`. Keys the clock doesn't have are ignored.
+// reject, keeps the clock's value and is listed in `kept`. Keys the clock doesn't have are ignored. Each face is a
+// setting of its own, faces.<id>, so a face that is refused, or unknown to this clock, leaves the others alone.
 function mergeSettingsFile(file, clock, { network, tzNames }) {
-    file = readFaceIds(file)
+    file = readFaceIds(migrateSettings(file))
     const config = clone(clock)
     const taken = [], kept = []
-    for (const key of Object.keys(clock)) {
-        if (!(key in file) || NEVER_FROM_FILE.includes(key) || (!network && NETWORK_KEYS.includes(key))) continue
+    const keys = Object.keys(clock).flatMap(key => (key === "faces" ? Object.keys(clock.faces).map(id => `faces.${id}`) : [key]))
+    for (const key of keys) {
+        const clockValue = getPath(clock, key)
+        let value = getPath(file, key)
+        if (value === undefined || NEVER_FROM_FILE.includes(key) || (!network && NETWORK_KEYS.includes(key))) continue
         // A number in the file for a text setting (an older page wrote time_format as 24) is read as that text.
-        const value = typeof clock[key] === "string" && typeof file[key] === "number" ? String(file[key]) : file[key]
-        if (sameJson(value, clock[key])) continue
+        if (typeof clockValue === "string" && typeof value === "number") value = String(value)
+        // A face's settings over the clock's own, without those this clock doesn't have.
+        if (isBlock(clockValue) && isBlock(value)) {
+            value = { ...clockValue, ...Object.fromEntries(Object.entries(value).filter(([p]) => p in clockValue)) }
+        }
+        if (sameJson(value, clockValue)) continue
         // Check the stored timer even when disabled, without enabling it for cross-setting checks.
         const validTimer = key !== "custom_nodatatimer" || RX.noDataMinutes.test(String(value))
-        if (fitsSetting(key, value, clock[key]) && validTimer) {
-            config[key] = isBlock(clock[key]) ? { ...clone(clock[key]), ...clone(file[key]) } : clone(value)
+        if (fitsSetting(key, value, clockValue) && validTimer) {
+            setPath(config, key, clone(value))
             taken.push(key)
         } else {
             kept.push(key)
@@ -646,14 +706,15 @@ function mergeSettingsFile(file, clock, { network, tzNames }) {
     // Check alarm values even when their alarms are switched off.
     const alarmsOn = Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_enabled`, true]))
     const errorKeys = key => (key === "nightscout_url" ? ["ns_host", "ns_port"] : key === "tz_libc" ? ["tz"] : [key])
-    // A block's checks report as "<key>_<setting>".
-    const hasError = (errors, key) => errorKeys(key).some(k => errors[k] || (isBlock(clock[key]) && Object.keys(errors).some(e => e.startsWith(`${k}_`))))
+    // A face's checks report as "faces.<id>.<setting>", and those of the active faces together as "faces".
+    const hasError = (errors, key) => errorKeys(key).some(k => errors[k] || Object.keys(errors).some(e => e.startsWith(`${k}.`)))
+        || (key.startsWith("faces.") && !!errors.faces)
     for (;;) {
         const c = normalizeLoaded(config)
         const errors = validateConfig({ ...c, ...alarmsOn }, { openNetwork: isOpenNetwork(c), tzNames })
         const rejected = taken.filter(key => !kept.includes(key) && hasError(errors, key))
         if (!rejected.length) return { config: c, kept }
-        rejected.forEach(key => { config[key] = clone(clock[key]); kept.push(key) })
+        rejected.forEach(key => { setPath(config, key, clone(getPath(clock, key))); kept.push(key) })
     }
 }
 
