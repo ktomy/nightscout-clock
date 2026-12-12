@@ -201,6 +201,8 @@ const MANE_MODES = [["still", "Still"], ["moving", "Moving"]]
 const MANE_FLOWS = [["down", "Top to bottom"], ["back", "Colors scroll back"], ["run", "Light runs along the bands"]]
 const ANIMATION_SPEEDS = [["calm", "Calm"], ["normal", "Normal"], ["lively", "Lively"]]
 const DARK_FACES = ["simple_dark", "big_text_dark"]
+// The faces with values that only Nightscout has.
+const DEVICE_FACES = ["sensor", "pump", "iob_cob"]
 // No glucose colors, which would read as a glucose state, and no gray, which is dark at the lowest brightness.
 const DARK_VALUE_COLORS = [["white", "White"], ["cyan", "Cyan"], ["blue", "Blue"], ["magenta", "Magenta"]]
 const CYCLE_INTERVALS = [[10, "10 s"], [30, "30 s"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"]]
