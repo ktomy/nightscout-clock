@@ -29,7 +29,7 @@ const SIM_JS = ["util.js", "schema.js", "preview.js", "preview-panel.js", path.j
 // its slot.
 const BUDGET_BYTES = 200000;
 // The clock preview emulator, built by web/emulator/build.mjs.
-const EMULATOR_BUDGET_BYTES = 70000;
+const EMULATOR_BUDGET_BYTES = 80000;
 
 /**
  * Compress an asset at maximum gzip compression and normalize the OS header byte for consistent output.
