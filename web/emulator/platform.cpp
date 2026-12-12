@@ -298,3 +298,21 @@ bool BGSourceManager_::hasNewData(unsigned long long epochToCompare) {
 }
 
 const GlucoseReadings& BGSourceManager_::getGlucoseData() { return readings; }
+
+// The same sample at any time: a sensor 4d1h old, a cannula 2d5h old, and batteries that need no charging.
+const DeviceValues& BGSourceManager_::getDeviceValues() const {
+    static DeviceValues values;
+    const unsigned long long now = ServerManager.getUtcEpoch();
+    values.sensor.known = true;
+    values.sensor.changedEpoch = now - 97 * 3600;
+    values.cannula.known = true;
+    values.cannula.changedEpoch = now - 53 * 3600;
+    values.uploader.kind = BatteryKind::PERCENT;
+    values.uploader.percent = 80;
+    values.pump.kind = BatteryKind::PERCENT;
+    values.pump.percent = 64;
+    values.iob = 2.1f;
+    values.cob = 30;
+    values.updatedEpoch = now;
+    return values;
+}
