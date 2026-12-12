@@ -4,8 +4,15 @@
 #include <Hash.h>
 #include <StreamUtils.h>
 
+#include "BGDisplayManager.h"
+#include "NightscoutProperties.h"
 #include "SettingsManager.h"
 #include "globals.h"
+
+namespace {
+// The values change with each reading at most, and the request ends the connection kept for readings.
+const unsigned long long DEVICE_VALUES_INTERVAL_SECONDS = 5 * 60;
+}  // namespace
 
 void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
     auto baseUrl = SettingsManager.settings.nightscout_url;
@@ -13,6 +20,36 @@ void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
     bool simplifiedApi = SettingsManager.settings.nightscout_simplified_api;
 
     updateReadings(baseUrl, apiKey, simplifiedApi, readings);
+
+    // The simplified API has no such values.
+    if (!requestFailed && !simplifiedApi) {
+        updateDeviceValues(baseUrl, apiKey);
+    }
+}
+
+void BGSourceNightscout::updateDeviceValues(const String& baseUrl, const String& apiKey) {
+    const unsigned long long now = ServerManager.getUtcEpoch();
+    if (!bgDisplayManager.usesDeviceValues() ||
+        now < lastDeviceValuesEpoch + DEVICE_VALUES_INTERVAL_SECONDS) {
+        return;
+    }
+    lastDeviceValuesEpoch = now;
+
+    LCBUrl url;
+    if (!url.setUrl(baseUrl + NIGHTSCOUT_PROPERTIES_PATH)) {
+        return;
+    }
+    // Read as it arrives, because a looping app's status can be large. HTTP/1.0, so the body is never
+    // chunked.
+    client->useHTTP10(true);
+    const int responseCode = initiateCall(url, url.getScheme() == "https", apiKey);
+    if (responseCode != HTTP_CODE_OK) {
+        DEBUG_PRINTF("Nightscout properties: request failed with %d", responseCode);
+    } else if (!readNightscoutProperties(client->getStream(), now, deviceValues)) {
+        DEBUG_PRINTLN("Nightscout properties: unreadable answer");
+    }
+    client->end();
+    client->useHTTP10(false);
 }
 
 void BGSourceNightscout::updateReadings(
@@ -96,6 +133,7 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
 #endif
 
     auto responseCode = initiateCall(url, ssl, apiKey);
+    requestFailed = responseCode != HTTP_CODE_OK;
     String responseContent = client->getString();
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("Response: " + responseContent);
