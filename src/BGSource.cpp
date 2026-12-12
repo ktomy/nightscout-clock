@@ -2,6 +2,7 @@
 
 #include <esp_heap_caps.h>
 
+#include "BGDisplayManager.h"
 #include "ServerManager.h"
 #include "TlsMemory.h"
 
@@ -110,7 +111,8 @@ void BGSource::tick() {
         DEBUG_PRINTF("Deleted %u old readings", deletedCount);
 #endif
 
-        if (!firstConnectionSuccess) {
+        const bool wasConnected = firstConnectionSuccess;
+        if (!wasConnected) {
             DisplayManager.clearMatrix();
             // A big-text face may have left the large font (yAdvance 8) active;
             // at the y=6 baseline it renders shifted up and clipped. Pin the
@@ -121,6 +123,12 @@ void BGSource::tick() {
         }
 
         updateReadings(glucoseReadings);
+
+        if (!wasConnected && firstConnectionSuccess && glucoseReadings.empty()) {
+            // Connected, but the source has no readings, for example while no sensor is worn. Faces are
+            // drawn when a reading arrives, so "To API" would stay until then.
+            bgDisplayManager.maybeRrefreshScreen(true);
+        }
 
         auto lastReading =
             glucoseReadings.size() > 0 ? glucoseReadings.back() : GlucoseReading{0, BG_TREND::NONE, 0};
