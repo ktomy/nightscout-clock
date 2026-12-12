@@ -133,21 +133,18 @@ function toggleRow(key, title, desc) {
 /**
  * Build a row of mutually exclusive option buttons and save the selected value to the draft.
  * Use aria-pressed to show the current choice and mark changes for validation.
- * @param {string} key - Draft setting to bind.
+ * @param {string} key - Draft setting to bind, or its dotted path.
  * @param {SelectOption[]} options - Button values and labels.
- * @param {{numeric?: boolean, label?: string, prop?: string}} [settings={}] - Value conversion and accessible group label.
+ * @param {{numeric?: boolean, label?: string}} [settings={}] - Value conversion and accessible group label.
  * @returns {HTMLElement}
  */
-function segmented(key, options, { numeric = false, label, prop } = {}) {
-    const name = prop ? `${key}_${prop}` : key
-    const get = () => (prop ? (form.get(key) || {})[prop] : form.get(key))
-    const put = v => form.set(key, prop ? { ...form.get(key), [prop]: v } : v)
-    const box = el("div.seg", { role: "group", "aria-label": label, id: idFor(name) })
-    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(String(get()) === b.dataset.value)))
+function segmented(key, options, { numeric = false, label } = {}) {
+    const box = el("div.seg", { role: "group", "aria-label": label, id: idFor(key) })
+    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(String(form.get(key)) === b.dataset.value)))
     for (const [value, text] of options) {
         box.append(el("button", {
             type: "button", dataset: { value: String(value) },
-            onclick: () => { put(numeric ? Number(value) : String(value)); form.touch(name); paint() },
+            onclick: () => { form.set(key, numeric ? Number(value) : String(value)); form.touch(key); paint() },
         }, text))
     }
     paint()
@@ -156,23 +153,20 @@ function segmented(key, options, { numeric = false, label, prop } = {}) {
 
 /**
  * Build a color picker as labelled swatches, for palettes too long to read as a row of text buttons.
- * @param {string} key - Draft setting to bind.
+ * @param {string} key - Draft setting to bind, or its dotted path.
  * @param {SelectOption[]} options - Color names and labels.
- * @param {{prop?: string, label?: string, fallback?: string}} [settings={}] - Nested property, accessible group label, and the color shown while the setting is unset.
+ * @param {{label?: string, fallback?: string}} [settings={}] - Accessible group label, and the color shown while the setting is unset.
  * @returns {HTMLElement}
  */
-function swatches(key, options, { prop, label, fallback } = {}) {
-    const name = prop ? `${key}_${prop}` : key
-    const get = () => (prop ? (form.get(key) || {})[prop] : form.get(key)) || fallback
-    const put = v => form.set(key, prop ? { ...form.get(key), [prop]: v } : v)
-    const box = el("div.swatches", { role: "group", "aria-label": label, id: idFor(name) })
+function swatches(key, options, { label, fallback } = {}) {
+    const box = el("div.swatches", { role: "group", "aria-label": label, id: idFor(key) })
     /**
      * Mark the swatch matching the draft as selected.
      * @returns {void}
      */
-    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === get())))
+    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === (form.get(key) || fallback))))
     for (const [value, text] of options) {
-        box.append(el("button.swatch", { type: "button", dataset: { value }, onclick: () => { put(value); form.touch(name); paint() } },
+        box.append(el("button.swatch", { type: "button", dataset: { value }, onclick: () => { form.set(key, value); form.touch(key); paint() } },
             el("i", { style: `background:${COLOR_HEX[value]}` }), text))
     }
     paint()
@@ -334,21 +328,18 @@ function faceSwitchCard() {
  */
 function facesCard() {
     // Rebuild the lists when the default, cycling switch, or active faces change.
-    const faces = reactive(["default_face", "face_cycle_enabled", "inactive_faces"], () => {
+    const faces = reactive(["default_face", "face_cycle_enabled", "faces"], () => {
         const cycling = !!form.get("face_cycle_enabled")
-        const inactive = form.get("inactive_faces") || []
-        const active = activeFaceIds(inactive)
+        const active = activeFaceIds(form.get("faces"))
         const thumbs = []
         const more = FACES.filter(x => !active.includes(x.id))
         // focusId names the control to focus once the lists are rebuilt, since the tapped button is replaced.
-        const setInactive = (next, focusId) => {
-            // Kept in the order of FACES, so the saved list does not depend on the order of taps.
-            next = FACES.map(f => f.id).filter(id => next.includes(id))
-            const nowActive = activeFaceIds(next)
+        const setActive = (ids, focusId) => {
+            const next = withActiveFaces(form.get("faces"), ids)
             // The default face is one of the active ones, so it moves before the list it is picked from.
-            if (nowActive.length && !nowActive.includes(form.get("default_face"))) form.set("default_face", nowActive[0])
-            form.set("inactive_faces", next)
-            form.touch("inactive_faces")
+            if (ids.length && !ids.includes(form.get("default_face"))) form.set("default_face", activeFaceIds(next)[0])
+            form.set("faces", next)
+            form.touch("faces")
             const target = document.getElementById(focusId)
             if (target) target.focus()
         }
@@ -380,7 +371,7 @@ function facesCard() {
                 el("button.btn.sm", {
                     id: "face_remove_" + f.id, type: "button", "aria-label": `Remove ${f.name}`, disabled: active.length <= 1,
                     title: active.length <= 1 ? "At least one face stays active" : null,
-                    onclick: () => setInactive([...inactive, f.id], removeFocus(i)),
+                    onclick: () => setActive(active.filter(x => x !== f.id), removeFocus(i)),
                 }, "Remove")))
         })
 
@@ -391,19 +382,19 @@ function facesCard() {
                     thumb(f.id), el("span.face-title", f.name), el("span.help", f.about)),
                 el("button.btn.sm", {
                     id: "face_add_" + f.id, type: "button", "aria-label": `Add ${f.name}`,
-                    onclick: () => { preview.showFace(f.id); setInactive(inactive.filter(x => x !== f.id), addFocus(i, f.id)) },
+                    onclick: () => { preview.showFace(f.id); setActive([...active, f.id], addFocus(i, f.id)) },
                 }, "Add")))
         })
         preview.setThumbs(thumbs)
-        return el("div.field.stack", { dataset: { field: "inactive_faces" } },
+        return el("div.field.stack", { dataset: { field: "faces" } },
             el("p.help", "The faces you use. The left and right buttons move only between these, and cycling runs through them in this order. Tap a face to see it in the preview."),
             activeList, el("p.err", { hidden: true }),
             more.length ? drawer(`More faces (${more.length})`, el("div.stack",
                 el("p.help", "Tap a face to see it in the preview, and Add to use it."), gallery), "more_faces") : null)
     })
-    const defaultFace = reactive(["face_cycle_enabled", "inactive_faces"], () => {
+    const defaultFace = reactive(["face_cycle_enabled", "faces"], () => {
         if (form.get("face_cycle_enabled")) return el("span", { hidden: true })
-        const active = FACES.filter(f => activeFaceIds(form.get("inactive_faces")).includes(f.id))
+        const active = FACES.filter(f => activeFaceIds(form.get("faces")).includes(f.id))
         return field("default_face", "Face shown by default", selectInput("default_face", active.map(f => [f.id, f.name])))
     })
     // Show the cycling interval buttons only when automatic face cycling is enabled.
@@ -418,25 +409,22 @@ function facesCard() {
         return row
     })
     // How many of the faces are active, kept current as faces are added and removed.
-    const activeCount = () => `${activeFaceIds(form.get("inactive_faces")).length} of ${FACES.length} active`
+    const activeCount = () => `${activeFaceIds(form.get("faces")).length} of ${FACES.length} active`
     const countTag = el("span.tag", activeCount())
-    onChangeWhileAttached(countTag, key => { if (key === "inactive_faces") countTag.textContent = activeCount() })
+    onChangeWhileAttached(countTag, key => { if (key === "faces") countTag.textContent = activeCount() })
     return card("Clock faces", "Pictures are drawn by the clock's own firmware code, with the settings on this page.", el("div.stack", faces, defaultFace, faceDrawers(), el("hr.divider"),
         cyclingToggle, interval), { aside: countTag, id: "card_faces" })
 }
 
-// Settings that belong to a face, by face id, shown in a drawer while that face is active. Faces sharing
-// settings share one drawer, titled with the active faces it covers.
-const FACE_DRAWERS = { big_text: bigTextSettings, unicorn: unicornSettings, simple_dark: darkFaceSettings, race_car: raceCarSettings, dragon: dragonSettings, big_text_dark: darkFaceSettings }
+// Settings that belong to a face, by face id, shown in a drawer while that face is active.
+const FACE_DRAWERS = { big_text: bigTextSettings, unicorn: unicornSettings, simple_dark: simpleDarkSettings, race_car: raceCarSettings, dragon: dragonSettings, big_text_dark: bigTextDarkSettings }
 
 function faceDrawers() {
-    return reactive(["inactive_faces"], () => {
-        const active = activeFaceIds(form.get("inactive_faces"))
+    return reactive(["faces"], () => {
+        const active = activeFaceIds(form.get("faces"))
         const faces = FACES.filter(f => FACE_DRAWERS[f.id] && active.includes(f.id))
         if (!faces.length) return el("span", { hidden: true })
-        const builds = [...new Set(faces.map(f => FACE_DRAWERS[f.id]))]
-        return el("div.stack", el("hr.divider"), ...builds.map(build =>
-            drawer(faces.filter(f => FACE_DRAWERS[f.id] === build).map(f => f.name).join(" and "), build())))
+        return el("div.stack", el("hr.divider"), ...faces.map(f => drawer(f.name, FACE_DRAWERS[f.id]())))
     })
 }
 
@@ -462,45 +450,50 @@ function drawer(title, body, key = title) {
 
 function bigTextSettings() {
     return el("div.stack",
-        field("face_big_text_early_stale_color", "Color when a reading is late", segmented("face_big_text", EARLY_STALE_COLORS, { prop: "early_stale_color", label: "Color when a reading is late" }),
+        field("faces.big_text.early_stale_color", "Color when a reading is late", segmented("faces.big_text.early_stale_color", EARLY_STALE_COLORS, { label: "Color when a reading is late" }),
             "Color late readings until the old-data threshold. Urgent readings keep their glucose color. Off keeps the usual glucose colors."),
-        field("face_big_text_early_stale_minutes", "Late after", segmented("face_big_text", EARLY_STALE_MINUTES, { numeric: true, prop: "early_stale_minutes", label: "Late after" })),
-        field("face_big_text_age_dots", "Age dots", segmented("face_big_text", AGE_DOTS, { prop: "age_dots", label: "Age dots" }),
+        field("faces.big_text.early_stale_minutes", "Late after", segmented("faces.big_text.early_stale_minutes", EARLY_STALE_MINUTES, { numeric: true, label: "Late after" })),
+        field("faces.big_text.age_dots", "Age dots", segmented("faces.big_text.age_dots", AGE_DOTS, { label: "Age dots" }),
             "One dot under the trend arrow for each minute since the last reading, up to five."))
 }
 
 function unicornSettings() {
-    return reactive(["face_unicorn"], () => {
-        const moving = (form.get("face_unicorn") || {}).mane === "moving"
+    return reactive(["faces.unicorn.mane"], () => {
+        const moving = form.get("faces.unicorn.mane") === "moving"
         return el("div.stack",
-            field("face_unicorn_mane", "Mane", segmented("face_unicorn", MANE_MODES, { prop: "mane", label: "Mane" }),
+            field("faces.unicorn.mane", "Mane", segmented("faces.unicorn.mane", MANE_MODES, { label: "Mane" }),
                 "A moving mane moves its colors while the reading is fresh, and stops in the old data color when data is old."),
-            moving ? field("face_unicorn_speed", "Speed", segmented("face_unicorn", ANIMATION_SPEEDS, { prop: "speed", label: "Speed" })) : null,
-            moving ? field("face_unicorn_flow", "Motion", segmented("face_unicorn", MANE_FLOWS, { prop: "flow", label: "Motion" }),
+            moving ? field("faces.unicorn.speed", "Speed", segmented("faces.unicorn.speed", ANIMATION_SPEEDS, { label: "Speed" })) : null,
+            moving ? field("faces.unicorn.flow", "Motion", segmented("faces.unicorn.flow", MANE_FLOWS, { label: "Motion" }),
                 "Top to bottom rolls the colors down the bands. Colors scroll back slides them from the head toward the tips. Light runs along the bands keeps each band's color and runs a light toward the tips.") : null)
     })
 }
 
 function dragonSettings() {
     return el("div.stack",
-        field("face_dragon_speed", "Speed", segmented("face_dragon", ANIMATION_SPEEDS, { prop: "speed", label: "Speed" }),
+        field("faces.dragon.speed", "Speed", segmented("faces.dragon.speed", ANIMATION_SPEEDS, { label: "Speed" }),
             "The flame moves while the reading is fresh, and goes out when data is old."))
 }
 
 function raceCarSettings() {
     return el("div.stack",
-        field("face_race_car_speed", "Speed", segmented("face_race_car", ANIMATION_SPEEDS, { prop: "speed", label: "Speed" }),
+        field("faces.race_car.speed", "Speed", segmented("faces.race_car.speed", ANIMATION_SPEEDS, { label: "Speed" }),
             "The speed lines show the glucose color while the reading is fresh, and the race stops in the old data color when data is old."))
 }
 
-function darkFaceSettings() {
-    const valueColor = field("face_simple_dark_value_color", "Number color",
-        swatches("face_simple_dark", DARK_VALUE_COLORS, { prop: "value_color", label: "Number color", fallback: "white" }),
-        "Both dark faces use it. Urgent readings and the trend arrow keep the glucose colors, and old data uses the old data color.")
-    // Only Big text (dark) has room for age dots under its arrow.
-    if (!activeFaceIds(form.get("inactive_faces")).includes("big_text_dark")) return valueColor
-    return el("div.stack", valueColor,
-        field("face_big_text_dark_age_dots", "Age dots on Big text (dark)", segmented("face_big_text_dark", AGE_DOTS, { prop: "age_dots", label: "Age dots on Big text (dark)" }),
+function darkNumberColor(faceId) {
+    const key = `faces.${faceId}.value_color`
+    return field(key, "Number color", swatches(key, DARK_VALUE_COLORS, { label: "Number color", fallback: "white" }),
+        "Urgent readings and the trend arrow keep the glucose colors, and old data uses the old data color.")
+}
+
+function simpleDarkSettings() {
+    return el("div.stack", darkNumberColor("simple_dark"))
+}
+
+function bigTextDarkSettings() {
+    return el("div.stack", darkNumberColor("big_text_dark"),
+        field("faces.big_text_dark.age_dots", "Age dots", segmented("faces.big_text_dark.age_dots", AGE_DOTS, { label: "Age dots" }),
             "One dot under the trend arrow for each minute since the last reading, up to five."))
 }
 
@@ -519,7 +512,7 @@ function faceScheduleCard() {
         return row
     })
     // Create the row editor when scheduling is enabled and hide it otherwise.
-    const body = reactive(["face_schedule_enabled", "inactive_faces"], () => {
+    const body = reactive(["face_schedule_enabled", "faces"], () => {
         if (!form.get("face_schedule_enabled")) return el("span", { hidden: true })
         const rows = el("div.stack")
         /**
@@ -565,7 +558,7 @@ function faceScheduleCard() {
                 return el("div.stack",
                     el("div.grid",
                         field(key + "_time", "Time", time),
-                        field(key + "_face", "Clock face", select("face", FACES.filter(f => activeFaceIds(form.get("inactive_faces")).includes(f.id)).map(f => [f.id, f.name]))),
+                        field(key + "_face", "Clock face", select("face", FACES.filter(f => activeFaceIds(form.get("faces")).includes(f.id)).map(f => [f.id, f.name]))),
                         field(key + "_brightness", "Brightness", select("brightness", brightnessOptions))),
                     // Remove the chosen row from a copied array, validate it, and rebuild row indices and controls.
                     el("button.btn.sm", { type: "button", "aria-label": `Remove scheduled time ${i + 1}`, onclick: () => {
@@ -580,7 +573,7 @@ function faceScheduleCard() {
         }
         // Append a default schedule row, validate the array, and redraw the editor.
         const add = el("button.btn.sm", { type: "button", onclick: () => {
-            form.set(key, [...list(), { time: "22:00", face: activeFaceIds(form.get("inactive_faces"))[0], brightness: 100 }])
+            form.set(key, [...list(), { time: "22:00", face: activeFaceIds(form.get("faces"))[0], brightness: 100 }])
             form.touch(key)
             draw()
         } }, icon("plus"), "Add time")

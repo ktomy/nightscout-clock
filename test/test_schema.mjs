@@ -10,11 +10,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The page's scripts are classic scripts sharing one scope, so load them the same way.
-const { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig } =
+const { CONFIG_VERSION, FACES, VERSION_0_FACES, activeFaceIds, buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, getPath, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, migrateSettings, normalizeLoaded, parseNightscoutUrl, readingText, setPath, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig, withActiveFaces } =
     vm.runInThisContext(`(function () {
         ${read("web/src/js/util.js")}
         ${read("web/src/js/schema.js")}
-        return { buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, normalizeLoaded, parseNightscoutUrl, readingText, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig }
+        return { CONFIG_VERSION, FACES, VERSION_0_FACES, activeFaceIds, buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, getPath, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, migrateSettings, normalizeLoaded, parseNightscoutUrl, readingText, setPath, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig, withActiveFaces }
     })()`)
 
 const TZ_NAMES = new Set(["Europe/Berlin"])
@@ -420,4 +420,104 @@ test("intensive mode leaves the no-data alert's repeat interval in force", () =>
     // A glucose alert's repeat interval is not used in intensive mode.
     assert.deepEqual(errorsOf(validConfig({ ...on, alarm_low_enabled: true, alarm_low_repeat_interval_seconds: 1800, alarm_low_snooze_interval: 5 })), {})
     assert.match(read("src/BGAlarmManager.cpp"), /alarm_no_data_snooze_minutes, false\)/)
+})
+
+// ---------- faces ----------
+const merge = (file, clock) => mergeSettingsFile(file, clock, { network: false, tzNames: TZ_NAMES })
+
+test("a path reads and writes a nested setting, and a plain key is a path of one part", () => {
+    const c = { units: "mgdl", faces: { unicorn: { speed: "calm" } } }
+    assert.equal(getPath(c, "units"), "mgdl")
+    assert.equal(getPath(c, "faces.unicorn.speed"), "calm")
+    assert.equal(getPath(c, "faces.dragon.speed"), undefined)
+    assert.equal(getPath(c, "units.speed.x"), undefined)
+    setPath(c, "units", "mmol")
+    setPath(c, "faces.unicorn.speed", "lively")
+    setPath(c, "faces.dragon.speed", "calm")
+    assert.deepEqual(c, { units: "mmol", faces: { unicorn: { speed: "lively" }, dragon: { speed: "calm" } } })
+})
+
+test("old face settings become faces, with each dark face getting the shared color", () => {
+    const c = migrateSettings({ inactive_faces: [3, "graph"], face_unicorn: { mane: "still" }, face_simple_dark: { value_color: "cyan" } })
+    assert.equal(c.config_version, CONFIG_VERSION)
+    assert.deepEqual(c.faces.big_text, { active: false })
+    assert.deepEqual(c.faces.graph, { active: false })
+    assert.deepEqual(c.faces.unicorn, { active: true, mane: "still" })
+    assert.deepEqual(c.faces.simple_dark, { active: true, value_color: "cyan" })
+    assert.deepEqual(c.faces.big_text_dark, { active: true, value_color: "cyan" })
+    assert.deepEqual(c.inactive_faces, [3, "graph"])
+})
+
+test("settings without old face keys, or with malformed ones, get no faces", () => {
+    assert.ok(!("faces" in migrateSettings({ units: "mgdl" })))
+    assert.ok(!("faces" in migrateSettings({ inactive_faces: "graph", face_unicorn: 3, face_simple_dark: [] })))
+})
+
+test("converted settings are not converted again, so later edits stay", () => {
+    const c = normalizeLoaded({ ...validConfig(), config_version: undefined, inactive_faces: [] })
+    c.faces = withActiveFaces(c.faces, ["clock"])
+    assert.deepEqual(activeFaceIds(normalizeLoaded(buildSaveJson(c)).faces), ["clock"])
+})
+
+test("an old settings file sets faces, and leaves a face it does not know as the clock has it", () => {
+    const clock = validConfig()
+    clock.faces.new_face = { active: false }
+    const { config, kept } = merge({ inactive_faces: ["big_text"], face_dragon: { speed: "calm" } }, clock)
+    assert.deepEqual(kept, [])
+    assert.equal(config.faces.big_text.active, false)
+    assert.equal(config.faces.simple.active, true)
+    assert.equal(config.faces.dragon.speed, "calm")
+    assert.equal(config.faces.unicorn.mane, clock.faces.unicorn.mane)
+    assert.deepEqual(config.faces.new_face, { active: false })
+})
+
+test("a settings file's faces load one by one", () => {
+    const clock = validConfig()
+    const { config, kept } = merge({ config_version: 9, faces: {
+        later_face: { active: true },
+        dragon: { active: true, speed: "lively", later_setting: 1 },
+        unicorn: { active: false, speed: "warp" },
+        simple: { active: "yes" },
+    } }, clock)
+    assert.deepEqual(kept.sort(), ["faces.simple", "faces.unicorn"])
+    assert.ok(!("later_face" in config.faces))
+    assert.deepEqual(config.faces.dragon, { active: true, speed: "lively" })
+    assert.deepEqual(config.faces.unicorn, clock.faces.unicorn)
+    assert.equal(config.config_version, clock.config_version)
+})
+
+test("each active dark face needs its own number color", () => {
+    const c = validConfig({ bg_color_normal: "cyan" })
+    c.faces = withActiveFaces(c.faces, ["big_text", "big_text_dark"])
+    c.faces.simple_dark.value_color = "cyan"
+    assert.deepEqual(errorsOf(c), {})
+    c.faces.big_text_dark.value_color = "cyan"
+    assert.deepEqual(Object.keys(errorsOf(c)).sort(), ["bg_color_normal", "faces.big_text_dark.value_color"])
+    assert.match(errorsOf(c)["faces.big_text_dark.value_color"], /Big text \(dark\)/)
+})
+
+test("at least one face stays active, and cycling needs two", () => {
+    const c = validConfig()
+    c.faces = withActiveFaces(c.faces, [])
+    assert.ok(errorsOf(c).faces)
+    c.faces = withActiveFaces(c.faces, ["big_text"])
+    assert.deepEqual(errorsOf(c), {})
+    assert.ok(errorsOf({ ...c, face_cycle_enabled: true }).faces)
+})
+
+test("the firmware and the page migrate the same faces to the same version", () => {
+    const header = read("src/SettingsMigration.h")
+    const list = header.slice(header.indexOf("VERSION_0_FACES"), header.indexOf("};"))
+    assert.deepEqual([...list.matchAll(/"(\w+)"/g)].map(m => m[1]), VERSION_0_FACES)
+    assert.match(header, new RegExp(`CONFIG_VERSION = ${CONFIG_VERSION};`))
+})
+
+test("a settings file does not touch the old face keys a converted clock keeps for an earlier firmware", () => {
+    const clock = normalizeLoaded({ ...validConfig(), inactive_faces: [], face_unicorn: { mane: "still" } })
+    const { config, kept } = merge({ inactive_faces: ["graph"], face_unicorn: { mane: "moving" } }, clock)
+    assert.deepEqual(kept, [])
+    assert.deepEqual(config.inactive_faces, [])
+    assert.deepEqual(config.face_unicorn, { mane: "still" })
+    assert.equal(config.faces.graph.active, false)
+    assert.equal(config.faces.unicorn.mane, "moving")
 })
