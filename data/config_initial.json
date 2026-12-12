@@ -29,10 +29,24 @@
     "brightness_level": 100,
     "default_face": "big_text",
     "face_cycle_enabled": false,
-    "inactive_faces": [
-        "simple", "graph", "graph_and_bg", "time_only", "simple_dark", "race_car", "dragon", "big_text_dark",
-        "rainbow_clock", "big_text_rainbow", "rainbow_mood", "battery_uptime"
-    ],
+    "faces": {
+        "simple": { "active": false },
+        "graph": { "active": false },
+        "graph_and_bg": { "active": false },
+        "big_text": { "active": true, "early_stale_color": "off", "early_stale_minutes": 6, "age_dots": "on" },
+        "value_and_diff": { "active": true },
+        "clock": { "active": true },
+        "unicorn": { "active": true, "mane": "moving", "speed": "normal", "flow": "down" },
+        "time_only": { "active": false },
+        "simple_dark": { "active": false, "value_color": "white" },
+        "race_car": { "active": false, "speed": "normal" },
+        "dragon": { "active": false, "speed": "normal" },
+        "big_text_dark": { "active": false, "value_color": "white", "age_dots": "off" },
+        "rainbow_clock": { "active": false },
+        "big_text_rainbow": { "active": false },
+        "rainbow_mood": { "active": false },
+        "battery_uptime": { "active": false }
+    },
     "face_cycle_interval_seconds": 60,
     "face_schedule_enabled": false,
     "face_schedule": [],
@@ -83,28 +97,6 @@
     "custom_nodatatimer": 20,
     "low_battery_alert_enable": false,
     "data_old_color": "gray",
-    "face_big_text": {
-        "early_stale_color": "off",
-        "early_stale_minutes": 6,
-        "age_dots": "on"
-    },
-    "face_unicorn": {
-        "mane": "moving",
-        "speed": "normal",
-        "flow": "down"
-    },
-    "face_race_car": {
-        "speed": "normal"
-    },
-    "face_simple_dark": {
-        "value_color": "white"
-    },
-    "face_big_text_dark": {
-        "age_dots": "off"
-    },
-    "face_dragon": {
-        "speed": "normal"
-    },
     "web_auth_enable": false,
     "web_auth_password": ""
 }
