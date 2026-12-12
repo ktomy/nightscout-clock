@@ -46,7 +46,7 @@ void BGSourceNightscout::updateReadings(
         // if we didn't get any readings and the last reading is older than now, try to get the last
         // readings this is the case when there are gaps in readings for more than one hour for e.g.
         // sensor change
-        if (retrievedReadings.size() == 0 && readToEpoch < currentEpoch) {
+        if (retrievedReadings.size() == 0 && readToEpoch < currentEpoch && !requestFailed) {
             DEBUG_PRINTLN("Second try to get readings");
             retrievedReadings =
                 retrieveReadings(baseUrl, apiKey, simplifiedApi, lastReadingEpoch + 1, currentEpoch, 30);
@@ -96,6 +96,7 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
 #endif
 
     auto responseCode = initiateCall(url, ssl, apiKey);
+    requestFailed = responseCode != HTTP_CODE_OK;
     String responseContent = client->getString();
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("Response: " + responseContent);
@@ -179,9 +180,8 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
             } else if (responseCode == HTTP_CODE_FORBIDDEN) {
                 reason = "Invalid API secret";
             }
-            DisplayManager.showFatalError("Error connecting to Nightscout: " + reason);
-        }
-        if (responseCode == -1) {
+            showConnectionError("Error connecting to Nightscout: " + reason, responseCode);
+        } else if (responseCode < 0) {
             handleFailedAttempt();
         }
     }

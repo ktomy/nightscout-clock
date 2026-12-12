@@ -19,7 +19,11 @@ public:
 
 private:
     String sessionCookie;
+    // Polls in a row whose history request failed, and the time after which readings are missing.
+    int historyFailures = 0;
+    unsigned long long historySince = 0;
     bool login();
+    void refuseAnswer(const String& message);
     bool isLoggedIn() const { return sessionCookie != ""; }
     GlucoseReading getCurrentGlucose(String& username, bool& ok);
     std::list<GlucoseReading> getHistory(const String& username, time_t from, time_t to, bool& ok);

@@ -50,6 +50,13 @@ void BGSource::handleFailedAttempt() {
     }
 }
 
+void BGSource::showConnectionError(const String& message, int responseCode) {
+    // No answer, or an error on the server's side: the next poll can succeed without a restart.
+    bool isTemporary = responseCode <= 0 || responseCode >= HTTP_CODE_INTERNAL_SERVER_ERROR;
+    DisplayManager.showFatalError(message, !isTemporary);
+    handleFailedAttempt();
+}
+
 void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) const {
 #ifdef DEBUG_MEMORY
     // The memory malloc() can use; see the [mem] line in main.cpp.
@@ -72,6 +79,10 @@ void BGSource::tick() {
         wasOffline = false;
         lastCallAttemptEpoch = 0;
         ServerManager.failedAttempts = 0;
+        // A connection kept open from before is usually dead by now, and the request would fail on it.
+        if (wifiSecureClient != nullptr) {
+            wifiSecureClient->stop();
+        }
         DEBUG_PRINTLN("Back on the network, requesting data now");
     }
     if (lastCallAttemptEpoch == 0 || currentTime > lastCallAttemptEpoch + 60) {
