@@ -18,8 +18,10 @@ struct BigTextFaceSettings {
     bool age_dots = true;
 };
 
-// Big text (dark) face: optional age dots under the trend arrow count the minutes since the reading.
+// Big text (dark) face: the color of the number while the reading is fresh, and optional age dots under
+// the trend arrow, which count the minutes since the reading.
 struct BigTextDarkFaceSettings {
+    DISPLAY_COLOR value_color = DISPLAY_COLOR::WHITE;
     bool age_dots = false;
 };
 
@@ -36,7 +38,7 @@ struct RaceCarFaceSettings {
     ANIMATION_SPEED speed = ANIMATION_SPEED::NORMAL;
 };
 
-// Simple (dark) and Big text (dark) faces: the color of the number while the reading is fresh.
+// Simple (dark) face: the color of the number while the reading is fresh.
 struct SimpleDarkFaceSettings {
     DISPLAY_COLOR value_color = DISPLAY_COLOR::WHITE;
 };
@@ -69,7 +71,7 @@ public:
     int brightness_level;
     String default_clockface;
     bool face_cycle_enabled = false;
-    std::vector<String> inactive_faces;
+    std::vector<String> active_faces;
     int face_cycle_interval_seconds = 60;
     bool face_schedule_enabled = false;
     std::vector<FaceScheduleEntry> face_schedule;

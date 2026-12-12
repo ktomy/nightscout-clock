@@ -71,10 +71,9 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = false;
     faceCycleTimerStarted = false;
 
-    const std::vector<String>& inactiveFaces = SettingsManager.settings.inactive_faces;
+    const std::vector<String>& activeIds = SettingsManager.settings.active_faces;
     for (int index = 0; static_cast<size_t>(index) < faces.size(); index++) {
-        if (std::find(inactiveFaces.begin(), inactiveFaces.end(), faces[index].id) ==
-            inactiveFaces.end()) {
+        if (std::find(activeIds.begin(), activeIds.end(), faces[index].id) != activeIds.end()) {
             activeFaces.push_back(index);
         }
     }

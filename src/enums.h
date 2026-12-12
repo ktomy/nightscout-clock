@@ -243,33 +243,11 @@ inline String toString(BG_SOURCE source) {
     }
 }
 
-inline String toString(ANIMATION_SPEED speed) {
-    switch (speed) {
-        case ANIMATION_SPEED::CALM:
-            return "calm";
-        case ANIMATION_SPEED::LIVELY:
-            return "lively";
-        default:
-            return "normal";
-    }
-}
-
 // A speed name; anything else is normal.
 inline ANIMATION_SPEED animationSpeedFromString(const String& value) {
     return value == "calm"     ? ANIMATION_SPEED::CALM
            : value == "lively" ? ANIMATION_SPEED::LIVELY
                                : ANIMATION_SPEED::NORMAL;
-}
-
-inline String toString(MANE_FLOW flow) {
-    switch (flow) {
-        case MANE_FLOW::BACK:
-            return "back";
-        case MANE_FLOW::RUN:
-            return "run";
-        default:
-            return "down";
-    }
 }
 
 // A flow name; anything else is down.

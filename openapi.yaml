@@ -975,6 +975,12 @@ components:
       description: Persisted settings object. The firmware accepts the complete JSON settings object and preserves source-specific fields.
       additionalProperties: true
       properties:
+        config_version:
+          type: integer
+          minimum: 0
+          description: >-
+            Version of the settings format, set by the firmware on every save. Settings without it, or with an
+            older one, are migrated from that version when they are saved or loaded.
         ssid: { type: string, maxLength: 32 }
         custom_mac: { type: string }
         password: { type: string, writeOnly: true }
@@ -1010,7 +1016,51 @@ components:
         brightness_level: { type: integer, minimum: 1, maximum: 102 }
         default_face: { type: string }
         face_cycle_enabled: { type: boolean }
-        inactive_faces: { type: array, items: { type: string } }
+        faces:
+          type: object
+          description: >-
+            Each clock face's active flag and own settings, by face ID. A face that is missing here keeps its
+            factory values. The buttons and cycling move between the active faces.
+          properties:
+            big_text:
+              type: object
+              properties:
+                active: { type: boolean }
+                early_stale_color: { type: string, enum: ['off', gray, blue, green, cyan, red, magenta, yellow, white] }
+                early_stale_minutes: { type: integer, minimum: 6, maximum: 60 }
+                age_dots: { type: string, enum: ['on', 'off'] }
+            unicorn:
+              type: object
+              properties:
+                active: { type: boolean }
+                mane: { type: string, enum: [still, moving] }
+                speed: { type: string, enum: [calm, normal, lively] }
+                flow: { type: string, enum: [down, back, run] }
+            race_car:
+              type: object
+              properties:
+                active: { type: boolean }
+                speed: { type: string, enum: [calm, normal, lively] }
+            simple_dark:
+              type: object
+              properties:
+                active: { type: boolean }
+                value_color: { type: string, enum: [white, cyan, blue, magenta, gray, green, yellow, red] }
+            big_text_dark:
+              type: object
+              properties:
+                active: { type: boolean }
+                value_color: { type: string, enum: [white, cyan, blue, magenta, gray, green, yellow, red] }
+                age_dots: { type: string, enum: ['on', 'off'] }
+            dragon:
+              type: object
+              properties:
+                active: { type: boolean }
+                speed: { type: string, enum: [calm, normal, lively] }
+          additionalProperties:
+            type: object
+            properties:
+              active: { type: boolean }
         face_cycle_interval_seconds: { type: integer, enum: [10, 30, 60, 120, 180, 300] }
         surprise_mode: { type: boolean }
         face_schedule_enabled: { type: boolean }
@@ -1061,39 +1111,5 @@ components:
         custom_nodatatimer: { type: integer, minimum: 6, maximum: 60 }
         low_battery_alert_enable: { type: boolean }
         data_old_color: { type: string }
-        face_big_text:
-          type: object
-          properties:
-            early_stale_color: { type: string, enum: ['off', gray, blue, green, cyan, red, magenta, yellow, white] }
-            early_stale_minutes: { type: integer, minimum: 6, maximum: 60 }
-            age_dots: { type: string, enum: ['on', 'off'] }
-          additionalProperties: false
-        face_unicorn:
-          type: object
-          properties:
-            mane: { type: string, enum: [still, moving] }
-            speed: { type: string, enum: [calm, normal, lively] }
-            flow: { type: string, enum: [down, back, run] }
-          additionalProperties: false
-        face_race_car:
-          type: object
-          properties:
-            speed: { type: string, enum: [calm, normal, lively] }
-          additionalProperties: false
-        face_simple_dark:
-          type: object
-          properties:
-            value_color: { type: string, enum: [white, cyan, blue, magenta, gray, green, yellow, red] }
-          additionalProperties: false
-        face_big_text_dark:
-          type: object
-          properties:
-            age_dots: { type: string, enum: ['on', 'off'] }
-          additionalProperties: false
-        face_dragon:
-          type: object
-          properties:
-            speed: { type: string, enum: [calm, normal, lively] }
-          additionalProperties: false
         web_auth_enable: { type: boolean }
         web_auth_password: { type: string, format: password, writeOnly: true }

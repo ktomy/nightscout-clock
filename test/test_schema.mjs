@@ -521,3 +521,21 @@ test("a settings file does not touch the old face keys a converted clock keeps f
     assert.equal(config.faces.graph.active, false)
     assert.equal(config.faces.unicorn.mane, "moving")
 })
+
+test("the factory settings have every face, with four of them active", () => {
+    const factory = JSON.parse(read("data/config_initial.json"))
+    assert.deepEqual(Object.keys(factory.faces).sort(), FACES.map(f => f.id).sort())
+    assert.ok(Object.values(factory.faces).every(f => typeof f.active === "boolean"))
+    assert.deepEqual(activeFaceIds(factory.faces), ["big_text", "value_and_diff", "clock", "unicorn"])
+    assert.ok(!("config_version" in factory))
+    assert.ok(!Object.keys(factory).some(k => k === "inactive_faces" || /^face_(?!cycle_|schedule)/.test(k)))
+})
+
+test("the firmware migrates settings when it loads and before it saves them", () => {
+    const manager = read("src/SettingsManager.cpp")
+    const body = name => manager.slice(manager.indexOf(`SettingsManager_::${name}(`)).split("\n}\n")[0]
+    const load = body("readConfigJsonFile"), save = body("trySaveJsonAsSettings")
+    assert.ok(load.indexOf("migrateSettings(") > 0 && load.indexOf("migrateSettings(") < load.indexOf("overlaySettings("))
+    assert.ok(save.indexOf("migrateSettings(") > 0 && save.indexOf("migrateSettings(") < save.indexOf('["config_version"] = CONFIG_VERSION'))
+    assert.ok(save.indexOf('["config_version"] = CONFIG_VERSION') < save.indexOf("serializeJson("))
+})

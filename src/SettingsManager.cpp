@@ -6,6 +6,7 @@
 #include "BGAlarmSchedule.h"
 #include "ConfigStore.h"
 #include "SettingsAlarm.h"
+#include "SettingsMigration.h"
 #include "SettingsOverlay.h"
 #include "globals.h"
 
@@ -105,6 +106,12 @@ JsonDocument* SettingsManager_::readConfigJsonFile() {
         delete doc;
         return NULL;
     }
+    migrateSettings(savedDoc.as<JsonObject>(), savedDoc["config_version"] | 0);
+    if (savedDoc.overflowed()) {
+        DEBUG_PRINTLN("No memory to migrate the saved settings");
+        delete doc;
+        return NULL;
+    }
     // Settings saved by an earlier firmware lack the ones added since; those keep their factory value.
     overlaySettings(doc->as<JsonVariant>(), savedDoc.as<JsonVariantConst>());
     if (doc->overflowed()) {
@@ -191,9 +198,13 @@ bool SettingsManager_::loadSettingsFromFile() {
         settings.face_cycle_interval_seconds = 60;
     }
 
-    settings.inactive_faces.clear();
-    for (JsonVariant face : (*doc)["inactive_faces"].as<JsonArray>()) {
-        settings.inactive_faces.push_back(readFaceId(face));
+    // A face without an active flag is switched off.
+    JsonObject faces = (*doc)["faces"].as<JsonObject>();
+    settings.active_faces.clear();
+    for (JsonPair face : faces) {
+        if (face.value()["active"] | false) {
+            settings.active_faces.push_back(face.key().c_str());
+        }
     }
 
     settings.face_schedule_enabled = (*doc)["face_schedule_enabled"] | false;
@@ -308,7 +319,7 @@ bool SettingsManager_::loadSettingsFromFile() {
         displayColorFromString((*doc)["data_old_color"].as<String>(), DISPLAY_COLOR::GRAY);
 
     // Big text face
-    JsonObject bigText = (*doc)["face_big_text"].as<JsonObject>();
+    JsonObject bigText = faces["big_text"].as<JsonObject>();
     String earlyStaleColor = bigText["early_stale_color"] | "off";
     settings.face_big_text.early_stale_enabled = earlyStaleColor != "off";
     settings.face_big_text.early_stale_color =
@@ -317,24 +328,27 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.face_big_text.age_dots = bigText["age_dots"].as<String>() != "off";
 
     // Unicorn face
-    JsonObject unicorn = (*doc)["face_unicorn"].as<JsonObject>();
+    JsonObject unicorn = faces["unicorn"].as<JsonObject>();
     settings.face_unicorn.mane_moving = unicorn["mane"].as<String>() == "moving";
     settings.face_unicorn.speed = animationSpeedFromString(unicorn["speed"].as<String>());
     settings.face_unicorn.flow = maneFlowFromString(unicorn["flow"].as<String>());
 
     // Race car face
-    JsonObject raceCar = (*doc)["face_race_car"].as<JsonObject>();
+    JsonObject raceCar = faces["race_car"].as<JsonObject>();
     settings.face_race_car.speed = animationSpeedFromString(raceCar["speed"].as<String>());
 
     // Simple (dark) face
-    settings.face_simple_dark.value_color = displayColorFromString(
-        (*doc)["face_simple_dark"]["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
+    settings.face_simple_dark.value_color =
+        displayColorFromString(faces["simple_dark"]["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
 
     // Big text (dark) face
-    settings.face_big_text_dark.age_dots = (*doc)["face_big_text_dark"]["age_dots"].as<String>() == "on";
+    JsonObject bigTextDark = faces["big_text_dark"].as<JsonObject>();
+    settings.face_big_text_dark.value_color =
+        displayColorFromString(bigTextDark["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
+    settings.face_big_text_dark.age_dots = bigTextDark["age_dots"].as<String>() == "on";
 
     // Dragon face
-    JsonObject dragon = (*doc)["face_dragon"].as<JsonObject>();
+    JsonObject dragon = faces["dragon"].as<JsonObject>();
     settings.face_dragon.speed = animationSpeedFromString(dragon["speed"].as<String>());
 
     // Web interface authentication
@@ -391,11 +405,8 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["default_face"] = settings.default_clockface;
     (*doc)["face_cycle_enabled"] = settings.face_cycle_enabled;
     (*doc)["face_cycle_interval_seconds"] = settings.face_cycle_interval_seconds;
-    (*doc).remove("inactive_faces");
-    JsonArray inactiveFaces = (*doc)["inactive_faces"].to<JsonArray>();
-    for (const String& faceId : settings.inactive_faces) {
-        inactiveFaces.add(faceId);
-    }
+    // `faces` stays as it was read: only the settings page changes it, and it can hold faces and
+    // settings that only a newer firmware knows.
     (*doc)["face_schedule_enabled"] = settings.face_schedule_enabled;
     writeFaceSchedule(*doc, "face_schedule", settings.face_schedule);
     (*doc)["surprise_mode"] = settings.surprise_mode;
@@ -505,34 +516,6 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["custom_nodatatimer"] = settings.custom_nodatatimer;
     (*doc)["data_old_color"] = toString(settings.data_old_color);
 
-    // Big text face
-    JsonObject bigText = (*doc)["face_big_text"].to<JsonObject>();
-    bigText["early_stale_color"] = settings.face_big_text.early_stale_enabled
-                                       ? toString(settings.face_big_text.early_stale_color)
-                                       : "off";
-    bigText["early_stale_minutes"] = settings.face_big_text.early_stale_minutes;
-    bigText["age_dots"] = settings.face_big_text.age_dots ? "on" : "off";
-
-    // Unicorn face
-    JsonObject unicorn = (*doc)["face_unicorn"].to<JsonObject>();
-    unicorn["mane"] = settings.face_unicorn.mane_moving ? "moving" : "still";
-    unicorn["speed"] = toString(settings.face_unicorn.speed);
-    unicorn["flow"] = toString(settings.face_unicorn.flow);
-
-    // Race car face
-    JsonObject raceCar = (*doc)["face_race_car"].to<JsonObject>();
-    raceCar["speed"] = toString(settings.face_race_car.speed);
-
-    // Simple (dark) face
-    (*doc)["face_simple_dark"]["value_color"] = toString(settings.face_simple_dark.value_color);
-
-    // Big text (dark) face
-    (*doc)["face_big_text_dark"]["age_dots"] = settings.face_big_text_dark.age_dots ? "on" : "off";
-
-    // Dragon face
-    JsonObject dragon = (*doc)["face_dragon"].to<JsonObject>();
-    dragon["speed"] = toString(settings.face_dragon.speed);
-
     // Web interface authentication
     (*doc)["web_auth_enable"] = settings.web_auth_enable;
     (*doc)["web_auth_password"] = settings.web_auth_password;
@@ -546,6 +529,14 @@ bool SettingsManager_::saveSettingsToFile() {
 }
 
 bool SettingsManager_::trySaveJsonAsSettings(JsonDocument doc) {
+    // A settings page opened before a firmware update saves the settings as the earlier firmware had
+    // them.
+    migrateSettings(doc.as<JsonObject>(), doc["config_version"] | 0);
+    doc["config_version"] = CONFIG_VERSION;
+    if (doc.overflowed()) {
+        DEBUG_PRINTLN("No memory to save the settings");
+        return false;
+    }
     String json;
     serializeJson(doc, json);
     DEBUG_PRINTLN(json);
