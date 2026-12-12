@@ -14,6 +14,10 @@ private:
         unsigned long long readingToEpoch, int numberOfvalues);
     bool requestFailed = false;
     void updateReadings(GlucoseReadings& readings) override;
+    // Requests the sensor, pump, insulin and carbs values if a face shows them and they are due.
+    // Readings matter more: a failure only leaves the values as they are until the next request is due.
+    void updateDeviceValues(const String& baseUrl, const String& apiKey);
+    unsigned long long lastDeviceValuesEpoch = 0;
     LCBUrl prepareUrl(
         String baseUrl, unsigned long long readingSinceEpoch, unsigned long long readingToEpoch,
         int numberOfvalues, bool simplifiedApi);
