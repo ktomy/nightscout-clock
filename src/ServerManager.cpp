@@ -175,7 +175,6 @@ IPAddress ServerManager_::setAPmode(String ssid, String psk) {
     netmaskAP.fromString(AP_NETMASK);
     gatewayAP.fromString(AP_GATEWAY);
 
-    apMode = true;
     WiFi.mode(WIFI_AP_STA);
     WiFi.persistent(false);
     WiFi.softAPConfig(ipAP, gatewayAP, netmaskAP);
@@ -939,6 +938,9 @@ bool ServerManager_::tryGetTimezonedTime(tm& timeinfo) {
 void ServerManager_::stop() {
     ws->end();
     delete ws;
+    if (isInAPMode) {
+        dnsServer.stop();
+    }
     WiFi.disconnect();
 }
 
@@ -961,7 +963,7 @@ void ServerManager_::setup() {
 }
 
 void ServerManager_::tick() {
-    if (apMode) {
+    if (isInAPMode) {
         dnsServer.processNextRequest();
     } else {
         initTimeIfNeeded();

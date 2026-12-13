@@ -9,7 +9,6 @@
 
 class ServerManager_ {
 private:
-    bool apMode;
     AsyncWebServer* ws;
     ServerManager_() = default;
     unsigned long lastTimeSync = 0;
