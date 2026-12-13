@@ -34,7 +34,7 @@
 
 ```
 src/                   the clock: App, and a directory each for managers, faces, data sources, settings,
-                       readings, the serial port and utilities
+                       readings, fonts, the serial port and utilities
 src/platform/*.h       what the clock needs from the hardware and the system
 src/platform/esp32/    the only code that may use Arduino or ESP-IDF
 web/emulator/          the same interfaces for the web preview

@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "utilities/ClockFont.h"
+#include "fonts/ClockFont.h"
 
 #define MATRIX_WIDTH 32
 #define MATRIX_HEIGHT 8

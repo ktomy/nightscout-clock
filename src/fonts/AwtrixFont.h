@@ -1,4 +1,4 @@
-#include "utilities/ClockFont.h"
+#include "fonts/ClockFont.h"
 
 /**
 ** The original 3x5 font is licensed under the 3-clause BSD license:
@@ -493,5 +493,5 @@ static const CharacterWidth CharMap1[] = {
     {255, 4},  {285, 2},  {338, 4},  {339, 4},  {352, 4},  {353, 4},  {376, 4}, {381, 4}, {382, 4},
     {3748, 2}, {5024, 2}, {8226, 2}, {8230, 4}, {8364, 4}, {65533, 4}};
 
-const ClockFont AwtrixFont = {
-    AwtrixBitmaps, AwtrixFontGlyphs, 0x20, 0xFF, CharMap1, sizeof(CharMap1) / sizeof(CharMap1[0])};
+const ClockFont AwtrixFont = {AwtrixBitmaps, AwtrixFontGlyphs, 0x20,
+                              0xFF,          CharMap1,         sizeof(CharMap1) / sizeof(CharMap1[0])};

@@ -90,7 +90,7 @@ The generated `.gz` files are ignored by Git. Commit changes to their sources, n
 compressed outputs. Run `node web/build.mjs` to generate assets without building the firmware.
 
 The web UI's clock preview runs the display code as `data/clockemu.js.gz`, which is also ignored
-by Git. Firmware builds compile it with Emscripten from `src/` and `lib/` before the web assets,
+by Git. Firmware builds compile it with Emscripten from `src/` before the web assets,
 and skip the compile when nothing it uses has changed. To build it without building the firmware, run
 `node web/emulator/build.mjs`; it uses the ArduinoJson that PlatformIO installed for `ulanzi_debug` or `ulanzi`.
 

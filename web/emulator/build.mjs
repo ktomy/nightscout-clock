@@ -1,5 +1,5 @@
 // Builds data/clockemu.js.gz, the settings page's clock preview and the face simulator: the firmware's
-// display code from src/ and lib/ compiled to WebAssembly with Emscripten, on the platform in this folder. PlatformIO runs it before every firmware build (scripts/build_web.py); it skips the
+// display code from src/ compiled to WebAssembly with Emscripten, on the platform in this folder. PlatformIO runs it before every firmware build (scripts/build_web.py); it skips the
 // compile when none of its inputs changed since the last build.
 //
 //   node web/emulator/build.mjs [--json <ArduinoJson src dir>]
@@ -111,7 +111,7 @@ const DISPLAY = ["managers/BGDisplayManager", "managers/BGAlarmManager", "manage
     "managers/SettingsManager", "utilities/Canvas", "utilities/Rtttl", "utilities/Text", "globals"];
 const units = [...["faces", "settings"].map(d => path.join(src, d)), HERE].flatMap(d => list(d, f => f.endsWith(".cpp")))
     .concat(DISPLAY.map(f => path.join(src, `${f}.cpp`)));
-const includeDirs = [src, HERE, path.join(ROOT, "lib", "Fonts"), jsonDir];
+const includeDirs = [src, HERE, jsonDir];
 
 // Skip the compile when the inputs and the compiler are the ones the current file was built from.
 const { emcc, emxx, env } = findEmscripten();

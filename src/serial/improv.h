@@ -1,8 +1,7 @@
 #pragma once
 
-#ifdef ARDUINO
-#include <Arduino.h>
-#endif  // ARDUINO
+// The Improv protocol, from https://github.com/improv-wifi/sdk-cpp (Apache License 2.0), changed for the
+// clock. improv_consume.cpp uses it.
 
 #include <cstdint>
 #include <functional>
@@ -70,9 +69,5 @@ bool parse_improv_serial_byte(
 
 std::vector<uint8_t> build_rpc_response(
     Command command, const std::vector<std::string>& datum, bool add_checksum = true);
-#ifdef ARDUINO
-std::vector<uint8_t> build_rpc_response(
-    Command command, const std::vector<String>& datum, bool add_checksum = true);
-#endif  // ARDUINO
 
 }  // namespace improv

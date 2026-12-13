@@ -30,7 +30,7 @@ void BGDisplayFaceTextBase::printReading(
     DisplayManager.printText(x, y, readingToDisplay.c_str(), alignment, 2);
 }
 
-// Lit widths in the fonts of lib/Fonts, gaps between characters included. In the medium font HIGH and
+// Lit widths in the fonts of src/fonts, gaps between characters included. In the medium font HIGH and
 // LOW are 13, as wide as 22.2, so they take its place unshifted. In the large font, where only
 // left-aligned faces use it, 400 is 23, 22.2 is 26, HI 14 and LOW 23. The shift is half the
 // difference, rounded down.

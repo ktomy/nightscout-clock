@@ -65,11 +65,11 @@ build_firmware_tests() {
     fi
     local flags=(-std=c++17 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-maybe-uninitialized
         -Wno-dangling-reference "${checks[@]}" -DDEBUG -DDEBUG_MEMORY "-DPROJECT_DIR=\"$PROJECT_DIR\""
-        -I "$PROJECT_DIR/src" -I "$PROJECT_DIR/lib/Fonts" -I "$PROJECT_DIR/lib/Improv" -I "$TEST_DIR/host"
+        -I "$PROJECT_DIR/src" -I "$TEST_DIR/host"
         -isystem "$arduinojson")
     mkdir "$BUILD_DIR/firmware"
     # shellcheck disable=SC2016  # expanded by the inner shell
-    printf '%s\0' "$PROJECT_DIR"/src/{,*/}*.cpp "$PROJECT_DIR"/lib/Improv/*.cpp "$TEST_DIR"/host/*.cpp |
+    printf '%s\0' "$PROJECT_DIR"/src/{,*/}*.cpp "$TEST_DIR"/host/*.cpp |
         xargs -0 -n 1 -P "$(getconf _NPROCESSORS_ONLN)" bash -c \
             'dir=$0; file=${!#}; set -- "${@:1:$#-1}"; g++ "$@" -c "$file" -o "$dir/$(basename "$(dirname "$file")")-$(basename "$file").o"' \
             "$BUILD_DIR/firmware" "${flags[@]}" &&

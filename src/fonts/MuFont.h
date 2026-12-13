@@ -1,4 +1,4 @@
-#include "utilities/ClockFont.h"
+#include "fonts/ClockFont.h"
 // muHeavy8ptBold.h - created with mufont, the muwerk font compiler
 
 static const uint8_t muHeavy8ptBold_bitmaps[] = {
@@ -147,6 +147,11 @@ static const CharacterWidth CharMap[] = {
 };
 
 const ClockFont muHeavy8ptBold = {
-    muHeavy8ptBold_bitmaps, muHeavy8ptBold_glyphs, 0x20, 0x7e, CharMap, sizeof(CharMap) / sizeof(CharMap[0])};
+    muHeavy8ptBold_bitmaps,
+    muHeavy8ptBold_glyphs,
+    0x20,
+    0x7e,
+    CharMap,
+    sizeof(CharMap) / sizeof(CharMap[0])};
 
 // Approx. 1286 bytes

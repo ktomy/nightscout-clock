@@ -5,8 +5,8 @@
 #include <cmath>
 #include <cstring>
 
-#include "AwtrixFont.h"
-#include "MuFont.h"
+#include "fonts/AwtrixFont.h"
+#include "fonts/MuFont.h"
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "managers/FirmwareUpdateManager.h"

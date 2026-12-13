@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "globals.h"
-#include "improv.h"
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
 #include "managers/SettingsManager.h"
@@ -12,6 +11,7 @@
 #include "platform/System.h"
 #include "platform/Wifi.h"
 #include "serial/ImprovPacket.h"
+#include "serial/improv.h"
 
 // "IMPROV" + version + type + length + up to 255 data bytes + checksum
 uint8_t x_buffer[9 + 255 + 1];
