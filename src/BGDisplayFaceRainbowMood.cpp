@@ -2,31 +2,32 @@
 
 #include "BGDisplayManager.h"
 #include "globals.h"
+#include "platform/System.h"
 
 namespace {
 // The reading is centered between the smiley and the trend arrow.
 constexpr int16_t SMILEY_WIDTH = 8;
 constexpr int16_t ARROW_X = MATRIX_WIDTH - 5;
 
-const uint8_t PROGMEM MOOD_HAPPY_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
-                                        0b10100101, 0b10011001, 0b01000010, 0b00111100};
+const uint8_t MOOD_HAPPY_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
+                                0b10100101, 0b10011001, 0b01000010, 0b00111100};
 
-const uint8_t PROGMEM MOOD_HAPPY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
-                                        0b10000001, 0b10111101, 0b01000010, 0b00111100};
+const uint8_t MOOD_HAPPY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
+                                0b10000001, 0b10111101, 0b01000010, 0b00111100};
 
 // The shocked mouth pulses between big and small.
-const uint8_t PROGMEM MOOD_SHOCKED_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
-                                          0b10000001, 0b10011001, 0b01011010, 0b00111100};
+const uint8_t MOOD_SHOCKED_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
+                                  0b10000001, 0b10011001, 0b01011010, 0b00111100};
 
-const uint8_t PROGMEM MOOD_SHOCKED_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
-                                          0b10000001, 0b10011001, 0b01000010, 0b00111100};
+const uint8_t MOOD_SHOCKED_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
+                                  0b10000001, 0b10011001, 0b01000010, 0b00111100};
 
 // The dizzy eyes swap rows, so they seem to spin.
-const uint8_t PROGMEM MOOD_DIZZY_A[] = {0b00111100, 0b01000010, 0b10011001, 0b10100101,
-                                        0b10000001, 0b01011010, 0b01000010, 0b00111100};
+const uint8_t MOOD_DIZZY_A[] = {0b00111100, 0b01000010, 0b10011001, 0b10100101,
+                                0b10000001, 0b01011010, 0b01000010, 0b00111100};
 
-const uint8_t PROGMEM MOOD_DIZZY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10011001,
-                                        0b10000001, 0b01011010, 0b01000010, 0b00111100};
+const uint8_t MOOD_DIZZY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10011001,
+                                0b10000001, 0b01011010, 0b01000010, 0b00111100};
 }  // namespace
 
 void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
@@ -53,7 +54,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading
     // The expression follows the range, and a fall turns the in-range smile to shock. Each expression
     // swaps between its two frames. The color is the configured range color, so warning and urgent
     // differ and match the other faces.
-    const bool firstFrame = millis() / 300 % 2 == 0;
+    const bool firstFrame = System::millis() / 300 % 2 == 0;
     const uint8_t* faceBmp = firstFrame ? MOOD_HAPPY_A : MOOD_HAPPY_B;
     if (bgLevel == BG_LEVEL::URGENT_LOW || bgLevel == BG_LEVEL::WARNING_LOW || isFallingFast) {
         faceBmp = firstFrame ? MOOD_SHOCKED_A : MOOD_SHOCKED_B;
@@ -69,8 +70,8 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading
 
     DisplayManager.drawBitmap(0, 0, faceBmp, 8, 8, faceColor);
 
-    String readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
-    uint8_t hueOffset = (millis() / 25) % 256;
+    std::string readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
+    uint8_t hueOffset = (System::millis() / 25) % 256;
     uint8_t textLen = readingToDisplay.length();
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
     // Each character's width includes the one-pixel gap after it, which is not part of the drawn text.

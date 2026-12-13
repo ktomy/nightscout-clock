@@ -1,12 +1,17 @@
 #include "improv_consume.h"
 
-#include <WiFi.h>
+#include <string>
+#include <vector>
 
 #include "DisplayManager.h"
 #include "ImprovPacket.h"
 #include "ServerManager.h"
 #include "SettingsManager.h"
 #include "globals.h"
+#include "improv.h"
+#include "platform/Console.h"
+#include "platform/System.h"
+#include "platform/Wifi.h"
 
 // "IMPROV" + version + type + length + up to 255 data bytes + checksum
 uint8_t x_buffer[9 + 255 + 1];
@@ -14,7 +19,7 @@ size_t x_position = 0;
 
 static void send_packet(improv::ImprovSerialType type, const std::vector<uint8_t>& data) {
     std::vector<uint8_t> packet = buildImprovPacket(improv::IMPROV_SERIAL_VERSION, type, data);
-    Serial.write(packet.data(), packet.size());
+    Console::write(reinterpret_cast<const char*>(packet.data()), packet.size());
 }
 
 void set_state(improv::State state) { send_packet(improv::TYPE_CURRENT_STATE, {state}); }
@@ -24,43 +29,35 @@ void send_response(std::vector<uint8_t>& response) { send_packet(improv::TYPE_RP
 void set_error(improv::Error error) { send_packet(improv::TYPE_ERROR_STATE, {error}); }
 
 void onErrorCallback(improv::Error err) {
-    DisplayManager.showFatalError("ImprovWifi error: " + String(err));
+    DisplayManager.showFatalError("ImprovWifi error: " + std::to_string(err));
 }
 
 void getAvailableWifiNetworks() {
-    // Scanning needs the station interface; keep the setup access point up if it is running.
-    wifi_mode_t previousMode = WiFi.getMode();
-    WiFi.mode(previousMode == WIFI_AP || previousMode == WIFI_AP_STA ? WIFI_AP_STA : WIFI_STA);
-    WiFi.disconnect();
-    int networkNum = WiFi.scanNetworks();
-
-    for (int id = 0; id < networkNum; ++id) {
+    for (const Wifi::Network& network : Wifi::scanNow()) {
         std::vector<uint8_t> data = improv::build_rpc_response(
             improv::GET_WIFI_NETWORKS,
-            {WiFi.SSID(id), String(WiFi.RSSI(id)),
-             (WiFi.encryptionType(id) == WIFI_AUTH_OPEN ? "NO" : "YES")},
+            std::vector<std::string>{
+                network.ssid, std::to_string(network.rssi), network.open ? "NO" : "YES"},
             false);
         send_response(data);
-        delay(1);
+        System::delay(1);
     }
     // final response
     std::vector<uint8_t> data =
         improv::build_rpc_response(improv::GET_WIFI_NETWORKS, std::vector<std::string>{}, false);
     send_response(data);
-
-    WiFi.mode(previousMode);
 }
 
 std::vector<std::string> getLocalUrl() {
     return {// URL where user can finish onboarding or use device
             // Recommended to use website hosted by device
-            String("http://" + ServerManager.myIP.toString()).c_str()};
+            "http://" + ServerManager.myIP};
 }
 
 bool onCommandCallback(improv::ImprovCommand cmd) {
     switch (cmd.command) {
         case improv::Command::GET_CURRENT_STATE: {
-            if ((WiFi.status() == WL_CONNECTED && !ServerManager.isInAPMode)) {
+            if (Wifi::isConnected() && !ServerManager.isInAPMode) {
                 set_state(improv::State::STATE_PROVISIONED);
                 std::vector<uint8_t> data =
                     improv::build_rpc_response(improv::GET_CURRENT_STATE, getLocalUrl(), false);
@@ -80,8 +77,8 @@ bool onCommandCallback(improv::ImprovCommand cmd) {
 
             set_state(improv::STATE_PROVISIONING);
 
-            SettingsManager.settings.ssid = cmd.ssid.c_str();
-            SettingsManager.settings.wifi_password = cmd.password.c_str();
+            SettingsManager.settings.ssid = cmd.ssid;
+            SettingsManager.settings.wifi_password = cmd.password;
             SettingsManager.saveSettingsToFile();
 
             ServerManager.stop();
@@ -110,7 +107,7 @@ bool onCommandCallback(improv::ImprovCommand cmd) {
                 // Hardware chip/variant
                 "Ulanzi TC001",
                 // Device name
-                std::string(SettingsManager.settings.hostname.c_str())};
+                SettingsManager.settings.hostname};
             std::vector<uint8_t> data =
                 improv::build_rpc_response(improv::GET_DEVICE_INFO, infos, false);
             send_response(data);
@@ -133,8 +130,8 @@ bool onCommandCallback(improv::ImprovCommand cmd) {
 
 void checckForImprovWifiConnection() {
     // Take everything that has arrived: the main loop can be slow, and the installer only waits 1.5 s
-    while (Serial.available() > 0) {
-        uint8_t b = Serial.read();
+    for (int next = Console::read(); next >= 0; next = Console::read()) {
+        const uint8_t b = static_cast<uint8_t>(next);
 
         bool accepted =
             x_position < sizeof(x_buffer) &&

@@ -1,13 +1,14 @@
-#include <BGAlarmManager.h>
-#include <BGDisplayManager.h>
-#include <PeripheryManager.h>
-#include <SettingsManager.h>
+#include "BGAlarmManager.h"
 
 #include <limits>
 
+#include "BGDisplayManager.h"
 #include "BGDisplayValueText.h"
+#include "PeripheryManager.h"
 #include "ServerManager.h"
+#include "SettingsManager.h"
 #include "globals.h"
+#include "platform/System.h"
 
 // The getter for the instantiated singleton instance
 BGAlarmManager_& BGAlarmManager_::getInstance() {
@@ -188,7 +189,7 @@ bool BGAlarmManager_::snoozeAlarm() {
     DisplayManager.setTextColor(COLOR_CYAN);
     DisplayManager.printText(0, 6, "Snoozed", TEXT_ALIGNMENT::CENTER, 0);
     DisplayManager.update();
-    delay(2000);
+    System::delay(2000);
     bgDisplayManager.maybeRrefreshScreen(true);
     return true;
 }

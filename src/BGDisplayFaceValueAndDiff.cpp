@@ -20,7 +20,7 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
 
     showTrendArrow(lastReading, 13, 1, dataIsOld);
 
-    String diff = getDiff(readings);
+    std::string diff = getDiff(readings);
 
     if (dataIsOld) {
         DisplayManager.setTextColor(getDataOldColor());
@@ -37,7 +37,7 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
     drawTimerBlocks(lastReading, MATRIX_WIDTH, 0, 7);
 }
 
-String BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const {
+std::string BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const {
     const std::string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
 
@@ -45,5 +45,5 @@ String BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const
     DEBUG_PRINTF("SGV Diff: %s", diff.c_str());
 #endif
 
-    return String(diff.c_str());
+    return std::string(diff.c_str());
 }

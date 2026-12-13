@@ -1,41 +1,31 @@
-// The functions the settings page calls. They drive the firmware's own managers the way main.cpp's
-// setup() and loop() do on a connected clock.
+// The functions the settings page calls. They drive the firmware's own managers the way App::setup() and
+// App::loop() do on a connected clock.
 #include <ArduinoJson.h>
-#include <Button2.h>
-#include <FastLED_NeoMatrix.h>
-#include <Ticker.h>
 #include <emscripten.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
 #include "BGAlarmManager.h"
 #include "BGDisplayManager.h"
-#include "BGSourceManager.h"
-#include "ConfigStore.h"
 #include "DisplayManager.h"
 #include "PeripheryManager.h"
 #include "SettingsManager.h"
 #include "globals.h"
+#include "platform.h"
+#include "platform/ConfigStore.h"
+#include "readings.h"
 
-extern FastLED_NeoMatrix* matrix;
-extern CRGB leds[];
-extern Button2 button_left;
-extern Button2 button_right;
-extern Button2 button_select;
-
-void emuSetClock(double epoch, int tzOffsetSeconds, bool synced);
-void emuAdvanceMillis(double ms);
-void emuSetLightFraction(double fraction);
-std::string emuDrainTones();
+static const double CLICK_MS = 60;
 
 // The room at `lux` for the light sensor: a GL5516 photocell on the supply side of a 10 kOhm resistor.
 // The firmware averages the sensor, so it reads for 130 s.
 static void setRoomLight(double lux) {
     double photocellOhms = std::pow(29634400.0 / std::max(lux, 0.001), 1.0 / 1.6689);
-    emuSetLightFraction(1.0 / (photocellOhms / 10000.0 + 1.0));
+    Preview::setLightFraction(1.0 / (photocellOhms / 10000.0 + 1.0));
     for (int i = 0; i < 1300; i++) {
-        emuAdvanceMillis(100);
+        Preview::advanceMillis(100);
         PeripheryManager.tick();
     }
 }
@@ -43,7 +33,7 @@ static void setRoomLight(double lux) {
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE void emu_set_clock(double epoch, int tzOffsetSeconds) {
-    emuSetClock(epoch, tzOffsetSeconds, true);
+    Preview::setClock(epoch, tzOffsetSeconds);
 }
 
 // setup() without the splash, WiFi and data source. Returns 0 when the config can't be loaded.
@@ -68,44 +58,40 @@ EMSCRIPTEN_KEEPALIVE void emu_set_lux(double lux) { setRoomLight(lux); }
 EMSCRIPTEN_KEEPALIVE void emu_show_readings(const char* json) {
     JsonDocument doc;
     deserializeJson(doc, json);
-    bgSourceManager.readings.clear();
+    previewReadings.clear();
     for (JsonArray row : doc.as<JsonArray>()) {
         GlucoseReading reading;
         reading.sgv = row[0].as<int>();
         reading.trend = static_cast<BG_TREND>(row[1].as<int>());
         reading.epoch = row[2].as<unsigned long long>();
-        bgSourceManager.readings.add(reading);
+        previewReadings.add(reading);
     }
-    bgDisplayManager.showData(bgSourceManager.readings);
+    bgDisplayManager.showData(previewReadings);
 }
 
 // One pass of loop() after `elapsedMs`.
 EMSCRIPTEN_KEEPALIVE void emu_loop(double elapsedMs) {
-    emuAdvanceMillis(elapsedMs);
+    Preview::advanceMillis(elapsedMs);
     bgDisplayManager.tick();
     bgAlarmManager.tick();
     DisplayManager.tick();
     PeripheryManager.tick();
-    Ticker::runDue();
+    Preview::moveMelodyOn();
 }
 
-// A click through PeripheryManager's handlers: 0 left, 1 select, 2 right.
+// A click that ends now: 0 left, 1 select, 2 right.
 EMSCRIPTEN_KEEPALIVE void emu_button(int id) {
-    switch (id) {
-        case 0:
-            button_left.emuClick();
-            break;
-        case 1:
-            button_select.emuClick();
-            break;
-        case 2:
-            button_right.emuClick();
-            break;
-    }
+    const Button button = static_cast<Button>(id);
+    Preview::advanceMillis(-CLICK_MS);
+    Preview::setButton(button, true);
+    PeripheryManager.tick();
+    Preview::advanceMillis(CLICK_MS);
+    Preview::setButton(button, false);
+    PeripheryManager.tick();
 }
 
 EMSCRIPTEN_KEEPALIVE const char* emu_get_face() {
-    static String id;
+    static std::string id;
     id = bgDisplayManager.getCurrentFaceId();
     return id.c_str();
 }
@@ -122,22 +108,24 @@ EMSCRIPTEN_KEEPALIVE const char* emu_face_ids() {
     return json.c_str();
 }
 
-// Strip index of panel pixel (x, y).
-EMSCRIPTEN_KEEPALIVE int emu_xy(int x, int y) { return matrix->XY(x, y); }
+// Index of panel pixel (x, y) in the frames below.
+EMSCRIPTEN_KEEPALIVE int emu_xy(int x, int y) { return y * MATRIX_WIDTH + x; }
 
-// The frame after the gamma tables and before brightness, RGB bytes in strip order.
-EMSCRIPTEN_KEEPALIVE uint8_t* emu_frame() { return reinterpret_cast<uint8_t*>(leds); }
+// The frame after the gamma tables and before brightness, RGB bytes.
+EMSCRIPTEN_KEEPALIVE const uint8_t* emu_frame() {
+    return reinterpret_cast<const uint8_t*>(DisplayManager.getFrame());
+}
 
-// The last frame sent to the LEDs, RGB bytes in strip order.
-EMSCRIPTEN_KEEPALIVE uint8_t* emu_wire() { return FastLED.wire; }
+// The last frame sent to the LEDs, RGB bytes.
+EMSCRIPTEN_KEEPALIVE const uint8_t* emu_wire() { return Preview::shownFrame(); }
 
-EMSCRIPTEN_KEEPALIVE int emu_brightness() { return FastLED.getBrightness(); }
+EMSCRIPTEN_KEEPALIVE int emu_brightness() { return DisplayManager.getLedBrightness(); }
 EMSCRIPTEN_KEEPALIVE int emu_display_on() { return MATRIX_OFF ? 0 : 1; }
 
 // Buzzer changes since the last call: JSON [[millis, hz], ...], 0 hz is silence.
 EMSCRIPTEN_KEEPALIVE const char* emu_drain_tones() {
     static std::string json;
-    json = emuDrainTones();
+    json = Preview::drainTones();
     return json.c_str();
 }
 }

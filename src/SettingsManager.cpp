@@ -1,14 +1,14 @@
 #include "SettingsManager.h"
 
-#include <Arduino.h>
 #include <ArduinoJson.h>
 
 #include "BGAlarmSchedule.h"
-#include "ConfigStore.h"
 #include "SettingsAlarm.h"
 #include "SettingsMigration.h"
 #include "SettingsOverlay.h"
 #include "globals.h"
+#include "platform/ConfigStore.h"
+#include "platform/System.h"
 
 namespace {
 bool isValidFaceCycleInterval(int intervalSeconds) {
@@ -17,7 +17,7 @@ bool isValidFaceCycleInterval(int intervalSeconds) {
 }
 
 // The brightness mode as the config names it.
-bool parseBrightnessMode(const String& name, BRIGHTNES_MODE& mode) {
+bool parseBrightnessMode(const std::string& name, BRIGHTNES_MODE& mode) {
     if (name == "manual") {
         mode = BRIGHTNES_MODE::MANUAL;
     } else if (name == "auto_linear") {
@@ -73,14 +73,14 @@ void SettingsManager_::factoryReset() {
     ConfigStore::loadFactorySettings(doc);
     trySaveJsonAsSettings(doc);
     ConfigStore::eraseSecrets();
-    ESP.restart();
+    System::restart();
 }
 
 JsonDocument* SettingsManager_::readConfigJsonFile() {
     auto doc = new JsonDocument();
     ConfigStore::loadFactorySettings(*doc);
 
-    String saved;
+    std::string saved;
     ConfigStore::ReadResult result = ConfigStore::read(saved);
     if (result == ConfigStore::ReadResult::FAILED) {
         // Not a reason to replace them with the factory settings.
@@ -102,7 +102,7 @@ JsonDocument* SettingsManager_::readConfigJsonFile() {
     JsonDocument savedDoc;
     DeserializationError error = deserializeJson(savedDoc, saved);
     if (error) {
-        DEBUG_PRINTF("Saved settings could not be read (%u bytes): %s", saved.length(), error.c_str());
+        DEBUG_PRINTF("Saved settings could not be read (%zu bytes): %s", saved.length(), error.c_str());
         delete doc;
         return NULL;
     }
@@ -123,7 +123,7 @@ JsonDocument* SettingsManager_::readConfigJsonFile() {
     return doc;
 }
 
-bool SettingsManager_::readConfigJson(String& json) {
+bool SettingsManager_::readConfigJson(std::string& json) {
     JsonDocument* doc = readConfigJsonFile();
     if (doc == NULL) {
         return false;
@@ -134,7 +134,7 @@ bool SettingsManager_::readConfigJson(String& json) {
     return true;
 }
 
-bool SettingsManager_::parseCustomMac(const String& macStr, uint8_t* macBytes) {
+bool SettingsManager_::parseCustomMac(const std::string& macStr, uint8_t* macBytes) {
     int values[6];
     int parsed = sscanf(
         macStr.c_str(), "%x:%x:%x:%x:%x:%x", &values[0], &values[1], &values[2], &values[3], &values[4],
@@ -161,27 +161,27 @@ bool SettingsManager_::loadSettingsFromFile() {
     if (doc == NULL)
         return false;
 
-    settings.ssid = (*doc)["ssid"].as<String>();
+    settings.ssid = (*doc)["ssid"].as<std::string>();
     settings.custom_mac = (*doc)["custom_mac"] | "";
-    settings.wifi_password = (*doc)["password"].as<String>();
+    settings.wifi_password = (*doc)["password"].as<std::string>();
 
     settings.bg_low_warn_limit = (*doc)["low_mgdl"].as<int>();
     settings.bg_high_warn_limit = (*doc)["high_mgdl"].as<int>();
     settings.bg_low_urgent_limit = (*doc)["low_urgent_mgdl"].as<int>();
     settings.bg_high_urgent_limit = (*doc)["high_urgent_mgdl"].as<int>();
-    settings.bg_units = (*doc)["units"].as<String>() == "mmol" ? BG_UNIT::MMOLL : BG_UNIT::MGDL;
+    settings.bg_units = (*doc)["units"].as<std::string>() == "mmol" ? BG_UNIT::MMOLL : BG_UNIT::MGDL;
     settings.bg_color_urgent_low =
-        displayColorFromString((*doc)["bg_color_urgent_low"].as<String>(), DISPLAY_COLOR::RED);
+        displayColorFromString((*doc)["bg_color_urgent_low"].as<std::string>(), DISPLAY_COLOR::RED);
     settings.bg_color_low =
-        displayColorFromString((*doc)["bg_color_low"].as<String>(), DISPLAY_COLOR::YELLOW);
+        displayColorFromString((*doc)["bg_color_low"].as<std::string>(), DISPLAY_COLOR::YELLOW);
     settings.bg_color_normal =
-        displayColorFromString((*doc)["bg_color_normal"].as<String>(), DISPLAY_COLOR::GREEN);
+        displayColorFromString((*doc)["bg_color_normal"].as<std::string>(), DISPLAY_COLOR::GREEN);
     settings.bg_color_high =
-        displayColorFromString((*doc)["bg_color_high"].as<String>(), DISPLAY_COLOR::YELLOW);
+        displayColorFromString((*doc)["bg_color_high"].as<std::string>(), DISPLAY_COLOR::YELLOW);
     settings.bg_color_urgent_high =
-        displayColorFromString((*doc)["bg_color_urgent_high"].as<String>(), DISPLAY_COLOR::RED);
+        displayColorFromString((*doc)["bg_color_urgent_high"].as<std::string>(), DISPLAY_COLOR::RED);
 
-    String brightness_mode = (*doc)["brightness_mode"].as<String>();
+    std::string brightness_mode = (*doc)["brightness_mode"].as<std::string>();
     if (!parseBrightnessMode(brightness_mode, settings.brightness_mode)) {
         DEBUG_PRINTLN(
             "Unknown brightness mode in config: " + brightness_mode + ", defaulting to AUTO_LINEAR");
@@ -211,7 +211,7 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.face_schedule = readFaceSchedule((*doc)["face_schedule"]);
     settings.surprise_mode = (*doc)["surprise_mode"] | false;
 
-    String data_source = (*doc)["data_source"].as<String>();
+    std::string data_source = (*doc)["data_source"].as<std::string>();
     if (data_source == "nightscout") {
         settings.bg_source = BG_SOURCE::NIGHTSCOUT;
     } else if (data_source == "dexcom") {
@@ -227,13 +227,13 @@ bool SettingsManager_::loadSettingsFromFile() {
     } else {
         settings.bg_source = BG_SOURCE::NO_SOURCE;
     }
-    settings.medtrum_email = (*doc)["medtrum_email"].as<String>();
-    settings.medtrum_password = (*doc)["medtrum_password"].as<String>();
-    settings.carelink_region = (*doc)["carelink_region"].as<String>();
-    settings.carelink_patient_id = (*doc)["carelink_patient_id"].as<String>();
-    settings.dexcom_username = (*doc)["dexcom_username"].as<String>();
-    settings.dexcom_password = (*doc)["dexcom_password"].as<String>();
-    String dexcomServerStr = (*doc)["dexcom_server"].as<String>();
+    settings.medtrum_email = (*doc)["medtrum_email"].as<std::string>();
+    settings.medtrum_password = (*doc)["medtrum_password"].as<std::string>();
+    settings.carelink_region = (*doc)["carelink_region"].as<std::string>();
+    settings.carelink_patient_id = (*doc)["carelink_patient_id"].as<std::string>();
+    settings.dexcom_username = (*doc)["dexcom_username"].as<std::string>();
+    settings.dexcom_password = (*doc)["dexcom_password"].as<std::string>();
+    std::string dexcomServerStr = (*doc)["dexcom_server"].as<std::string>();
     if (dexcomServerStr == "us") {
         settings.dexcom_server = DEXCOM_SERVER::US;
     } else if (dexcomServerStr == "ous") {
@@ -245,18 +245,18 @@ bool SettingsManager_::loadSettingsFromFile() {
         settings.dexcom_server = DEXCOM_SERVER::NON_US;
     }
 
-    settings.librelinkup_email = (*doc)["librelinkup_email"].as<String>();
-    settings.librelinkup_password = (*doc)["librelinkup_password"].as<String>();
-    settings.librelinkup_region = (*doc)["librelinkup_region"].as<String>();
-    settings.librelinkup_patient_id = (*doc)["librelinkup_patient_id"].as<String>();
+    settings.librelinkup_email = (*doc)["librelinkup_email"].as<std::string>();
+    settings.librelinkup_password = (*doc)["librelinkup_password"].as<std::string>();
+    settings.librelinkup_region = (*doc)["librelinkup_region"].as<std::string>();
+    settings.librelinkup_patient_id = (*doc)["librelinkup_patient_id"].as<std::string>();
 
-    settings.nightscout_url = (*doc)["nightscout_url"].as<String>();
-    settings.nightscout_api_key = (*doc)["api_secret"].as<String>();
+    settings.nightscout_url = (*doc)["nightscout_url"].as<std::string>();
+    settings.nightscout_api_key = (*doc)["api_secret"].as<std::string>();
     settings.nightscout_simplified_api = (*doc)["nightscout_simplified_api"].as<bool>();
 
-    settings.tz_libc_value = (*doc)["tz_libc"].as<String>();
+    settings.tz_libc_value = (*doc)["tz_libc"].as<std::string>();
     settings.time_format =
-        (*doc)["time_format"].as<String>() == "12" ? TIME_FORMAT::HOURS_12 : TIME_FORMAT::HOURS_24;
+        (*doc)["time_format"].as<std::string>() == "12" ? TIME_FORMAT::HOURS_12 : TIME_FORMAT::HOURS_24;
 
     // read alarms data
     settings.alarm_urgent_low_enabled = (*doc)["alarm_urgent_low_enabled"].as<bool>();
@@ -277,28 +277,28 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.alarm_high_repeat_seconds =
         readAlarmRepeatInterval((*doc)["alarm_high_repeat_interval_seconds"]);
     settings.alarm_high_alert_windows = readAlertWindows((*doc)["alarm_high_alert_windows"]);
-    settings.alarm_high_melody = (*doc)["alarm_high_melody"].as<String>();
-    settings.alarm_low_melody = (*doc)["alarm_low_melody"].as<String>();
-    settings.alarm_urgent_low_melody = (*doc)["alarm_urgent_low_melody"].as<String>();
+    settings.alarm_high_melody = (*doc)["alarm_high_melody"].as<std::string>();
+    settings.alarm_low_melody = (*doc)["alarm_low_melody"].as<std::string>();
+    settings.alarm_urgent_low_melody = (*doc)["alarm_urgent_low_melody"].as<std::string>();
     settings.alarm_no_data_enabled = (*doc)["alarm_no_data_enabled"].as<bool>();
     settings.alarm_no_data_minutes = (*doc)["alarm_no_data_minutes"].as<int>();
     settings.alarm_no_data_snooze_minutes = (*doc)["alarm_no_data_snooze_interval"].as<int>();
     settings.alarm_no_data_repeat_seconds =
         readAlarmRepeatInterval((*doc)["alarm_no_data_repeat_interval_seconds"]);
     settings.alarm_no_data_alert_windows = readAlertWindows((*doc)["alarm_no_data_alert_windows"]);
-    settings.alarm_no_data_melody = (*doc)["alarm_no_data_melody"].as<String>();
+    settings.alarm_no_data_melody = (*doc)["alarm_no_data_melody"].as<std::string>();
     settings.alarm_intensive_mode = (*doc)["alarm_intensive_mode"].as<bool>();
 
     // Additional WiFi
     settings.additional_wifi_enable = (*doc)["additional_wifi_enable"].as<bool>();
-    settings.additional_wifi_type = (*doc)["additional_wifi_type"].as<String>();
-    settings.additional_wifi_ssid = (*doc)["additional_ssid"].as<String>();
-    settings.additional_wifi_username = (*doc)["additional_wifi_username"].as<String>();
-    settings.additional_wifi_password = (*doc)["additional_wifi_password"].as<String>();
+    settings.additional_wifi_type = (*doc)["additional_wifi_type"].as<std::string>();
+    settings.additional_wifi_ssid = (*doc)["additional_ssid"].as<std::string>();
+    settings.additional_wifi_username = (*doc)["additional_wifi_username"].as<std::string>();
+    settings.additional_wifi_password = (*doc)["additional_wifi_password"].as<std::string>();
 
     // Custom hostname
     settings.custom_hostname_enable = (*doc)["custom_hostname_enable"].as<bool>();
-    settings.custom_hostname = (*doc)["custom_hostname"].as<String>();
+    settings.custom_hostname = (*doc)["custom_hostname"].as<std::string>();
 
     settings.low_battery_alert_enable = (*doc)["low_battery_alert_enable"].as<bool>();
 
@@ -316,44 +316,44 @@ bool SettingsManager_::loadSettingsFromFile() {
     }
 
     settings.data_old_color =
-        displayColorFromString((*doc)["data_old_color"].as<String>(), DISPLAY_COLOR::GRAY);
+        displayColorFromString((*doc)["data_old_color"].as<std::string>(), DISPLAY_COLOR::GRAY);
 
     // Big text face
     JsonObject bigText = faces["big_text"].as<JsonObject>();
-    String earlyStaleColor = bigText["early_stale_color"] | "off";
+    std::string earlyStaleColor = bigText["early_stale_color"] | "off";
     settings.face_big_text.early_stale_enabled = earlyStaleColor != "off";
     settings.face_big_text.early_stale_color =
         displayColorFromString(earlyStaleColor, DISPLAY_COLOR::CYAN);
     settings.face_big_text.early_stale_minutes = bigText["early_stale_minutes"] | 6;
-    settings.face_big_text.age_dots = bigText["age_dots"].as<String>() != "off";
+    settings.face_big_text.age_dots = bigText["age_dots"].as<std::string>() != "off";
 
     // Unicorn face
     JsonObject unicorn = faces["unicorn"].as<JsonObject>();
-    settings.face_unicorn.mane_moving = unicorn["mane"].as<String>() == "moving";
-    settings.face_unicorn.speed = animationSpeedFromString(unicorn["speed"].as<String>());
-    settings.face_unicorn.flow = maneFlowFromString(unicorn["flow"].as<String>());
+    settings.face_unicorn.mane_moving = unicorn["mane"].as<std::string>() == "moving";
+    settings.face_unicorn.speed = animationSpeedFromString(unicorn["speed"].as<std::string>());
+    settings.face_unicorn.flow = maneFlowFromString(unicorn["flow"].as<std::string>());
 
     // Race car face
     JsonObject raceCar = faces["race_car"].as<JsonObject>();
-    settings.face_race_car.speed = animationSpeedFromString(raceCar["speed"].as<String>());
+    settings.face_race_car.speed = animationSpeedFromString(raceCar["speed"].as<std::string>());
 
     // Simple (dark) face
-    settings.face_simple_dark.value_color =
-        displayColorFromString(faces["simple_dark"]["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
+    settings.face_simple_dark.value_color = displayColorFromString(
+        faces["simple_dark"]["value_color"].as<std::string>(), DISPLAY_COLOR::WHITE);
 
     // Big text (dark) face
     JsonObject bigTextDark = faces["big_text_dark"].as<JsonObject>();
     settings.face_big_text_dark.value_color =
-        displayColorFromString(bigTextDark["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
-    settings.face_big_text_dark.age_dots = bigTextDark["age_dots"].as<String>() == "on";
+        displayColorFromString(bigTextDark["value_color"].as<std::string>(), DISPLAY_COLOR::WHITE);
+    settings.face_big_text_dark.age_dots = bigTextDark["age_dots"].as<std::string>() == "on";
 
     // Dragon face
     JsonObject dragon = faces["dragon"].as<JsonObject>();
-    settings.face_dragon.speed = animationSpeedFromString(dragon["speed"].as<String>());
+    settings.face_dragon.speed = animationSpeedFromString(dragon["speed"].as<std::string>());
 
     // Web interface authentication
     settings.web_auth_enable = (*doc)["web_auth_enable"].as<bool>();
-    settings.web_auth_password = (*doc)["web_auth_password"].as<String>();
+    settings.web_auth_password = (*doc)["web_auth_password"].as<std::string>();
 
     delete doc;
 
@@ -370,7 +370,7 @@ bool SettingsManager_::loadBrightnessFromFile() {
     if (doc == NULL) {
         return false;
     }
-    if (!parseBrightnessMode((*doc)["brightness_mode"].as<String>(), settings.brightness_mode)) {
+    if (!parseBrightnessMode((*doc)["brightness_mode"].as<std::string>(), settings.brightness_mode)) {
         delete doc;
         return false;
     }
@@ -411,7 +411,7 @@ bool SettingsManager_::saveSettingsToFile() {
     writeFaceSchedule(*doc, "face_schedule", settings.face_schedule);
     (*doc)["surprise_mode"] = settings.surprise_mode;
 
-    String data_source = "no_source";
+    std::string data_source = "no_source";
     switch (settings.bg_source) {
         case BG_SOURCE::NIGHTSCOUT:
             data_source = "nightscout";
@@ -537,11 +537,11 @@ bool SettingsManager_::trySaveJsonAsSettings(JsonDocument doc) {
         DEBUG_PRINTLN("No memory to save the settings");
         return false;
     }
-    String json;
+    std::string json;
     serializeJson(doc, json);
     DEBUG_PRINTLN(json);
     if (!ConfigStore::write(json)) {
-        DEBUG_PRINTF("Failed to save the settings (%u bytes)", json.length());
+        DEBUG_PRINTF("Failed to save the settings (%zu bytes)", json.length());
         return false;
     }
     return true;

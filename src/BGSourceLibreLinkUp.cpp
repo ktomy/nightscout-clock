@@ -1,9 +1,8 @@
 #include "BGSourceLibreLinkUp.h"
 
-#include <Arduino.h>
-#include <AsyncJson.h>
-
 #include "LibreLinkUpTimestamp.h"
+#include "Sha.h"
+#include "Text.h"
 
 #define TIMESTAMP_FIELD "FactoryTimestamp"
 
@@ -11,13 +10,13 @@ bool BGSourceLibreLinkUp::hasValidAuthentication() {
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTF(
         "Checking if authentication is valid, token: %s, expires: %llu, now: %llu\n",
-        authTicket.token.c_str(), authTicket.expires, (unsigned long long)time(NULL));
+        authTicket.token.c_str(), authTicket.expires, (unsigned long long)System::now());
 #endif
 
     if (authTicket.token == "") {
         return false;
     }
-    if (authTicket.expires < time(NULL)) {
+    if (authTicket.expires < System::now()) {
         return false;
     }
 
@@ -47,26 +46,29 @@ void BGSourceLibreLinkUp::setup() {
 
     // add handler to retrieve patients list
 
-    ServerManager.addHandler(new AsyncCallbackJsonWebHandler(
-        "/api/llu/patients", [this](AsyncWebServerRequest* request, JsonVariant& json) {
-            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-                return;
-            }
-            String response = "[";
-            bool first = true;
-            for (const auto& patient : this->patients) {
-                if (!first)
-                    response += ",";
-                response += "{";
-                response += "\"patientId\":\"" + patient.patientId + "\",";
-                response += "\"firstName\":\"" + patient.firstName + "\",";
-                response += "\"lastName\":\"" + patient.lastName + "\"";
-                response += "}";
-                first = false;
-            }
-            response += "]";
-            request->send(200, "application/json", response);
-        }));
+    ServerManager.webServer().onJson(
+        "/api/llu/patients", [this](WebRequest& request, JsonVariant) { handlePatientsGet(request); },
+        RouteMatch::WITH_SUBPATHS);
+}
+
+void BGSourceLibreLinkUp::handlePatientsGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+        return;
+    }
+    std::string response = "[";
+    bool first = true;
+    for (const auto& patient : patients) {
+        if (!first)
+            response += ",";
+        response += "{";
+        response += "\"patientId\":\"" + patient.patientId + "\",";
+        response += "\"firstName\":\"" + patient.firstName + "\",";
+        response += "\"lastName\":\"" + patient.lastName + "\"";
+        response += "}";
+        first = false;
+    }
+    response += "]";
+    request.send(200, "application/json", response);
 }
 
 AuthTicket BGSourceLibreLinkUp::login() {
@@ -75,24 +77,24 @@ AuthTicket BGSourceLibreLinkUp::login() {
         DisplayManager.showFatalError("Invalid LibreLinkUp region, please check settings");
     }
 
-    String url =
+    std::string url =
         "https://" + libreEndpoints[SettingsManager.settings.librelinkup_region] + "/llu/auth/login";
 
     // A connection of its own (see setup()).
     closeConnection();
-    client->begin(*wifiSecureClient, url);
+    client->begin(url);
     client->setTimeout(15000);  // Set timeout to 15 seconds (15000 milliseconds)
     for (auto& header : standardHeaders) {
         client->addHeader(header.first, header.second);
     }
 
-    String body = "{\"email\":\"" + SettingsManager.settings.librelinkup_email + "\",\"password\":\"" +
-                  SettingsManager.settings.librelinkup_password + "\"}";
+    std::string body = "{\"email\":\"" + SettingsManager.settings.librelinkup_email +
+                       "\",\"password\":\"" + SettingsManager.settings.librelinkup_password + "\"}";
 
     logNetworkAndMemoryStats("before", "LibreLinkUp login");
-    auto responseCode = client->POST(body);
+    auto responseCode = client->post(body);
     logNetworkAndMemoryStats("after", "LibreLinkUp login");
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         DEBUG_PRINTF("Error logging in to LibreLinkUp %d\n", responseCode);
         status = "login_failed";
         closeConnection();
@@ -100,7 +102,7 @@ AuthTicket BGSourceLibreLinkUp::login() {
         return AuthTicket();
     }
 
-    String response = client->getString();
+    std::string response = client->body();
     closeConnection();
 
     // #ifdef DEBUG_BG_SOURCE
@@ -118,7 +120,8 @@ AuthTicket BGSourceLibreLinkUp::login() {
         if (firstConnectionSuccess && retryCount <= MAX_RETRY_COUNT) {
             return AuthTicket();
         }
-        DisplayManager.showFatalError(String("Invalid LibreLinkUp login response: ") + error.c_str());
+        DisplayManager.showFatalError(
+            std::string("Invalid LibreLinkUp login response: ") + error.c_str());
     }
 
     // Status 4 = server demands a step (currently Terms-of-Use re-accept).
@@ -127,14 +130,14 @@ AuthTicket BGSourceLibreLinkUp::login() {
     // authTicket but NO user.id, so there is no account-id to send — the
     // continue endpoint validates the Bearer token only.
     if (doc["status"].as<int>() == 4) {
-        String stepType = doc["data"]["step"]["type"].as<String>();
-        String stepToken = doc["data"]["authTicket"]["token"].as<String>();
+        std::string stepType = doc["data"]["step"]["type"].as<std::string>();
+        std::string stepToken = doc["data"]["authTicket"]["token"].as<std::string>();
         DEBUG_PRINTF("Login requires step: %s\n", stepType.c_str());
 
-        String url = "https://" + libreEndpoints[SettingsManager.settings.librelinkup_region] +
-                     "/auth/continue/" + stepType;
+        std::string url = "https://" + libreEndpoints[SettingsManager.settings.librelinkup_region] +
+                          "/auth/continue/" + stepType;
 
-        client->begin(*wifiSecureClient, url);
+        client->begin(url);
         client->setTimeout(15000);
         for (auto& header : standardHeaders) {
             client->addHeader(header.first, header.second);
@@ -142,18 +145,18 @@ AuthTicket BGSourceLibreLinkUp::login() {
         client->addHeader("Authorization", "Bearer " + stepToken);
 
         logNetworkAndMemoryStats("before", "LibreLinkUp login step");
-        auto stepResponseCode = client->POST("{}");
+        auto stepResponseCode = client->post("{}");
         logNetworkAndMemoryStats("after", "LibreLinkUp login step");
         DEBUG_PRINTF("Step accept response: %d\n", stepResponseCode);
         closeConnection();
 
-        if (stepResponseCode == HTTP_CODE_OK) {
+        if (stepResponseCode == HttpStatus::OK) {
             DisplayManager.clearMatrix();
             DisplayManager.setTextColor(COLOR_CYAN);
             DisplayManager.printText(0, 6, "Accept", TEXT_ALIGNMENT::CENTER, 0);
             DisplayManager.update();
-            delay(2000);
-            ESP.restart();
+            System::delay(2000);
+            System::restart();
         }
         status = "login_step_failed";
         DisplayManager.showFatalError("LibreLinkUp requires action in the LibreLinkUp app");
@@ -166,8 +169,8 @@ AuthTicket BGSourceLibreLinkUp::login() {
     }
 
     if (doc["data"]["redirect"].as<bool>()) {
-        String region = doc["data"]["region"].as<String>();
-        region.toUpperCase();
+        std::string region = doc["data"]["region"].as<std::string>();
+        region = Text::toUpper(region);
         SettingsManager.settings.librelinkup_region = region;
         SettingsManager.saveSettingsToFile();
         DEBUG_PRINTF("Redirecting to region %s\n", region.c_str());
@@ -176,14 +179,14 @@ AuthTicket BGSourceLibreLinkUp::login() {
         DisplayManager.setTextColor(COLOR_CYAN);
         DisplayManager.printText(0, 6, "Redirect", TEXT_ALIGNMENT::CENTER, 0);
         DisplayManager.update();
-        delay(2000);
-        ESP.restart();
+        System::delay(2000);
+        System::restart();
     }
 
-    String token = doc["data"]["authTicket"]["token"].as<String>();
+    std::string token = doc["data"]["authTicket"]["token"].as<std::string>();
     unsigned long long expires = doc["data"]["authTicket"]["expires"].as<unsigned long long>();
     unsigned long long duration = doc["data"]["authTicket"]["duration"].as<unsigned long long>();
-    String accountId = doc["data"]["user"]["id"].as<String>();
+    std::string accountId = doc["data"]["user"]["id"].as<std::string>();
     auto authTicket = AuthTicket(token, expires, duration, accountId);
     if (token == "") {
         status = "login_failed";
@@ -217,34 +220,31 @@ BG_TREND trendFromLibreTrend(int trend) {
 }
 
 void BGSourceLibreLinkUp::closeConnection() {
-    client->end();
     // end() keeps the connection open when reuse is on.
-    wifiSecureClient->stop();
+    client->close();
 }
 
-void BGSourceLibreLinkUp::handleFailedRequest(const String& message, int responseCode) {
+void BGSourceLibreLinkUp::handleFailedRequest(const std::string& message, int responseCode) {
     if (!firstConnectionSuccess) {
-        showConnectionError(message + String(responseCode), responseCode);
+        showConnectionError(message + std::to_string(responseCode), responseCode);
         return;
     }
     if (responseCode < 0) {
         handleFailedAttempt();
         return;
     }
-    if (responseCode == HTTP_CODE_UNAUTHORIZED) {
+    if (responseCode == HttpStatus::UNAUTHORIZED) {
         // The login is no longer accepted: the next poll logs in again.
         deleteAuthTicket();
     }
     retryCount += 1;
     if (retryCount > MAX_RETRY_COUNT) {
-        DisplayManager.showFatalError(message + String(responseCode));
+        DisplayManager.showFatalError(message + std::to_string(responseCode));
     }
 }
 
-int BGSourceLibreLinkUp::requestConnections(const String& url) {
-    // Use the shared secure client like the login and graph requests do. begin(url) built a new
-    // TLS client on every poll and dropped the shared one each time.
-    client->begin(*wifiSecureClient, url);
+int BGSourceLibreLinkUp::requestConnections(const std::string& url) {
+    client->begin(url);
     client->setTimeout(15000);  // Set timeout to 15 seconds (15000 milliseconds)
     for (auto& header : standardHeaders) {
         client->addHeader(header.first, header.second);
@@ -254,17 +254,17 @@ int BGSourceLibreLinkUp::requestConnections(const String& url) {
     client->addHeader("account-id", encodeSHA256(authTicket.accountId));
 
     logNetworkAndMemoryStats("before", "LibreLinkUp connection");
-    auto responseCode = client->GET();
+    auto responseCode = client->get();
     logNetworkAndMemoryStats("after", "LibreLinkUp connection");
     return responseCode;
 }
 
 GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
-    String url =
+    std::string url =
         "https://" + libreEndpoints[SettingsManager.settings.librelinkup_region] + "/llu/connections";
 
-    // connected() also finds out whether the server has closed the kept connection.
-    bool kept = wifiSecureClient->connected();
+    // isConnected() also finds out whether the server has closed the kept connection.
+    bool kept = client->isConnected();
     auto responseCode = requestConnections(url);
     if (kept) {
         if (responseCode > 0) {
@@ -291,11 +291,11 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
     // Keep the readings the clock has and try again on the next poll; show an error only after
     // MAX_RETRY_COUNT failures in a row, or for an HTTP error before the first connection. A request
     // without an answer never stops the clock: a restart would not bring the network back.
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
 #ifdef DEBUG_BG_SOURCE
         // The body of an HTTP error, such as a 429 or 5xx page, is usually not JSON, so it is
         // only logged.
-        String errorBody = client->getString();
+        std::string errorBody = client->body();
         DEBUG_PRINTF(
             "Error getting connections from LibreLinkUp %d: %.200s\n", responseCode, errorBody.c_str());
 #endif
@@ -306,7 +306,7 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
         return GlucoseReading();  // return empty reading to indicate no data
     }
 
-    String response = client->getString();
+    std::string response = client->body();
     client->end();
 
 #ifdef DEBUG_BG_SOURCE
@@ -327,7 +327,7 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
         }
         status = "get_connections_failed";
         DisplayManager.showFatalError(
-            String("Invalid LibreLinkUp connections response: ") + error.c_str());
+            std::string("Invalid LibreLinkUp connections response: ") + error.c_str());
     }
 
     if (doc["status"].as<int>() != 0) {
@@ -357,9 +357,9 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
 
     // find patient index by patient id
     for (int i = 0; i < patientsCount; i++) {
-        String patientId = doc["data"][i]["patientId"].as<String>();
-        String firstName = doc["data"][i]["firstName"].as<String>();
-        String lastName = doc["data"][i]["lastName"].as<String>();
+        std::string patientId = doc["data"][i]["patientId"].as<std::string>();
+        std::string firstName = doc["data"][i]["firstName"].as<std::string>();
+        std::string lastName = doc["data"][i]["lastName"].as<std::string>();
         patients.push_back({patientId, firstName, lastName});
 
         if (SettingsManager.settings.librelinkup_patient_id != "" &&
@@ -375,11 +375,10 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
             SettingsManager.settings.librelinkup_patient_id.c_str(), patientsCount);
         status = "multiple_patients_no_match";
         DisplayManager.showFatalError(
-            "Multiple patients detected, go to http://" + ServerManager.myIP.toString() +
-            "/ to select a patient");
+            "Multiple patients detected, go to http://" + ServerManager.myIP + "/ to select a patient");
     }
 
-    authTicket.patientId = doc["data"][patientIndex]["patientId"].as<String>();
+    authTicket.patientId = doc["data"][patientIndex]["patientId"].as<std::string>();
 
     GlucoseReading reading;
     reading.sgv = doc["data"][patientIndex]["glucoseMeasurement"]["ValueInMgPerDl"].as<int>();
@@ -402,18 +401,9 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
     return reading;
 }
 
-#define SHA256_DIGEST_SIZE 32
-
-String BGSourceLibreLinkUp::encodeSHA256(String toEncode) {
-    unsigned char hash[SHA256_DIGEST_SIZE];
-    mbedtls_sha256((const unsigned char*)toEncode.c_str(), toEncode.length(), hash, 0);
-    String encoded = "";
-    for (int i = 0; i < SHA256_DIGEST_SIZE; i++) {
-        char buf[3];
-        sprintf(buf, "%02x", hash[i]);
-        encoded += buf;
-    }
-    return encoded;
+std::string BGSourceLibreLinkUp::encodeSHA256(const std::string& toEncode) {
+    const auto digest = sha256(toEncode);
+    return Text::toHex(digest.data(), digest.size());
 }
 
 void BGSourceLibreLinkUp::updateReadings(GlucoseReadings& readings) {
@@ -438,17 +428,17 @@ void BGSourceLibreLinkUp::updateReadings(GlucoseReadings& readings) {
 
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN(
-        "Existing readings: " + String(readings.size()) +
-        ", last reading epoch: " + String(readings.back().epoch) +
-        " Difference to now is: " + String((time(NULL) - readings.back().epoch) / 60) + " minutes");
+        "Existing readings: " + std::to_string(readings.size()) +
+        ", last reading epoch: " + std::to_string(readings.back().epoch) + " Difference to now is: " +
+        std::to_string((System::now() - readings.back().epoch) / 60) + " minutes");
 
     // print 5 last readings if they exist in format: "SGV - minutes ago, trend, "
     if (readings.size() > 0) {
-        String debugLog = "Received readings: ";
+        std::string debugLog = "Received readings: ";
         int count = 0;
         for (auto it = readings.rbegin(); it != readings.rend() && count < 5; ++it, ++count) {
-            debugLog += " " + String(it->sgv) + " -" + String(it->getSecondsAgo() / 60) + "m " +
-                        toString(it->trend) + ", ";
+            debugLog += " " + std::to_string(it->sgv) + " -" + std::to_string(it->getSecondsAgo() / 60) +
+                        "m " + toString(it->trend) + ", ";
         }
 
         debugLog += "\n";
@@ -483,20 +473,20 @@ std::list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long la
         return std::list<GlucoseReading>{readingFromConnection};
     }
 
-    String url = "https://" + libreEndpoints[SettingsManager.settings.librelinkup_region] +
-                 "/llu/connections/" + authTicket.patientId + "/graph";
+    std::string url = "https://" + libreEndpoints[SettingsManager.settings.librelinkup_region] +
+                      "/llu/connections/" + authTicket.patientId + "/graph";
 
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTF("Getting glucose from LibreLinkUp, url: %s\n", url.c_str());
 #endif
 
-    client->begin(*wifiSecureClient, url);
-    // The graph answer is about 30 KB. getString() needed twice that in free memory, and when
+    client->begin(url);
+    // The graph answer is about 30 KB. body() needed twice that in free memory, and when
     // memory ran out or the connection dropped it returned the body cut short, without an error.
     // The JSON is parsed straight from the connection instead, keeping only the fields in the
     // filter. HTTP/1.0 keeps the server from sending the body in chunks, whose size lines would
     // break the JSON.
-    client->useHTTP10(true);
+    client->useHttp10(true);
     client->setTimeout(15000);  // Set timeout to 15 seconds (15000 milliseconds)
     for (auto& header : standardHeaders) {
         client->addHeader(header.first, header.second);
@@ -517,21 +507,20 @@ std::list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long la
 
     historyFailures++;  // Until it turns out to have worked.
     logNetworkAndMemoryStats("before", "LibreLinkUp graph");
-    auto responseCode = client->GET();
+    auto responseCode = client->get();
     logNetworkAndMemoryStats("after", "LibreLinkUp graph");
-    int responseSize = client->getSize();  // -1 without a Content-Length header
-    if (responseCode == HTTP_CODE_OK) {
-        error = deserializeJson(doc, client->getStream(), filterOption);
+    int responseSize = client->size();  // -1 without a Content-Length header
+    if (responseCode == HttpStatus::OK) {
+        error = deserializeJson(doc, client->stream(), filterOption);
     }
     // HTTP/1.0 closes the connection after the answer.
     client->end();
-    // Back to HTTP/1.1 for the other requests. useHTTP10(false) also turns connection reuse on.
-    client->useHTTP10(false);
-    client->setReuse(keepConnection);
+    // Back to HTTP/1.1 for the other requests.
+    client->useHttp10(false);
 
     // The graph only fills in the history. If it fails, keep the current reading from the
     // connections request; the next polls request the graph again.
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         DEBUG_PRINTF(
             "Error getting graph from LibreLinkUp %d, using the current reading only\n", responseCode);
         return std::list<GlucoseReading>{readingFromConnection};
@@ -555,14 +544,14 @@ std::list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long la
     historyFailures = 0;
     auto values = doc["data"]["graphData"].as<JsonArray>();
 #ifdef DEBUG_BG_SOURCE
-    DEBUG_PRINTF("Got %d glucose values from LibreLinkUp\n", values.size());
+    DEBUG_PRINTF("Got %zu glucose values from LibreLinkUp\n", values.size());
 #endif
     std::list<GlucoseReading> glucoseReadings;
     glucoseReadings.push_front(readingFromConnection);
 
     // The graph covers about 12 hours, but only the last 3 are kept: older readings were added here
     // and deleted on the next poll, leaving a hole in the heap for each.
-    long long now = time(NULL);
+    long long now = System::now();
     unsigned long long oldestKept = now > (BG_BACKFILL_SECONDS) ? now - (BG_BACKFILL_SECONDS) : 0;
     for (JsonVariant v : values) {
         const char* dateString = v[TIMESTAMP_FIELD].as<const char*>();
@@ -576,8 +565,8 @@ std::list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long la
         }
         if (reading.getSecondsAgo() < 0) {
             DEBUG_PRINTF(
-                "Reading from the future: %s: %s: %lu\n", dateString, reading.toString().c_str(),
-                time(NULL));
+                "Reading from the future: %s: %s: %lld\n", dateString, reading.toString().c_str(),
+                static_cast<long long>(System::now()));
         }
 
         glucoseReadings.push_front(reading);
@@ -587,9 +576,10 @@ std::list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long la
         [](const GlucoseReading& a, const GlucoseReading& b) { return a.epoch < b.epoch; });
 
 #ifdef DEBUG_BG_SOURCE
-    String debug_read_values = "Read values: ";
+    std::string debug_read_values = "Read values: ";
     for (auto& reading : glucoseReadings) {
-        debug_read_values += String(reading.sgv) + ":(" + String(reading.getSecondsAgo()) + "), ";
+        debug_read_values +=
+            std::to_string(reading.sgv) + ":(" + std::to_string(reading.getSecondsAgo()) + "), ";
     }
     DEBUG_PRINTLN(debug_read_values);
 #endif

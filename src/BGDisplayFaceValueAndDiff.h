@@ -10,7 +10,7 @@ public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
 
 private:
-    String getDiff(const GlucoseReadings& readings) const;
+    std::string getDiff(const GlucoseReadings& readings) const;
 };
 
 #endif

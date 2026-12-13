@@ -15,7 +15,7 @@ private:
     uint16_t getBatteryColor() const;
     void showSystemInfo() const;
     void showBatteryIndicator() const;
-    String formatUptime() const;
+    std::string formatUptime() const;
 };
 
 #endif  // BGDISPLAYFACEBATTERYUPTIME_H

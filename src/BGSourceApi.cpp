@@ -1,7 +1,5 @@
 #include "BGSourceApi.h"
 
-#include <Arduino.h>
-
 #include "ServerManager.h"
 
 void BGSourceApi::setup() {
@@ -9,36 +7,30 @@ void BGSourceApi::setup() {
     DEBUG_PRINTLN("BGSourceApi::setup");
 #endif
 
-    ArJsonRequestHandlerFunction entriesPostHandler =
-        [this](AsyncWebServerRequest* request, JsonVariant& json) {
-            this->HandleEntriesPost(request, json);
-        };
-
-    ServerManager.addHandler(new AsyncCallbackJsonWebHandler("/api/v1/entries", entriesPostHandler));
-
-    ServerManager.addHandler(createDeleteEntriesHandler());
+    WebServer& web = ServerManager.webServer();
+    web.onJson(
+        "/api/v1/entries",
+        [this](WebRequest& request, JsonVariant json) { HandleEntriesPost(request, json); },
+        RouteMatch::WITH_SUBPATHS);
+    web.on(
+        "/api/v1/entries", HttpMethod::DELETE,
+        [this](WebRequest& request) { handleEntriesDelete(request); }, RouteMatch::WITH_SUBPATHS);
 
     status = "initialized";
 }
 
-AsyncCallbackWebHandler* BGSourceApi::createDeleteEntriesHandler() {
-    auto handler = new AsyncCallbackWebHandler();
-    handler->setUri("/api/v1/entries");
-    handler->setMethod(HTTP_DELETE);
-    handler->onRequest([this](AsyncWebServerRequest* request) {
-        if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-            return;
-        }
+void BGSourceApi::handleEntriesDelete(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+        return;
+    }
 #ifdef DEBUG_BG_SOURCE
-        DEBUG_PRINTLN("BGSourceApi::HandleEntriesDelete");
+    DEBUG_PRINTLN("BGSourceApi::HandleEntriesDelete");
 #endif
-        clearReadings();
-        request->send(200, "application/json", "{\"status\": \"ok\"}");
-    });
-    return handler;
+    clearReadings();
+    request.send(200, "application/json", "{\"status\": \"ok\"}");
 }
 
-void BGSourceApi::HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant& json) {
+void BGSourceApi::HandleEntriesPost(WebRequest& request, JsonVariant json) {
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("BGSourceApi::HandleEntriesPost");
 #endif
@@ -47,23 +39,23 @@ void BGSourceApi::HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant&
     }
 
     if (not json.is<JsonArray>()) {
-        request->send(400, "application/json", "{\"status\": \"json parsing error\"}");
+        request.send(400, "application/json", "{\"status\": \"json parsing error\"}");
         return;
     }
     auto&& data = json.as<JsonArray>();
     std::list<GlucoseReading> readings;
     for (auto&& entry : data) {
         if (not entry.is<JsonObject>()) {
-            request->send(400, "application/json", "{\"status\": \"json parsing error\"}");
+            request.send(400, "application/json", "{\"status\": \"json parsing error\"}");
             return;
         }
         auto&& entryObj = entry.as<JsonObject>();
         if (entryObj["dateString"].isNull() || entryObj["sgv"].isNull()) {
-            request->send(400, "application/json", "{\"status\": \"json parsing error\"}");
+            request.send(400, "application/json", "{\"status\": \"json parsing error\"}");
             return;
         }
         auto sgv = entryObj["sgv"].as<int>();
-        auto direction = entryObj["direction"].as<String>();
+        auto direction = entryObj["direction"].as<std::string>();
         auto trend = entryObj["trend"].as<int>();
         auto date = entryObj["date"].as<unsigned long long>();
         auto glucoseReading = GlucoseReading();
@@ -79,7 +71,7 @@ void BGSourceApi::HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant&
 
     addReadings(readings);
 
-    request->send(200, "application/json", "{\"status\": \"ok\"}");
+    request.send(200, "application/json", "{\"status\": \"ok\"}");
 }
 
 void BGSourceApi::addReadings(const std::list<GlucoseReading>& readings) {

@@ -16,7 +16,7 @@ void BGDisplayFaceTextBase::showReading(
 void BGDisplayFaceTextBase::printReading(
     const GlucoseReading& reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
     FONT_TYPE font) const {
-    String readingToDisplay = getPrintableReading(reading.sgv, font);
+    std::string readingToDisplay = getPrintableReading(reading.sgv, font);
     DisplayManager.setFont(font);
 
     // A centered reading is already in the middle of the screen.
@@ -49,58 +49,58 @@ uint16_t BGDisplayFaceTextBase::getColorByBGValue(const GlucoseReading& reading)
     return getBandColor(bgLevel);
 }
 
-String BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) const {
+std::string BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) const {
     const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
-    return String(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
+    return std::string(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
 }
 
 #pragma region Show arrow
 
 // Glucose trends: 5x5 pixel images, one row per line.
 // clang-format off
-const uint8_t symbol_doubleUp[] PROGMEM = {
+const uint8_t symbol_doubleUp[] = {
     0b01010000,
     0b11111000,
     0b01010000,
     0b01010000,
     0b01010000,
 };
-const uint8_t symbol_singleUp[] PROGMEM = {
+const uint8_t symbol_singleUp[] = {
     0b00100000,
     0b01110000,
     0b10101000,
     0b00100000,
     0b00100000,
 };
-const uint8_t symbol_fortyFiveUp[] PROGMEM = {
+const uint8_t symbol_fortyFiveUp[] = {
     0b00111000,
     0b00011000,
     0b00101000,
     0b01000000,
     0b10000000,
 };
-const uint8_t symbol_flat[] PROGMEM = {
+const uint8_t symbol_flat[] = {
     0b00100000,
     0b00010000,
     0b11111000,
     0b00010000,
     0b00100000,
 };
-const uint8_t symbol_fortyFiveDown[] PROGMEM = {
+const uint8_t symbol_fortyFiveDown[] = {
     0b10000000,
     0b01000000,
     0b00101000,
     0b00011000,
     0b00111000,
 };
-const uint8_t symbol_singleDown[] PROGMEM = {
+const uint8_t symbol_singleDown[] = {
     0b00100000,
     0b00100000,
     0b10101000,
     0b01110000,
     0b00100000,
 };
-const uint8_t symbol_doubleDown[] PROGMEM = {
+const uint8_t symbol_doubleDown[] = {
     0b01010000,
     0b01010000,
     0b01010000,
@@ -108,7 +108,7 @@ const uint8_t symbol_doubleDown[] PROGMEM = {
     0b01010000,
 };
 
-const uint8_t symbol_empty[] PROGMEM = {
+const uint8_t symbol_empty[] = {
     0b00000000,
     0b00000000,
     0b00000000,
@@ -117,7 +117,7 @@ const uint8_t symbol_empty[] PROGMEM = {
 };
 
 // Drawn in the arrow's place once the reading is too old: the clock has no current trend to show.
-const uint8_t symbol_dataOld[] PROGMEM = {
+const uint8_t symbol_dataOld[] = {
     0b10001000,
     0b01010000,
     0b00100000,

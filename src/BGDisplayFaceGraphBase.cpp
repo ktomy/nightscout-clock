@@ -1,14 +1,13 @@
 #include "BGDisplayFaceGraphBase.h"
 
-#include <Arduino.h>
-
 #include "BGDisplayManager.h"
+#include "Numbers.h"
 #include "globals.h"
 
 int getAverageValueForPeriod(
     uint16_t fromSecondsAgo, uint16_t toSecondsAgo, const GlucoseReadings& readings) {
-    unsigned long long fromEpoch = time(NULL) - fromSecondsAgo;
-    unsigned long long toEpoch = time(NULL) - toSecondsAgo;
+    unsigned long long fromEpoch = System::now() - fromSecondsAgo;
+    unsigned long long toEpoch = System::now() - toSecondsAgo;
     // note, toEpoch is older than fromEpoch
 
     long sum = 0;
@@ -42,7 +41,7 @@ int getNormalIntervalYPosition(int value, const GlucoseBands& bands) {
 
     int out_max = yForLowestValue + 1 - yForHighestValue;
     int relative_y_inverted =
-        map(bands.shown(value), bands.shown(bands.low), bands.shown(bands.high), 0, out_max);
+        mapRange(bands.shown(value), bands.shown(bands.low), bands.shown(bands.high), 0, out_max);
     int y = yForLowestValue - relative_y_inverted;
 
     return y;
@@ -55,10 +54,10 @@ void BGDisplayFaceGraphBase::showGraph(
     const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
 
 #ifdef DEBUG_DISPLAY
-    String pixels = "Graph pixels (right to left): ";
+    std::string pixels = "Graph pixels (right to left): ";
     DEBUG_PRINTF("Pixel size: %d seconds\n", pixelSizeSeconds);
 
-    String readingsDebug = "Readings: ";
+    std::string readingsDebug = "Readings: ";
     for (const GlucoseReading& reading : readings) {
         readingsDebug += reading.toString() + " | ";
     }
@@ -114,7 +113,7 @@ void BGDisplayFaceGraphBase::showGraph(
         }
 
 #ifdef DEBUG_DISPLAY
-        pixels += String(y) + "(" + String(average) + ")" + " ";
+        pixels += std::to_string(y) + "(" + std::to_string(average) + ")" + " ";
 #endif
 
         DisplayManager.drawPixel(x_position + length - 1 - i, y, color);

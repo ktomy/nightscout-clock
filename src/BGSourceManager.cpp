@@ -1,5 +1,7 @@
 #include "BGSourceManager.h"
 
+#include <new>
+
 #include "ServerManager.h"
 
 // Define the static getInstance method
@@ -57,7 +59,13 @@ void BGSourceManager_::tick() {
     if (bgSource->isStopped()) {
         return;
     }
-    bgSource->tick();
+    try {
+        bgSource->tick();
+    } catch (const std::bad_alloc&) {
+        // Such as for a large answer: the next poll can work, so it is no reason to crash.
+        DEBUG_PRINTLN("Out of memory in the data source");
+        bgSource->abandonRequest();
+    }
     const auto& readings = bgSource->getGlucoseData();
     latestReading = readings.empty() ? GlucoseReading{0, BG_TREND::NONE, 0} : readings.back();
 }

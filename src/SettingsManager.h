@@ -2,9 +2,8 @@
 #define SettingsManager_H
 
 #include <ArduinoJson.h>
-#include <IPAddress.h>
-#include <Settings.h>
 
+#include "Settings.h"
 #include "enums.h"
 
 class SettingsManager_ {
@@ -22,11 +21,11 @@ public:
     bool loadBrightnessFromFile();
     bool trySaveJsonAsSettings(JsonDocument doc);
     // The saved settings laid over the factory settings, as the settings page loads them.
-    bool readConfigJson(String& json);
+    bool readConfigJson(std::string& json);
     void factoryReset();
     // Parses a colon- or dash-separated MAC string (e.g. AA:BB:CC:DD:EE:FF)
     // into 6 bytes. Shared with the save endpoint for validation.
-    static bool parseCustomMac(const String& macStr, uint8_t* macBytes);
+    static bool parseCustomMac(const std::string& macStr, uint8_t* macBytes);
 
     Settings settings;
 };

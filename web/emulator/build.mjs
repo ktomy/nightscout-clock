@@ -1,13 +1,12 @@
 // Builds data/clockemu.js.gz, the settings page's clock preview and the face simulator: the firmware's
-// display code from src/ and lib/ compiled to WebAssembly with Emscripten, plus the stand-ins in this folder
-// for the hardware. PlatformIO runs it before every firmware build (scripts/build_web.py); it skips the
+// display code from src/ and lib/ compiled to WebAssembly with Emscripten, on the platform in this folder. PlatformIO runs it before every firmware build (scripts/build_web.py); it skips the
 // compile when none of its inputs changed since the last build.
 //
-//   node web/emulator/build.mjs [--libs <libdeps dir>] [--core <Arduino core dir>]
+//   node web/emulator/build.mjs [--json <ArduinoJson src dir>]
 //   node web/emulator/build.mjs --emsdk-version
 //
-// Needs Emscripten EMSDK_VERSION: emcc on PATH, or the emsdk folder in EMSDK or ~/emsdk. The libraries and
-// the Arduino core come from a PlatformIO build of the ulanzi_debug or ulanzi env.
+// Needs Emscripten EMSDK_VERSION: emcc on PATH, or the emsdk folder in EMSDK or ~/emsdk. ArduinoJson
+// comes from a PlatformIO build of the ulanzi_debug or ulanzi env.
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -101,47 +100,26 @@ if (process.argv.includes("--emsdk-version")) {
     process.exit(0);
 }
 
-const libsDir = option("--libs") || ["ulanzi_debug", "ulanzi"].map(e => path.join(ROOT, ".pio", "libdeps", e))
-    .find(d => fs.existsSync(path.join(d, "ArduinoJson")));
-const coreDir = option("--core") || path.join(process.env.PLATFORMIO_CORE_DIR || path.join(os.homedir(), ".platformio"),
-    "packages", "framework-arduinoespressif32", "cores", "esp32");
-if (!libsDir || !fs.existsSync(path.join(libsDir, "ArduinoJson"))) {
-    fail("the firmware's libraries are missing: build the ulanzi_debug or ulanzi env once.");
+const jsonDir = option("--json") || ["ulanzi_debug", "ulanzi"]
+    .map(e => path.join(ROOT, ".pio", "libdeps", e, "ArduinoJson", "src")).find(d => fs.existsSync(d));
+if (!jsonDir || !fs.existsSync(path.join(jsonDir, "ArduinoJson.h"))) {
+    fail("ArduinoJson is missing: build the ulanzi_debug or ulanzi env once.");
 }
-if (!fs.existsSync(path.join(coreDir, "WString.cpp"))) fail(`no Arduino core in ${coreDir}: build the ulanzi env once.`);
 
-// The display code and the headers it includes, with this folder's replacements copied over the
-// network-facing ones, and the Arduino core's String, Print and Stream.
 const src = path.join(ROOT, "src");
-const lib = path.join(ROOT, "lib");
-const sources = [
-    ...list(src, f => f.endsWith(".h")),
-    ...list(path.join(lib, "Fonts"), f => f.endsWith(".h")),
-    ...list(path.join(lib, "LightResistor"), () => true),
-    ...list(path.join(lib, "MelodyPlayer"), () => true),
-    ...list(src, f => /^(BGDisplayFace.*|Settings.*|DisplayManager|BGDisplayManager|globals|PeripheryManager|BGAlarmManager)\.cpp$/.test(f)),
-    ...list(HERE, f => f.endsWith(".cpp")),
-    ...list(path.join(HERE, "override"), f => f.endsWith(".h")),
-    ...["WString.h", "WString.cpp", "Print.h", "Print.cpp", "Printable.h", "Stream.h", "Stream.cpp", "stdlib_noniso.h",
-        "stdlib_noniso.c"].map(f => path.join(coreDir, f)),
-];
-const libraryCpp = [
-    path.join(libsDir, "Adafruit GFX Library", "Adafruit_GFX.cpp"),
-    path.join(libsDir, "Framebuffer GFX", "Framebuffer_GFX.cpp"),
-    path.join(libsDir, "FastLED NeoMatrix", "FastLED_NeoMatrix.cpp"),
-];
-const includeDirs = ["Adafruit GFX Library", "Framebuffer GFX", "FastLED NeoMatrix", path.join("ArduinoJson", "src")]
-    .map(d => path.join(libsDir, d));
-const stubs = list(path.join(HERE, "include"), () => true);
+const DISPLAY = /^(BGDisplayFace.*|Settings.*|BGDisplayManager|BGAlarmManager|DisplayManager|PeripheryManager|Canvas|Rtttl|Text|globals)\.cpp$/;
+const units = [...list(src, f => DISPLAY.test(f)), ...list(HERE, f => f.endsWith(".cpp"))];
+const includeDirs = [src, HERE, path.join(ROOT, "lib", "Fonts"), jsonDir];
 
 // Skip the compile when the inputs and the compiler are the ones the current file was built from.
 const { emcc, emxx, env } = findEmscripten();
 const version = spawnSync(emcc, ["--version"], { env, shell: WINDOWS, encoding: "utf8" }).stdout || "";
 if (!version.includes(` ${EMSDK_VERSION} `)) fail(`Emscripten ${EMSDK_VERSION} is required; ${emcc} is a different version.`);
 const hash = crypto.createHash("sha256").update(EMSDK_VERSION);
-for (const file of [fileURLToPath(import.meta.url), ...stubs, ...sources, ...libraryCpp,
-    ...includeDirs.flatMap(d => fs.readdirSync(d, { recursive: true }).map(f => path.join(d, f)))].sort()) {
-    if (fs.statSync(file).isFile()) hash.update(path.basename(file)).update(fs.readFileSync(file));
+const headers = includeDirs.flatMap(d => fs.readdirSync(d, { recursive: true }).map(f => path.join(d, f)))
+    .filter(f => /\.(h|hpp)$/.test(f));
+for (const file of [fileURLToPath(import.meta.url), ...units, ...headers].sort()) {
+    hash.update(path.basename(file)).update(fs.readFileSync(file));
 }
 const stamp = hash.digest("hex");
 const stampFile = path.join(OUT, "inputs.sha256");
@@ -151,19 +129,13 @@ if (fs.existsSync(TARGET) && fs.existsSync(stampFile) && fs.readFileSync(stampFi
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.mkdirSync(path.join(OUT, "src"), { recursive: true });
-fs.mkdirSync(path.join(OUT, "obj"));
-for (const file of sources) fs.copyFileSync(file, path.join(OUT, "src", path.basename(file)));
+fs.mkdirSync(OUT, { recursive: true });
 
 console.log("Building the clock preview (data/clockemu.js.gz)...");
-const flags = ["-Oz", "-w", "-DARDUINO=10819", "-DESP32", "-DULANZI", "-include", path.join(HERE, "include", "emu_prelude.h"),
-    `-I${path.join(HERE, "include")}`, `-I${path.join(OUT, "src")}`, ...includeDirs.map(d => `-I${d}`)];
-const units = [...list(path.join(OUT, "src"), f => /\.(c|cpp)$/.test(f)), ...libraryCpp];
-const objects = units.map(f => path.join(OUT, "obj", path.basename(f).replace(/\.[^.]+$/, ".o")));
+const flags = ["-std=c++17", "-Oz", "-w", ...includeDirs.map(d => `-I${d}`)];
+const objects = units.map(f => path.join(OUT, path.basename(f).replace(/\.cpp$/, ".o")));
 try {
-    await parallel(units.map((file, i) => () => (file.endsWith(".c")
-        ? run(emcc, ["-std=gnu11", ...flags, "-c", file, "-o", objects[i]], env)
-        : run(emxx, ["-std=gnu++17", ...flags, "-c", file, "-o", objects[i]], env))), os.cpus().length);
+    await parallel(units.map((file, i) => () => run(emxx, [...flags, "-c", file, "-o", objects[i]], env)), os.cpus().length);
     // emmalloc and Closure keep the download small.
     await run(emxx, ["-Oz", ...objects, "-o", path.join(OUT, "clockemu.js"), "-sMODULARIZE=1", "-sEXPORT_NAME=createClockEmu",
         "-sSINGLE_FILE=1", "-sENVIRONMENT=web", "-sALLOW_MEMORY_GROWTH=1", "-sINITIAL_MEMORY=4194304", "-sSTACK_SIZE=262144",

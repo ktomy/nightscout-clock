@@ -4,11 +4,11 @@
 #define BGSOURCEMEDTRUM_H
 
 #include <ArduinoJson.h>
-#include <DisplayManager.h>
-#include <ServerManager.h>
-#include <SettingsManager.h>
 
 #include "BGSource.h"
+#include "DisplayManager.h"
+#include "ServerManager.h"
+#include "SettingsManager.h"
 
 // Implements Medtrum Easy Follow glucose data source
 
@@ -18,15 +18,15 @@ public:
     void setup() override;
 
 private:
-    String sessionCookie;
+    std::string sessionCookie;
     // Polls in a row whose history request failed, and the time after which readings are missing.
     int historyFailures = 0;
     unsigned long long historySince = 0;
     bool login();
-    void refuseAnswer(const String& message);
+    void refuseAnswer(const std::string& message);
     bool isLoggedIn() const { return sessionCookie != ""; }
-    GlucoseReading getCurrentGlucose(String& username, bool& ok);
-    std::list<GlucoseReading> getHistory(const String& username, time_t from, time_t to, bool& ok);
+    GlucoseReading getCurrentGlucose(std::string& username, bool& ok);
+    std::list<GlucoseReading> getHistory(const std::string& username, time_t from, time_t to, bool& ok);
 };
 
 #endif  // BGSOURCEMEDTRUM_H

@@ -18,15 +18,18 @@ public:
 private:
     void updateReadings(GlucoseReadings& readings) override;
     void updateReadings(
-        DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword,
+        DEXCOM_SERVER dexcomServer, const std::string& dexcomUsername, const std::string& dexcomPassword,
         GlucoseReadings& readings);
     std::list<GlucoseReading> retrieveReadings(
-        DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword, int forMinutes,
-        int readingsCount, bool isRetry = false);
-    String accountId;
-    String sessionId;
-    String getAccountId(DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword);
-    String getSessionId(DEXCOM_SERVER dexcomServer, String accountId, String dexcomPassword);
+        DEXCOM_SERVER dexcomServer, const std::string& dexcomUsername, const std::string& dexcomPassword,
+        int forMinutes, int readingsCount, bool isRetry = false);
+    std::string accountId;
+    std::string sessionId;
+    std::string getAccountId(
+        DEXCOM_SERVER dexcomServer, const std::string& dexcomUsername,
+        const std::string& dexcomPassword);
+    std::string getSessionId(
+        DEXCOM_SERVER dexcomServer, const std::string& accountId, const std::string& dexcomPassword);
 };
 
 #endif  // BGSOURCEDEXCOM_H

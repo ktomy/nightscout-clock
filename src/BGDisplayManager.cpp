@@ -9,6 +9,7 @@
 #include "ServerManager.h"
 #include "SettingsManager.h"
 #include "globals.h"
+#include "platform/System.h"
 
 // The getter for the instantiated singleton instance
 BGDisplayManager_& BGDisplayManager_::getInstance() {
@@ -74,7 +75,7 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = false;
     faceCycleTimerStarted = false;
 
-    const std::vector<String>& activeIds = SettingsManager.settings.active_faces;
+    const std::vector<std::string>& activeIds = SettingsManager.settings.active_faces;
     for (int index = 0; static_cast<size_t>(index) < faces.size(); index++) {
         if (std::find(activeIds.begin(), activeIds.end(), faces[index].id) != activeIds.end()) {
             activeFaces.push_back(index);
@@ -101,9 +102,9 @@ bool BGDisplayManager_::isFaceActive(int index) const {
     return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
 }
 
-String BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
+std::string BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
 
-int BGDisplayManager_::findFaceIndex(const String& id) const {
+int BGDisplayManager_::findFaceIndex(const std::string& id) const {
     for (size_t index = 0; index < faces.size(); index++) {
         if (faces[index].id == id) {
             return static_cast<int>(index);
@@ -123,10 +124,10 @@ bool BGDisplayManager_::usesDeviceValues() const {
 
 const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
 
-void BGDisplayManager_::setFace(const String& id) { setFaceByIndex(findFaceIndex(id)); }
+void BGDisplayManager_::setFace(const std::string& id) { setFaceByIndex(findFaceIndex(id)); }
 
 // Safe to call from the web server task: it only records the face, and tick() switches to it.
-bool BGDisplayManager_::requestFace(const String& id) {
+bool BGDisplayManager_::requestFace(const std::string& id) {
     const int index = findFaceIndex(id);
     if (index < 0) {
         return false;
@@ -181,7 +182,7 @@ void BGDisplayManager_::showPreviousFace() {
 }
 
 void BGDisplayManager_::resetFaceCycleTimer() {
-    lastFaceCycleMillis = millis();
+    lastFaceCycleMillis = System::millis();
     faceCycleTimerStarted = true;
 }
 
@@ -200,15 +201,15 @@ void BGDisplayManager_::updateFaceCycle() {
         return;
     }
 
-    unsigned long currentMillis = millis();
+    uint32_t currentMillis = System::millis();
     if (!faceCycleTimerStarted) {
         lastFaceCycleMillis = currentMillis;
         faceCycleTimerStarted = true;
         return;
     }
 
-    unsigned long intervalMillis =
-        static_cast<unsigned long>(SettingsManager.settings.face_cycle_interval_seconds) * 1000UL;
+    const uint32_t intervalMillis =
+        static_cast<uint32_t>(SettingsManager.settings.face_cycle_interval_seconds) * 1000;
     if (currentMillis - lastFaceCycleMillis >= intervalMillis) {
         showNextFace();
     }
@@ -216,7 +217,7 @@ void BGDisplayManager_::updateFaceCycle() {
 
 void BGDisplayManager_::updateSurpriseMode() {
     // Let the Nyan run across once plus its pause, then restore the previous face.
-    if (!surpriseModeActive || millis() - surpriseStartMs < 8000)
+    if (!surpriseModeActive || System::millis() - surpriseStartMs < 8000)
         return;
     surpriseModeActive = false;
     setFaceByIndex(currentFaceIndex);
@@ -253,7 +254,7 @@ void BGDisplayManager_::tick() {
         requestedFaceSteps++;
     }
     if (!MATRIX_OFF && currentFace->needsFrequentRefresh()) {
-        unsigned long now = millis();
+        const uint32_t now = System::millis();
         if (now - lastFrequentRefreshMillis >= currentFace->getFrequentRefreshIntervalMs()) {
             lastFrequentRefreshMillis = now;
             runRenderCycle(RenderReason::FORCED, ServerManager.getTimezonedTime());
@@ -277,7 +278,7 @@ bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
         return false;
     }
 
-    const unsigned long frame = millis() / stepMillis;
+    const unsigned long frame = System::millis() / stepMillis;
     if (frame == lastAnimationFrame && !redraw) {
         return false;
     }
@@ -317,11 +318,11 @@ void BGDisplayManager_::updateFaceSchedule() {
         return;
     }
 
-    static unsigned long lastCheckMillis = 0;
-    if (millis() - lastCheckMillis < 1000) {
+    static uint32_t lastCheckMillis = 0;
+    if (System::millis() - lastCheckMillis < 1000) {
         return;
     }
-    lastCheckMillis = millis();
+    lastCheckMillis = System::millis();
 
     tm now;
     if (!ServerManager.tryGetTimezonedTime(now)) {
@@ -437,7 +438,7 @@ void BGDisplayManager_::showData(const GlucoseReadings& glucoseReadings) {
         isSurpriseReading(
             glucoseReadings.back().sgv, SettingsManager.settings.bg_units != BG_UNIT::MGDL)) {
         surpriseModeActive = true;
-        surpriseStartMs = millis();
+        surpriseStartMs = System::millis();
         currentFace = &nyanUnicornFace;
         currentFace->onActivate();
     }

@@ -1,7 +1,11 @@
 #include "BGDisplayFaceRainbowClock.h"
 
+#include <algorithm>
+
+#include "Numbers.h"
 #include "ServerManager.h"
 #include "globals.h"
+#include "platform/System.h"
 
 namespace {
 constexpr unsigned long RAINBOW_STEP_MS = 80;
@@ -51,7 +55,7 @@ void BGDisplayFaceRainbowClock::showTime() const {
             text, sizeof(text), "%02d:%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
     }
 
-    uint8_t hueOffset = (millis() / 20) % 256;
+    uint8_t hueOffset = (System::millis() / 20) % 256;
     uint8_t textLength = strlen(text);
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
 
@@ -60,7 +64,7 @@ void BGDisplayFaceRainbowClock::showTime() const {
 
     for (uint8_t i = 0; i < textLength; i++) {
         char ch[2] = {text[i], '\0'};
-        uint8_t hue = map(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;
+        uint8_t hue = mapRange(i, 0, std::max((int)textLength, 1), 0, 255) + hueOffset;
         DisplayManager.setTextColor(getRainbowColor(hue));
         DisplayManager.printText(x, 6, ch, TEXT_ALIGNMENT::LEFT, 2);
         x += DisplayManager.getTextWidth(ch, 2);

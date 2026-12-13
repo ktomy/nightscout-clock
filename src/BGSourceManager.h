@@ -1,8 +1,6 @@
 #ifndef BGSOURCEMANAGER_H
 #define BGSOURCEMANAGER_H
 
-#include <Arduino.h>
-
 #include "BGSource.h"
 #include "BGSourceApi.h"
 #include "BGSourceDexcom.h"
@@ -31,7 +29,7 @@ public:
     GlucoseReading getLatestReading() const { return latestReading; }
     BG_SOURCE getCurrentSourceType() const { return currentSourceType; }
     BGSource* getSource() const { return bgSource; }
-    String getSourceStatus() const { return (bgSource) ? bgSource->getStatus() : "unknown"; }
+    std::string getSourceStatus() const { return (bgSource) ? bgSource->getStatus() : "unknown"; }
 
 private:
     BGSourceManager_();
@@ -40,7 +38,7 @@ private:
     BGSourceManager_(const BGSourceManager_&) = delete;
     BGSourceManager_& operator=(const BGSourceManager_&) = delete;
     BGSource* bgSource = nullptr;
-    BG_SOURCE currentSourceType;
+    BG_SOURCE currentSourceType = BG_SOURCE::NO_SOURCE;
     unsigned long long lastPollEpoch = 0;
     GlucoseReading latestReading{0, BG_TREND::NONE, 0};
 };

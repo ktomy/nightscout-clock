@@ -3,7 +3,7 @@
 namespace {
 constexpr int ICON_HEIGHT = 6;
 // clang-format off
-const uint8_t PROGMEM PUMP_ICON[] = {
+const uint8_t PUMP_ICON[] = {
     1, 1, 1, 1, 1, 1, 0,
     1, 3, 3, 3, 3, 1, 0,
     1, 3, 3, 3, 3, 1, 0,

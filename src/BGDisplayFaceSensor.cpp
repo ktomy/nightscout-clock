@@ -3,7 +3,7 @@
 namespace {
 constexpr int ICON_HEIGHT = 7;
 // clang-format off
-const uint8_t PROGMEM SENSOR_ICON[] = {
+const uint8_t SENSOR_ICON[] = {
     0, 0, 1, 1, 1, 0, 0,
     0, 1, 1, 1, 1, 1, 0,
     1, 1, 0, 0, 0, 1, 1,

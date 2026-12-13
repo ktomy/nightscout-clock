@@ -1,9 +1,8 @@
 #ifndef BGSOURCELIBRELINKUP_H
 #define BGSOURCELIBRELINKUP_H
 
-#include <mbedtls/sha256.h>
-
 #include <map>
+#include <string>
 
 #include "BGSource.h"
 #include "SettingsManager.h"
@@ -23,20 +22,22 @@
 class AuthTicket {
 public:
     AuthTicket() = default;
-    AuthTicket(String token, unsigned long long expires, unsigned long long duration, String accountId)
+    AuthTicket(
+        std::string token, unsigned long long expires, unsigned long long duration,
+        std::string accountId)
         : token(token), expires(expires), duration(duration), accountId(accountId) {}
-    unsigned long long expires;
-    unsigned long long duration;
-    String token;
-    String accountId;
-    String patientId;
+    std::string token;
+    unsigned long long expires = 0;
+    unsigned long long duration = 0;
+    std::string accountId;
+    std::string patientId;
 };
 
 class PatientInfo {
 public:
-    String patientId;
-    String firstName;
-    String lastName;
+    std::string patientId;
+    std::string firstName;
+    std::string lastName;
 };
 
 class BGSourceLibreLinkUp : public BGSource {
@@ -52,22 +53,23 @@ private:
     // Graph requests that failed in a row since the last gap; the readings before it are missing.
     int historyFailures = 0;
     void closeConnection();
-    int requestConnections(const String& url);
-    void handleFailedRequest(const String& message, int responseCode);
+    void handlePatientsGet(WebRequest& request);
+    int requestConnections(const std::string& url);
+    void handleFailedRequest(const std::string& message, int responseCode);
     bool hasValidAuthentication();
     void deleteAuthTicket();
     AuthTicket login();
     AuthTicket authTicket;
     std::list<GlucoseReading> getReadings(unsigned long long lastReadingEpoch);
     GlucoseReading getLibreLinkUpConnection();
-    String encodeSHA256(String toEncode);
-    std::map<String, String> standardHeaders = {
+    std::string encodeSHA256(const std::string& toEncode);
+    std::map<std::string, std::string> standardHeaders = {
         {"User-Agent", USER_AGENT},
         // {"Accept", "application/json"},
         {"Content-Type", "application/json;charset=UTF-8"},
         {"version", LIBRE_LINK_UP_VERSION},
         {"product", LIBRE_LINK_UP_PRODUCT}};
-    std::map<String, String> libreEndpoints = {
+    std::map<std::string, std::string> libreEndpoints = {
         {"AE", "api-ae.libreview.io"},   {"AP", "api-ap.libreview.io"}, {"AU", "api-au.libreview.io"},
         {"CA", "api-ca.libreview.io"},   {"DE", "api-de.libreview.io"}, {"EU", "api-eu.libreview.io"},
         {"EU2", "api-eu2.libreview.io"}, {"FR", "api-fr.libreview.io"}, {"JP", "api-jp.libreview.io"},

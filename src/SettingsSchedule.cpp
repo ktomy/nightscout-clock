@@ -1,12 +1,10 @@
 #include "SettingsSchedule.h"
 
-#include <Arduino.h>
-
 #include "SettingsMigration.h"
 #include "SettingsTime.h"
 #include "globals.h"
 
-String readFaceId(JsonVariantConst value) {
+std::string readFaceId(JsonVariantConst value) {
     if (value.is<int>()) {
         const char* id = numberedFaceId(value.as<int>());
         if (id != nullptr) {
@@ -14,7 +12,7 @@ String readFaceId(JsonVariantConst value) {
         }
     }
     // Any other value is kept, and an unknown one is ignored like any unknown face.
-    return value.as<String>();
+    return value.as<std::string>();
 }
 
 std::vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
@@ -32,7 +30,7 @@ std::vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
         }
 
         FaceScheduleEntry entry;
-        entry.startMinutes = parseTimeOfDayMinutes(item["time"].as<String>());
+        entry.startMinutes = parseTimeOfDayMinutes(item["time"].as<std::string>());
         entry.face = readFaceId(item["face"]);
         entry.brightness = item["brightness"] | 0;
 

@@ -1,8 +1,6 @@
 #ifndef BGDisplayManager_h
 #define BGDisplayManager_h
 
-#include <Arduino.h>
-
 #include <atomic>
 #include <vector>
 
@@ -31,8 +29,8 @@
 #include "SettingsSchedule.h"
 
 struct RegisteredClockFace {
-    String id;
-    String name;
+    std::string id;
+    std::string name;
     BGDisplayFace* instance;
 };
 
@@ -46,10 +44,10 @@ private:
     bool lastRenderedDataWasOld = false;
     bool faceCycleActive = false;
     bool faceCycleTimerStarted = false;
-    unsigned long lastFaceCycleMillis = 0;
+    uint32_t lastFaceCycleMillis = 0;
     std::vector<int> activeFaces;
     unsigned long lastAnimationFrame = 0;
-    unsigned long lastFrequentRefreshMillis = 0;
+    uint32_t lastFrequentRefreshMillis = 0;
     std::vector<FaceScheduleEntry> faceSchedule;  // sorted by start time
     bool faceScheduleActive = false;
     int appliedScheduleEntry = -1;
@@ -59,13 +57,13 @@ private:
     // runs across once, then the selected face returns. It cannot be selected, so it is not in `faces`.
     BGDisplayFaceNyanUnicorn nyanUnicornFace;
     bool surpriseModeActive = false;
-    unsigned long surpriseStartMs = 0;
+    uint32_t surpriseStartMs = 0;
     // Face asked for by the web server task, applied by tick() on the main loop; -1 means none.
     std::atomic<int> pendingFaceIndex{-1};
     std::atomic<int> pendingFaceSteps{0};
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
-    int findFaceIndex(const String& id) const;
+    int findFaceIndex(const std::string& id) const;
     void setFaceByIndex(int index);
     void configureActiveFaces();
     void updateFaceCycle();
@@ -89,13 +87,13 @@ public:
     const std::vector<RegisteredClockFace>& getFaces() const;
     // Whether the buttons and cycling include the face at this index of getFaces().
     bool isFaceActive(int index) const;
-    String getCurrentFaceId() const;
+    std::string getCurrentFaceId() const;
     bool suppressesNewAlarms() const;
     // Whether an active face, or the one on the display, shows the data source's DeviceValues.
     bool usesDeviceValues() const;
 
-    void setFace(const String& id);
-    bool requestFace(const String& id);
+    void setFace(const std::string& id);
+    bool requestFace(const std::string& id);
     void requestNextFace();
     void requestPreviousFace();
     void showNextFace();

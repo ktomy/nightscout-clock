@@ -34,46 +34,45 @@ private:
         const char* cloudBase;
     };
     struct Patient {
-        String username;
-        String name;
+        std::string username;
+        std::string name;
     };
     static const Region regions[];
     const Region& region() const;
 
     // The sign-in, shared with the web server task.
     std::mutex signInMutex;
-    String pendingVerifier;
-    String pendingState;
+    std::string pendingVerifier;
+    std::string pendingState;
     unsigned long long pendingSince = 0;
-    String pendingCode;
+    std::string pendingCode;
     bool signOutRequested = false;
-    String signInError;
-    String accountJson = "null";
+    std::string signInError;
+    std::string accountJson = "null";
 
     // Kept by the main loop.
-    String refreshToken;
-    String accessToken;
+    std::string refreshToken;
+    std::string accessToken;
     unsigned long long accessTokenExpires = 0;
-    String username;
-    String role;
+    std::string username;
+    std::string role;
     std::list<Patient> patients;
-    String patientUsername;
-    unsigned long lastSignInHint = 0;
+    std::string patientUsername;
 
     void registerHandlers();
-    String startSignIn();
-    bool acceptRedirect(const String& code, const String& state, String& error);
+    std::string startSignIn();
+    bool acceptRedirect(const std::string& code, const std::string& state, std::string& error);
     void handleSignInRequests();
     // A care partner who follows several patients and has chosen none.
     bool waitingForPatient() const;
-    void setSignInError(const String& error);
-    void forgetSignIn(const String& reason);
-    bool exchangeCode(const String& code, const String& verifier);
+    void setSignInError(const std::string& error);
+    void forgetSignIn(const std::string& reason);
+    bool exchangeCode(const std::string& code, const std::string& verifier);
     bool refreshAccessToken();
-    bool requestToken(const String& body, bool isRefresh);
+    bool requestToken(const std::string& body, bool isRefresh);
     bool loadAccount();
     void updateAccountJson();
-    bool getJson(const String& url, JsonDocument& doc, const char* what);
+    bool getJson(const std::string& url, JsonDocument& doc, const char* what);
     bool getDisplayMessage(JsonDocument& doc);
     BG_TREND parseTrend(const char* trend) const;
 };

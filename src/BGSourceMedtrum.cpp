@@ -1,16 +1,15 @@
 
 #include "BGSourceMedtrum.h"
 
-#include <Arduino.h>
 #include <ArduinoJson.h>
-#include <DisplayManager.h>
-#include <ServerManager.h>
-#include <SettingsManager.h>
 
 #include <algorithm>
 #include <cmath>
 
+#include "DisplayManager.h"
 #include "GlucoseUnits.h"
+#include "ServerManager.h"
+#include "SettingsManager.h"
 
 #define MEDTRUM_LOGIN_URL "https://easyview.medtrum.eu/mobile/ajax/login"
 #define MEDTRUM_MONITOR_URL "https://easyview.medtrum.eu/mobile/ajax/monitor?flag=monitor_list"
@@ -23,35 +22,34 @@ void BGSourceMedtrum::setup() {
 }
 
 bool BGSourceMedtrum::login() {
-    String email = SettingsManager.settings.medtrum_email;
-    String password = SettingsManager.settings.medtrum_password;
+    std::string email = SettingsManager.settings.medtrum_email;
+    std::string password = SettingsManager.settings.medtrum_password;
     if (email == "" || password == "") {
         status = "not_configured";
         DisplayManager.showFatalError(
-            "Medtrum credentials not set, go to http://" + ServerManager.myIP.toString() +
-            "/ to configure");
+            "Medtrum credentials not set, go to http://" + ServerManager.myIP + "/ to configure");
 
         return false;
     }
-    client->begin(*wifiSecureClient, MEDTRUM_LOGIN_URL);
+    client->begin(MEDTRUM_LOGIN_URL);
     client->setTimeout(15000);
     client->addHeader("DevInfo", "Android 12;Xiamoi vayu;Android 12");
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");
     client->addHeader("User-Agent", "okhttp/3.5.0");
     client->addHeader("Content-Type", "application/x-www-form-urlencoded");
-    String body =
+    std::string body =
         "apptype=Follow&user_name=" + email + "&password=" + password + "&platform=google&user_type=M";
 
-    const char* headerKeys[] = {"Set-Cookie"};
-    client->collectHeaders(headerKeys, 1);
+    client->collectHeader("Set-Cookie");
 
     logNetworkAndMemoryStats("before", "Medtrum login");
-    int responseCode = client->POST(body);
+    int responseCode = client->post(body);
     logNetworkAndMemoryStats("after", "Medtrum login");
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         status = "login_failed";
         if (!firstConnectionSuccess) {
-            showConnectionError("Medtrum login failed: HTTP " + String(responseCode), responseCode);
+            showConnectionError(
+                "Medtrum login failed: HTTP " + std::to_string(responseCode), responseCode);
         } else {
             handleFailedAttempt();
         }
@@ -60,7 +58,7 @@ bool BGSourceMedtrum::login() {
         return false;
     }
 
-    String response = client->getString();
+    std::string response = client->body();
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, response);
     if (error && firstConnectionSuccess) {
@@ -71,9 +69,10 @@ bool BGSourceMedtrum::login() {
         handleFailedAttempt();
         return false;
     }
-    if (error || doc["res"].as<String>() != "OK") {
+    if (error || doc["res"].as<std::string>() != "OK") {
         status = "login_failed";
-        String detail = doc["resdetail"].isNull() ? "Unknown error" : doc["resdetail"].as<String>();
+        std::string detail =
+            doc["resdetail"].isNull() ? "Unknown error" : doc["resdetail"].as<std::string>();
         DisplayManager.showFatalError("Medtrum login failed: " + detail);
         client->end();
         sessionCookie = "";
@@ -95,7 +94,7 @@ bool BGSourceMedtrum::login() {
 
 // An answer that is cut short, or an error such as an expired session. Once the clock has been
 // connected, the next poll logs in again instead of stopping for the message and a restart.
-void BGSourceMedtrum::refuseAnswer(const String& message) {
+void BGSourceMedtrum::refuseAnswer(const std::string& message) {
     if (!firstConnectionSuccess) {
         DisplayManager.showFatalError(message);
         return;
@@ -137,10 +136,10 @@ BG_TREND parseTrendFromGlucoseRate(int glucoseRate) {
     return trend;
 }
 
-GlucoseReading BGSourceMedtrum::getCurrentGlucose(String& username, bool& ok) {
+GlucoseReading BGSourceMedtrum::getCurrentGlucose(std::string& username, bool& ok) {
     GlucoseReading reading;
     ok = false;
-    client->begin(*wifiSecureClient, MEDTRUM_MONITOR_URL);
+    client->begin(MEDTRUM_MONITOR_URL);
     client->addHeader("DevInfo", "Android 12;Xiamoi vayu;Android 12");
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");
     client->addHeader("User-Agent", "okhttp/3.5.0");
@@ -149,13 +148,13 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(String& username, bool& ok) {
     DEBUG_PRINTLN("Cookie: " + sessionCookie);
 #endif
     logNetworkAndMemoryStats("before", "Medtrum glucose");
-    int responseCode = client->GET();
+    int responseCode = client->get();
     logNetworkAndMemoryStats("after", "Medtrum glucose");
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         status = "get_glucose_failed";
         if (!firstConnectionSuccess) {
             showConnectionError(
-                "Medtrum get glucose failed: HTTP " + String(responseCode), responseCode);
+                "Medtrum get glucose failed: HTTP " + std::to_string(responseCode), responseCode);
         } else {
             handleFailedAttempt();
             if (responseCode > 0) {
@@ -166,19 +165,20 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(String& username, bool& ok) {
         client->end();
         return reading;
     }
-    String response = client->getString();
+    std::string response = client->body();
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, response);
-    if (error || doc["res"].as<String>() != "OK") {
+    if (error || doc["res"].as<std::string>() != "OK") {
         status = "get_glucose_failed";
-        String detail = doc["resdetail"].isNull() ? "Unknown error" : doc["resdetail"].as<String>();
+        std::string detail =
+            doc["resdetail"].isNull() ? "Unknown error" : doc["resdetail"].as<std::string>();
         client->end();
         refuseAnswer("Medtrum get glucose failed: " + detail);
         return reading;
     }
     double glucose = doc["monitorlist"][0]["sensor_status"]["glucose"].as<double>();
     int glucoseRate = doc["monitorlist"][0]["sensor_status"]["glucoseRate"].as<int>();
-    username = doc["monitorlist"][0]["username"].as<String>();
+    username = doc["monitorlist"][0]["username"].as<std::string>();
     unsigned long long glucoseTimestamp =
         doc["monitorlist"][0]["sensor_status"]["updateTime"].as<unsigned long long>();
     int glucosemgdl;
@@ -200,22 +200,23 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(String& username, bool& ok) {
 }
 
 std::list<GlucoseReading> BGSourceMedtrum::getHistory(
-    const String& username, time_t from, time_t to, bool& ok) {
+    const std::string& username, time_t from, time_t to, bool& ok) {
     std::list<GlucoseReading> readings;
     ok = false;
     char st[32], et[32];
     strftime(st, sizeof(st), "%Y-%m-%d%%20%H:%M:%S", gmtime(&from));
     strftime(et, sizeof(et), "%Y-%m-%d%%20%H:%M:%S", gmtime(&to));
-    String url = String(MEDTRUM_HISTORY_URL) + "&st=" + st + "&et=" + et + "&user_name=" + username;
-    client->begin(*wifiSecureClient, url);
+    std::string url =
+        std::string(MEDTRUM_HISTORY_URL) + "&st=" + st + "&et=" + et + "&user_name=" + username;
+    client->begin(url);
     client->addHeader("DevInfo", "Android 12;Xiamoi vayu;Android 12");
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");
     client->addHeader("User-Agent", "okhttp/3.5.0");
     client->addHeader("Cookie", sessionCookie);
     logNetworkAndMemoryStats("before", "Medtrum history");
-    int responseCode = client->GET();
+    int responseCode = client->get();
     logNetworkAndMemoryStats("after", "Medtrum history");
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         status = "get_history_failed";
         handleFailedAttempt();
         if (responseCode > 0) {
@@ -225,12 +226,13 @@ std::list<GlucoseReading> BGSourceMedtrum::getHistory(
         client->end();
         return readings;
     }
-    String response = client->getString();
+    std::string response = client->body();
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, response);
-    if (error || doc["res"].as<String>() != "OK") {
+    if (error || doc["res"].as<std::string>() != "OK") {
         status = "get_history_failed";
-        String detail = doc["resdetail"].isNull() ? "Unknown error" : doc["resdetail"].as<String>();
+        std::string detail =
+            doc["resdetail"].isNull() ? "Unknown error" : doc["resdetail"].as<std::string>();
         client->end();
         refuseAnswer("Medtrum get history failed: " + detail);
         return readings;
@@ -263,7 +265,7 @@ void BGSourceMedtrum::updateReadings(GlucoseReadings& readings) {
     }
 
     // Get current glucose
-    String username;
+    std::string username;
     bool ok = false;
     GlucoseReading currentReading = getCurrentGlucose(username, ok);
     if (!ok) {
@@ -293,7 +295,7 @@ void BGSourceMedtrum::updateReadings(GlucoseReadings& readings) {
         unsigned long long oldestKept = currentReading.epoch - BG_BACKFILL_SECONDS;
         time_t from = std::max(historySince, oldestKept) + 1;
         time_t to = from + 60 * 60;  // 1 hour intervals
-        time_t now = time(NULL);
+        time_t now = System::now();
         // A reading can be a little ahead of the clock's time, and nothing is asked for past it.
         while (from < currentReading.epoch && from < now) {
             if (to > now) {
@@ -318,7 +320,8 @@ void BGSourceMedtrum::updateReadings(GlucoseReadings& readings) {
     readings.addAll(newReadings);
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTF(
-        "Existing readings: %u, history requests failed in a row: %d", readings.size(), historyFailures);
+        "Existing readings: %zu, history requests failed in a row: %d", readings.size(),
+        historyFailures);
 #endif
 
     status = "connected";

@@ -1,46 +1,35 @@
 #include "BGSource.h"
 
-#include <esp_heap_caps.h>
-
 #include "BGDisplayManager.h"
 #include "ServerManager.h"
-#include "TlsMemory.h"
-
-unsigned long lastCallAttemptMills = 0;
+#include "Text.h"
+#include "platform/Memory.h"
+#include "platform/Wifi.h"
 
 void BGSource::setup() {
-    client = new HTTPClient();
-    wifiSecureClient = new WiFiClientSecure();
-    wifiSecureClient->setInsecure();
-    // The default handshake timeout is 120 s. A handshake that stalls blocks the main loop, so the
-    // display, alarms and polling stop for that long; a normal one takes one or two seconds.
-    wifiSecureClient->setHandshakeTimeout(15);
-    // A response is read through Stream, which waits 1 s for each byte by default: the setTimeout of
-    // WiFiClientSecure, which HTTPClient calls, sets only the connection's timeout. A pause of over a
-    // second in a large response, seen a few times a day with CareLink, made the read fail.
-    wifiSecureClient->Stream::setTimeout(5000);
+    client = HttpClient::create();
     status = "initialized";
 }
 
 void BGSource::end() {
     stopped = true;
-    // HTTPClient's destructor stops the connection it kept for reuse, so it goes first, while that
-    // connection still exists.
-    delete client;
-    client = nullptr;
-    if (wifiSecureClient != nullptr) {
-        wifiSecureClient->stop();
-        delete wifiSecureClient;
-        wifiSecureClient = nullptr;
-    }
+    client.reset();
     status = "stopped";
 }
 
-bool BGSource::rejectIfStopped(AsyncWebServerRequest* request) const {
+void BGSource::abandonRequest() {
+    if (client) {
+        client->close();
+    }
+    lastCallAttemptEpoch = System::now();
+    handleFailedAttempt();
+}
+
+bool BGSource::rejectIfStopped(WebRequest& request) const {
     if (!stopped) {
         return false;
     }
-    request->send(503, "application/json", "{\"status\": \"stopped\"}");
+    request.send(503, "application/json", "{\"status\": \"stopped\"}");
     return true;
 }
 
@@ -51,29 +40,22 @@ void BGSource::handleFailedAttempt() {
     }
 }
 
-void BGSource::showConnectionError(const String& message, int responseCode) {
+void BGSource::showConnectionError(const std::string& message, int responseCode) {
     // No answer, or an error on the server's side: the next poll can succeed without a restart.
-    bool isTemporary = responseCode <= 0 || responseCode >= HTTP_CODE_INTERNAL_SERVER_ERROR;
+    bool isTemporary = responseCode <= 0 || responseCode >= HttpStatus::INTERNAL_SERVER_ERROR;
     DisplayManager.showFatalError(message, !isTemporary);
     handleFailedAttempt();
 }
 
 void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) const {
 #ifdef DEBUG_MEMORY
-    // The memory malloc() can use; see the [mem] line in main.cpp.
-    multi_heap_info_t heap;
-    heap_caps_get_info(&heap, MALLOC_CAP_8BIT);
-    DEBUG_PRINTF(
-        "[net] %s %s: RSSI %d dBm, free heap %u, largest block %u, lowest free heap %u, free blocks "
-        "%u; %s",
-        stage, request, WiFi.RSSI(), heap.total_free_bytes, heap.largest_free_block,
-        heap.minimum_free_bytes, heap.free_blocks, TlsMemory::stats().c_str());
+    DEBUG_PRINTF("[net] %s %s: %s", stage, request, Memory::report().c_str());
 #endif
 }
 
 void BGSource::tick() {
     unsigned long long currentTime = ServerManager.getUtcEpoch();
-    bool online = WiFi.status() == WL_CONNECTED;
+    bool online = Wifi::isConnected();
     if (online && wasOffline) {
         // Back on the network: ask now, rather than up to a minute later. The failures counted while
         // off it are over, and not every source resets them after a successful request.
@@ -81,8 +63,8 @@ void BGSource::tick() {
         lastCallAttemptEpoch = 0;
         ServerManager.failedAttempts = 0;
         // A connection kept open from before is usually dead by now, and the request would fail on it.
-        if (wifiSecureClient != nullptr) {
-            wifiSecureClient->stop();
+        if (client) {
+            client->close();
         }
         DEBUG_PRINTLN("Back on the network, requesting data now");
     }
@@ -108,7 +90,7 @@ void BGSource::tick() {
         [[maybe_unused]] size_t deletedCount =
             glucoseReadings.removeOlderThan(currentTime - BG_BACKFILL_SECONDS);
 #ifdef DEBUG_BG_SOURCE
-        DEBUG_PRINTF("Deleted %u old readings", deletedCount);
+        DEBUG_PRINTF("Deleted %zu old readings", deletedCount);
 #endif
 
         const bool wasConnected = firstConnectionSuccess;
@@ -136,7 +118,7 @@ void BGSource::tick() {
 #ifdef DEBUG_BG_SOURCE
             DEBUG_PRINTF(
                 "BGSource::tick: Adjusting lastCallAttemptEpoch to %llu from %llu (delte %llu)",
-                lastReading.epoch + 5, currentTime, currentTime - (lastReading.epoch + 5))
+                lastReading.epoch + 5, currentTime, currentTime - (lastReading.epoch + 5));
 #endif
             // 5 seconds to save the value
             lastCallAttemptEpoch = lastReading.epoch + 5;
@@ -145,7 +127,7 @@ void BGSource::tick() {
             DEBUG_PRINTF(
                 "BGSource::tick: Not adjusting lastCallAttemptEpoch to last reading %llu from %llu "
                 "(delta: %llu)",
-                lastReading.epoch, currentTime, currentTime - (lastReading.epoch + 5))
+                lastReading.epoch, currentTime, currentTime - (lastReading.epoch + 5));
 #endif
             lastCallAttemptEpoch = currentTime;
         }
@@ -170,9 +152,8 @@ bool BGSource::hasNewData(unsigned long long epochToCompare) {
 
 const GlucoseReadings& BGSource::getGlucoseData() const { return glucoseReadings; }
 
-BG_TREND BGSource::parseDirection(String directionInput) {
-    auto direction = directionInput;
-    direction.toLowerCase();
+BG_TREND BGSource::parseDirection(const std::string& directionInput) {
+    const std::string direction = Text::toLower(directionInput);
     BG_TREND trend = BG_TREND::NONE;
     if (direction == "doubleup") {
         trend = BG_TREND::DOUBLE_UP;

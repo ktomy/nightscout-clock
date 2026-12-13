@@ -1,8 +1,7 @@
 #include "BGDisplayFaceBatteryUptime.h"
 
-#include <esp_timer.h>
-
 #include "globals.h"
+#include "platform/System.h"
 
 namespace {
 constexpr int BATTERY_INDICATOR_X = 11;
@@ -40,8 +39,8 @@ void BGDisplayFaceBatteryUptime::showSystemInfo() const {
     // The previous face may have left LARGE selected, which is too wide for this layout.
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
 
-    String batteryText = String(BATTERY_PERCENT) + "%";
-    String uptimeText = formatUptime();
+    std::string batteryText = std::to_string(BATTERY_PERCENT) + "%";
+    std::string uptimeText = formatUptime();
 
     showBatteryIndicator();
 
@@ -61,19 +60,18 @@ void BGDisplayFaceBatteryUptime::showBatteryIndicator() const {
     }
 }
 
-String BGDisplayFaceBatteryUptime::formatUptime() const {
-    // esp_timer is 64-bit, unlike millis(), which wraps after about 49.7 days.
-    uint64_t uptimeMinutes = esp_timer_get_time() / 1000000ULL / 60;
+std::string BGDisplayFaceBatteryUptime::formatUptime() const {
+    const uint64_t uptimeMinutes = System::uptimeSeconds() / 60;
 
     if (uptimeMinutes < 100) {
-        return String(uptimeMinutes) + "M";
+        return std::to_string(uptimeMinutes) + "M";
     }
 
     uint64_t uptimeHours = uptimeMinutes / 60;
     if (uptimeHours < 100) {
-        return String(uptimeHours) + "H";
+        return std::to_string(uptimeHours) + "H";
     }
 
     uint64_t uptimeDays = uptimeHours / 24;
-    return String(uptimeDays) + "D";
+    return std::to_string(uptimeDays) + "D";
 }

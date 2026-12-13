@@ -1,5 +1,3 @@
-#include <Arduino.h>
-
 #include "BGDisplayFaceGraphBase.h"
 #include "BGDisplayManager.h"
 #include "globals.h"

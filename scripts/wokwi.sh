@@ -2,7 +2,7 @@
 # Build the firmware for the Wokwi simulator, then run the simulation.
 #
 # The wokwi build's factory settings are data/config_initial.json with the values in
-# scripts/wokwi_config.json applied (src/ConfigStore.cpp): the simulator's open "Wokwi-GUEST" Wi-Fi
+# scripts/wokwi_config.json applied (src/platform/esp32/ConfigStore.cpp): the simulator's open "Wokwi-GUEST" Wi-Fi
 # network and the "API" data source. The simulated flash starts empty, so the clock starts from them. wokwi-cli cannot reach the clock over HTTP, so tests inject readings and read
 # the LED matrix through serial commands (see src/WokwiConsole.h), usually from a scenario in
 # scripts/wokwi_scenarios/.

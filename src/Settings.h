@@ -1,8 +1,6 @@
 #ifndef Settings_h
 #define Settings_h
 
-#include <Arduino.h>
-
 #include <vector>
 
 #include "SettingsAlarm.h"
@@ -50,12 +48,12 @@ struct DragonFaceSettings {
 
 class Settings {
 public:
-    String ssid;
-    String wifi_password;
-    String hostname;
-    String custom_mac;
-    String nightscout_url;
-    String nightscout_api_key;
+    std::string ssid;
+    std::string wifi_password;
+    std::string hostname;
+    std::string custom_mac;
+    std::string nightscout_url;
+    std::string nightscout_api_key;
     bool nightscout_simplified_api;
     BG_UNIT bg_units;
     int bg_low_warn_limit;
@@ -69,29 +67,29 @@ public:
     DISPLAY_COLOR bg_color_urgent_high;
     BRIGHTNES_MODE brightness_mode;
     int brightness_level;
-    String default_clockface;
+    std::string default_clockface;
     bool face_cycle_enabled = false;
-    std::vector<String> active_faces;
+    std::vector<std::string> active_faces;
     int face_cycle_interval_seconds = 60;
     bool face_schedule_enabled = false;
     std::vector<FaceScheduleEntry> face_schedule;
     bool surprise_mode = false;
     BG_SOURCE bg_source;
-    String dexcom_username;
-    String dexcom_password;
+    std::string dexcom_username;
+    std::string dexcom_password;
     DEXCOM_SERVER dexcom_server;
-    String librelinkup_email;
-    String librelinkup_password;
-    String librelinkup_region;
-    String librelinkup_patient_id;
+    std::string librelinkup_email;
+    std::string librelinkup_password;
+    std::string librelinkup_region;
+    std::string librelinkup_patient_id;
     // Medtrum Easy Follow
-    String medtrum_email;
-    String medtrum_password;
+    std::string medtrum_email;
+    std::string medtrum_password;
     // Medtronic CareLink: "EU" or "US", and the patient a care partner follows (empty: the first).
     // The sign-in itself is not a setting; BGSourceMedtronic keeps it.
-    String carelink_region;
-    String carelink_patient_id;
-    String tz_libc_value;
+    std::string carelink_region;
+    std::string carelink_patient_id;
+    std::string tz_libc_value;
     TIME_FORMAT time_format;
     bool alarm_urgent_low_enabled;
     int alarm_urgent_low_mgdl;
@@ -108,9 +106,9 @@ public:
     int alarm_high_snooze_minutes;
     int alarm_high_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_high_alert_windows;
-    String alarm_high_melody;
-    String alarm_low_melody;
-    String alarm_urgent_low_melody;
+    std::string alarm_high_melody;
+    std::string alarm_low_melody;
+    std::string alarm_urgent_low_melody;
     // Sounds when the newest reading is older than alarm_no_data_minutes, and no glucose alert applies.
     bool alarm_no_data_enabled = false;
     int alarm_no_data_minutes = 20;
@@ -118,14 +116,14 @@ public:
     int alarm_no_data_snooze_minutes = 20;
     int alarm_no_data_repeat_seconds = 600;
     std::vector<AlertWindow> alarm_no_data_alert_windows;
-    String alarm_no_data_melody;
+    std::string alarm_no_data_melody;
     bool additional_wifi_enable;
-    String additional_wifi_type;
-    String additional_wifi_ssid;
-    String additional_wifi_username;
-    String additional_wifi_password;
+    std::string additional_wifi_type;
+    std::string additional_wifi_ssid;
+    std::string additional_wifi_username;
+    std::string additional_wifi_password;
     bool custom_hostname_enable;
-    String custom_hostname;
+    std::string custom_hostname;
     bool custom_nodatatimer_enable;
     int custom_nodatatimer;
     bool low_battery_alert_enable = false;
@@ -139,7 +137,7 @@ public:
     DragonFaceSettings face_dragon;
     bool alarm_intensive_mode;
     bool web_auth_enable;
-    String web_auth_password;
+    std::string web_auth_password;
 };
 
 #endif

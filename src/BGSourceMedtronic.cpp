@@ -1,15 +1,12 @@
 #include "BGSourceMedtronic.h"
 
-#include <AsyncJson.h>
-#include <esp_heap_caps.h>
-#include <esp_random.h>
-#include <mbedtls/sha256.h>
-
 #include "CareLinkReadingsTail.h"
 #include "CareLinkText.h"
-#include "ConfigStore.h"
 #include "SettingsManager.h"
-#include "TlsMemory.h"
+#include "Sha.h"
+#include "Text.h"
+#include "platform/ConfigStore.h"
+#include "platform/Memory.h"
 
 namespace {
 // The CareLink Connect app's own Auth0 clients, from its SSO configuration
@@ -35,23 +32,26 @@ const unsigned long long UPLOAD_DELAY_SECONDS = 30;
 const size_t READINGS_KEPT = 4 * 60 * 60 / READING_INTERVAL_SECONDS;
 
 // Passes a stream on through CareLinkReadingsTail, one character at a time as the parser asks.
-class ReadingsTailStream : public Stream {
+class ReadingsTailStream : public ByteStream {
 public:
-    ReadingsTailStream(Stream& source, size_t keep) : source(source), tail(keep) {}
-    int available() override { return fill() ? static_cast<int>(pending.size() - position) : 0; }
-    int read() override { return fill() ? static_cast<unsigned char>(pending[position++]) : -1; }
-    int peek() override { return fill() ? static_cast<unsigned char>(pending[position]) : -1; }
-    size_t write(uint8_t) override { return 0; }
+    ReadingsTailStream(ByteStream& source, size_t keep) : source(source), tail(keep) {}
+    size_t readBytes(char* buffer, size_t length) override {
+        size_t count = 0;
+        while (count < length && fill()) {
+            buffer[count++] = pending[position++];
+        }
+        return count;
+    }
 #ifdef DEBUG_MEMORY
     // The least free heap seen while reading: sampled every 64 characters and at each reading kept,
-    // with what mbedTLS held then and the characters read until then.
+    // with what the connection held then and the characters read until then.
     size_t lowestFreeHeap = SIZE_MAX;
     size_t tlsAtLowest = 0;
     size_t readAtLowest = 0;
 #endif
 
 private:
-    Stream& source;
+    ByteStream& source;
     CareLinkReadingsTail tail;
     std::string pending;
     size_t position = 0;
@@ -78,10 +78,10 @@ private:
             }
 #ifdef DEBUG_MEMORY
             if (++steps % 64 == 0 || pending.size() > 1) {
-                size_t free = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+                const size_t free = Memory::freeNow();
                 if (free < lowestFreeHeap) {
                     lowestFreeHeap = free;
-                    tlsAtLowest = TlsMemory::bytesNow();
+                    tlsAtLowest = Memory::heldByConnections();
                     readAtLowest = steps;
                 }
             }
@@ -90,22 +90,6 @@ private:
         return true;
     }
 };
-
-void addRoute(const char* uri, WebRequestMethodComposite method, ArRequestHandlerFunction onRequest) {
-    auto handler = new AsyncCallbackWebHandler();
-    handler->setUri(uri);
-    handler->setMethod(method);
-    handler->onRequest(onRequest);
-    ServerManager.addHandler(handler);
-}
-
-String jsonString(const String& value) {
-    JsonDocument doc;
-    doc.set(value);
-    String out;
-    serializeJson(doc, out);
-    return out;
-}
 }  // namespace
 
 const BGSourceMedtronic::Region BGSourceMedtronic::regions[] = {
@@ -137,111 +121,126 @@ void BGSourceMedtronic::setup() {
 }
 
 void BGSourceMedtronic::registerHandlers() {
+    WebServer& web = ServerManager.webServer();
     // Starts a sign-in: the address to open, with the PKCE challenge of a verifier only the clock has.
-    ServerManager.addHandler(new AsyncCallbackJsonWebHandler(
-        "/api/carelink/signin", [this](AsyncWebServerRequest* request, JsonVariant&) {
+    web.onJson(
+        "/api/carelink/signin",
+        [this](WebRequest& request, JsonVariant) {
             if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
                 return;
             }
-            request->send(200, "application/json", "{\"url\":" + jsonString(startSignIn()) + "}");
-        }));
+            request.send(200, "application/json", "{\"url\":" + Text::toJson(startSignIn()) + "}");
+        },
+        RouteMatch::WITH_SUBPATHS);
 
     // Where the sign-in helper sends the browser with the code. The state proves that the sign-in
     // was started here, by someone allowed to change the settings.
-    addRoute("/api/carelink/callback", HTTP_GET, [this](AsyncWebServerRequest* request) {
-        if (rejectIfStopped(request)) {
-            return;
-        }
-        String code = request->hasParam("code") ? request->getParam("code")->value() : "";
-        String state = request->hasParam("state") ? request->getParam("state")->value() : "";
-        String error;
-        bool ok = acceptRedirect(code, state, error);
-        String page =
-            "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
-            "content=\"width=device-width,initial-scale=1\">";
-        if (ok) {
-            // The settings page loads a few hundred KB, which would compete for memory with the
-            // clock's first CareLink requests, right after this.
-            page += "<meta http-equiv=\"refresh\" content=\"10;url=/#glucose\">";
-        }
-        page += "<title>CareLink</title></head><body style=\"font-family:sans-serif;margin:2em\">";
-        page += ok ? "<p>Signed in. The clock is finishing the sign-in; returning to its settings...</p>"
+    web.on(
+        "/api/carelink/callback", HttpMethod::GET,
+        [this](WebRequest& request) {
+            if (rejectIfStopped(request)) {
+                return;
+            }
+            std::string code = request.parameter("code");
+            std::string state = request.parameter("state");
+            std::string error;
+            bool ok = acceptRedirect(code, state, error);
+            std::string page =
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
+                "content=\"width=device-width,initial-scale=1\">";
+            if (ok) {
+                // The settings page loads a few hundred KB, which would compete for memory with the
+                // clock's first CareLink requests, right after this.
+                page += "<meta http-equiv=\"refresh\" content=\"10;url=/#glucose\">";
+            }
+            page += "<title>CareLink</title></head><body style=\"font-family:sans-serif;margin:2em\">";
+            page +=
+                ok ? "<p>Signed in. The clock is finishing the sign-in; returning to its settings...</p>"
                    : "<p>" + error + "</p><p><a href=\"/#glucose\">Back to the clock's settings</a></p>";
-        page += "</body></html>";
-        request->send(ok ? 200 : 400, "text/html", page);
-    });
+            page += "</body></html>";
+            request.send(ok ? 200 : 400, "text/html", page);
+        },
+        RouteMatch::WITH_SUBPATHS);
 
     // The same, with the address pasted on the settings page: for a sign-in in a browser of the
     // user's own, whose developer tools show where it ended.
-    ServerManager.addHandler(new AsyncCallbackJsonWebHandler(
-        "/api/carelink/code", [this](AsyncWebServerRequest* request, JsonVariant& json) {
+    web.onJson(
+        "/api/carelink/code",
+        [this](WebRequest& request, JsonVariant json) {
             if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
                 return;
             }
             std::string address = json["url"].is<const char*>() ? json["url"].as<const char*>() : "";
-            String code = CareLinkText::queryParameter(address, "code").c_str();
-            String state = CareLinkText::queryParameter(address, "state").c_str();
-            String error;
+            std::string code = CareLinkText::queryParameter(address, "code");
+            std::string state = CareLinkText::queryParameter(address, "state");
+            std::string error;
             if (acceptRedirect(code, state, error)) {
-                request->send(200, "application/json", "{\"status\":\"ok\"}");
+                request.send(200, "application/json", "{\"status\":\"ok\"}");
             } else {
-                request->send(
+                request.send(
                     400, "application/json",
-                    "{\"status\":\"error\",\"error\":" + jsonString(error) + "}");
+                    "{\"status\":\"error\",\"error\":" + Text::toJson(error) + "}");
             }
-        }));
+        },
+        RouteMatch::WITH_SUBPATHS);
 
-    addRoute("/api/carelink/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
-        if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-            return;
-        }
-        std::lock_guard<std::mutex> lock(signInMutex);
-        String response = "{\"signedIn\":";
-        response += refreshToken.length() > 0 ? "true" : "false";
-        response += ",\"signingIn\":";
-        response += pendingCode.length() > 0 ? "true" : "false";
-        response +=
-            ",\"error\":" + (signInError.length() > 0 ? jsonString(signInError) : String("null"));
-        response += ",\"account\":" + accountJson + "}";
-        request->send(200, "application/json", response);
-    });
+    web.on(
+        "/api/carelink/status", HttpMethod::GET,
+        [this](WebRequest& request) {
+            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+                return;
+            }
+            std::lock_guard<std::mutex> lock(signInMutex);
+            std::string response = "{\"signedIn\":";
+            response += refreshToken.length() > 0 ? "true" : "false";
+            response += ",\"signingIn\":";
+            response += pendingCode.length() > 0 ? "true" : "false";
+            response += ",\"error\":" +
+                        (signInError.length() > 0 ? Text::toJson(signInError) : std::string("null"));
+            response += ",\"account\":" + accountJson + "}";
+            request.send(200, "application/json", response);
+        },
+        RouteMatch::WITH_SUBPATHS);
 
-    addRoute("/api/carelink/signout", HTTP_POST, [this](AsyncWebServerRequest* request) {
-        if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-            return;
-        }
-        std::lock_guard<std::mutex> lock(signInMutex);
-        signOutRequested = true;
-        request->send(200, "application/json", "{\"status\":\"ok\"}");
-    });
+    web.on(
+        "/api/carelink/signout", HttpMethod::POST,
+        [this](WebRequest& request) {
+            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+                return;
+            }
+            std::lock_guard<std::mutex> lock(signInMutex);
+            signOutRequested = true;
+            request.send(200, "application/json", "{\"status\":\"ok\"}");
+        },
+        RouteMatch::WITH_SUBPATHS);
 }
 
-String BGSourceMedtronic::startSignIn() {
+std::string BGSourceMedtronic::startSignIn() {
     uint8_t random[48];
-    esp_fill_random(random, sizeof(random));
+    System::fillRandom(random, sizeof(random));
     std::string verifier = CareLinkText::base64Url(random, 32);
     std::string state = CareLinkText::base64Url(random + 32, 16);
-    uint8_t digest[32];
-    mbedtls_sha256((const unsigned char*)verifier.data(), verifier.size(), digest, 0);
-    std::string challenge = CareLinkText::base64Url(digest, sizeof(digest));
+    const auto digest = sha256(verifier);
+    std::string challenge = CareLinkText::base64Url(digest.data(), digest.size());
 
     const Region& r = region();
-    String url =
-        String("https://") + r.loginHost + "/authorize?client_id=" + r.clientId +
-        "&response_type=code&scope=" + CareLinkText::urlEncode(SCOPE).c_str() +
-        "&audience=" + r.audience + "&redirect_uri=" + CareLinkText::urlEncode(REDIRECT_URI).c_str() +
-        "&code_challenge=" + challenge.c_str() + "&code_challenge_method=S256&state=" + state.c_str();
+    std::string url = std::string("https://") + r.loginHost + "/authorize?client_id=" + r.clientId +
+                      "&response_type=code&scope=" + CareLinkText::urlEncode(SCOPE) +
+                      "&audience=" + r.audience +
+                      "&redirect_uri=" + CareLinkText::urlEncode(REDIRECT_URI) +
+                      "&code_challenge=" + challenge + "&code_challenge_method=S256&state=" + state;
 
     std::lock_guard<std::mutex> lock(signInMutex);
-    pendingVerifier = verifier.c_str();
-    pendingState = state.c_str();
-    pendingSince = time(NULL);
+    pendingVerifier = verifier;
+    pendingState = state;
+    pendingSince = System::now();
     pendingCode = "";
     signInError = "";
     return url;
 }
 
-bool BGSourceMedtronic::acceptRedirect(const String& code, const String& state, String& error) {
+bool BGSourceMedtronic::acceptRedirect(
+    const std::string& code, const std::string& state, std::string& error) {
     std::lock_guard<std::mutex> lock(signInMutex);
     if (code.length() == 0 || code.length() > 512) {
         error = "That is not the address a CareLink sign-in ends at: it has no code.";
@@ -253,7 +252,7 @@ bool BGSourceMedtronic::acceptRedirect(const String& code, const String& state, 
             "clock's settings.";
         return false;
     }
-    if ((unsigned long long)time(NULL) > pendingSince + SIGN_IN_WINDOW_SECONDS) {
+    if ((unsigned long long)System::now() > pendingSince + SIGN_IN_WINDOW_SECONDS) {
         error = "This sign-in took too long. Start it again from the clock's settings.";
         return false;
     }
@@ -262,12 +261,12 @@ bool BGSourceMedtronic::acceptRedirect(const String& code, const String& state, 
     return true;
 }
 
-void BGSourceMedtronic::setSignInError(const String& error) {
+void BGSourceMedtronic::setSignInError(const std::string& error) {
     std::lock_guard<std::mutex> lock(signInMutex);
     signInError = error;
 }
 
-void BGSourceMedtronic::forgetSignIn(const String& reason) {
+void BGSourceMedtronic::forgetSignIn(const std::string& reason) {
     refreshToken = "";
     accessToken = "";
     accessTokenExpires = 0;
@@ -284,7 +283,7 @@ void BGSourceMedtronic::forgetSignIn(const String& reason) {
 }
 
 void BGSourceMedtronic::handleSignInRequests() {
-    String code, verifier;
+    std::string code, verifier;
     bool signOut;
     {
         std::lock_guard<std::mutex> lock(signInMutex);
@@ -299,11 +298,11 @@ void BGSourceMedtronic::handleSignInRequests() {
     if (signOut) {
         if (refreshToken.length() > 0) {
             // So the token stops working, not only on the clock. A failure changes nothing here.
-            client->begin(*wifiSecureClient, String("https://") + region().loginHost + REVOKE_PATH);
+            client->begin(std::string("https://") + region().loginHost + REVOKE_PATH);
             client->addHeader("Content-Type", "application/x-www-form-urlencoded");
-            client->POST(
-                String("client_id=") + region().clientId +
-                "&token=" + CareLinkText::urlEncode(refreshToken.c_str()).c_str());
+            client->post(
+                std::string("client_id=") + region().clientId +
+                "&token=" + CareLinkText::urlEncode(refreshToken).c_str());
             client->end();
         }
         forgetSignIn("");
@@ -333,15 +332,14 @@ void BGSourceMedtronic::tick() {
     if (refreshToken.length() == 0) {
         status = "signin_required";
         DisplayManager.showFatalError(
-            "Sign in to CareLink at http://" + ServerManager.myIP.toString() + "/", false);
+            "Sign in to CareLink at http://" + ServerManager.myIP + "/", false);
         return;
     }
     if (waitingForPatient()) {
         // As LibreLinkUp says it.
         status = "multiple_patients_no_match";
         DisplayManager.showFatalError(
-            "Multiple patients detected, go to http://" + ServerManager.myIP.toString() +
-                "/ to select a patient",
+            "Multiple patients detected, go to http://" + ServerManager.myIP + "/ to select a patient",
             false);
         return;
     }
@@ -349,15 +347,16 @@ void BGSourceMedtronic::tick() {
 }
 
 bool BGSourceMedtronic::waitingForPatient() const {
-    return username.length() > 0 && role.startsWith("CARE_PARTNER") && patientUsername.length() == 0;
+    return username.length() > 0 && Text::startsWith(role, "CARE_PARTNER") &&
+           patientUsername.length() == 0;
 }
 
-bool BGSourceMedtronic::exchangeCode(const String& code, const String& verifier) {
+bool BGSourceMedtronic::exchangeCode(const std::string& code, const std::string& verifier) {
     DEBUG_PRINTLN("CareLink: exchanging the sign-in code");
-    String body = String("grant_type=authorization_code&client_id=") + region().clientId +
-                  "&code=" + CareLinkText::urlEncode(code.c_str()).c_str() +
-                  "&redirect_uri=" + CareLinkText::urlEncode(REDIRECT_URI).c_str() +
-                  "&code_verifier=" + verifier;
+    std::string body = std::string("grant_type=authorization_code&client_id=") + region().clientId +
+                       "&code=" + CareLinkText::urlEncode(code) +
+                       "&redirect_uri=" + CareLinkText::urlEncode(REDIRECT_URI) +
+                       "&code_verifier=" + verifier;
     if (!requestToken(body, false)) {
         return false;
     }
@@ -374,21 +373,21 @@ bool BGSourceMedtronic::exchangeCode(const String& code, const String& verifier)
 }
 
 bool BGSourceMedtronic::refreshAccessToken() {
-    String body = String("grant_type=refresh_token&client_id=") + region().clientId +
-                  "&refresh_token=" + CareLinkText::urlEncode(refreshToken.c_str()).c_str();
+    std::string body = std::string("grant_type=refresh_token&client_id=") + region().clientId +
+                       "&refresh_token=" + CareLinkText::urlEncode(refreshToken).c_str();
     return requestToken(body, true);
 }
 
-bool BGSourceMedtronic::requestToken(const String& body, bool isRefresh) {
-    client->begin(*wifiSecureClient, String("https://") + region().loginHost + TOKEN_PATH);
+bool BGSourceMedtronic::requestToken(const std::string& body, bool isRefresh) {
+    client->begin(std::string("https://") + region().loginHost + TOKEN_PATH);
     client->setTimeout(15000);
     client->addHeader("Content-Type", "application/x-www-form-urlencoded");
     client->addHeader("User-Agent", USER_AGENT_APP);
     logNetworkAndMemoryStats("before", "CareLink token");
-    int responseCode = client->POST(body);
+    int responseCode = client->post(body);
     logNetworkAndMemoryStats("after", "CareLink token");
 
-    if (responseCode == HTTP_CODE_OK) {
+    if (responseCode == HttpStatus::OK) {
         // The answer also has an ID token of about 1.3 KB, not needed.
         JsonDocument filter;
         filter["access_token"] = true;
@@ -396,21 +395,21 @@ bool BGSourceMedtronic::requestToken(const String& body, bool isRefresh) {
         filter["expires_in"] = true;
         JsonDocument doc;
         DeserializationError error =
-            deserializeJson(doc, client->getStream(), DeserializationOption::Filter(filter));
+            deserializeJson(doc, client->stream(), DeserializationOption::Filter(filter));
         client->end();
         if (error || !doc["access_token"].is<const char*>()) {
             DEBUG_PRINTF("CareLink: unreadable token answer: %s", error.c_str());
             status = "token_failed";
             return false;
         }
-        accessToken = doc["access_token"].as<String>();
+        accessToken = doc["access_token"].as<std::string>();
         unsigned long long expiresIn = doc["expires_in"] | 3600;
         // Renewed 5 minutes early, so a request never goes out with a token about to expire.
-        accessTokenExpires = time(NULL) + (expiresIn > 600 ? expiresIn - 300 : expiresIn / 2);
+        accessTokenExpires = System::now() + (expiresIn > 600 ? expiresIn - 300 : expiresIn / 2);
         if (doc["refresh_token"].is<const char*>()) {
             // Every refresh brings a new refresh token and ends the old one: keep it before anything
             // else can go wrong.
-            refreshToken = doc["refresh_token"].as<String>();
+            refreshToken = doc["refresh_token"].as<std::string>();
             if (!ConfigStore::writeSecret(SECRET_REFRESH_TOKEN, refreshToken)) {
                 DEBUG_PRINTLN("CareLink: the new refresh token could not be saved");
             }
@@ -420,7 +419,7 @@ bool BGSourceMedtronic::requestToken(const String& body, bool isRefresh) {
         return true;
     }
 
-    String answer = responseCode > 0 && client->getSize() < 2048 ? client->getString() : "";
+    std::string answer = responseCode > 0 && client->size() < 2048 ? client->body() : "";
     client->end();
     DEBUG_PRINTF("CareLink: token request failed with %d: %.200s", responseCode, answer.c_str());
     if (responseCode == 400 || responseCode == 401 || responseCode == 403) {
@@ -428,17 +427,17 @@ bool BGSourceMedtronic::requestToken(const String& body, bool isRefresh) {
         // signed in somewhere else, or a code that was used or is too old. Only a new sign-in helps.
         JsonDocument doc;
         deserializeJson(doc, answer);
-        String detail = doc["error_description"] | doc["error"] | "";
+        std::string detail = doc["error_description"] | doc["error"] | "";
         if (isRefresh) {
             forgetSignIn(
                 "CareLink ended the clock's sign-in" +
-                (detail.length() ? " (" + detail + ")" : String("")) +
+                (detail.length() ? " (" + detail + ")" : std::string("")) +
                 ". This happens when the same account signs in somewhere else. Sign in again.");
         } else {
             status = refreshToken.length() > 0 ? status : "signin_required";
             setSignInError(
                 "CareLink did not accept the sign-in" +
-                (detail.length() ? " (" + detail + ")" : String("")) + ". Try again.");
+                (detail.length() ? " (" + detail + ")" : std::string("")) + ". Try again.");
         }
         return false;
     }
@@ -446,22 +445,23 @@ bool BGSourceMedtronic::requestToken(const String& body, bool isRefresh) {
     status = "token_failed";
     if (!isRefresh) {
         setSignInError(
-            "Could not reach CareLink to finish the sign-in (" + String(responseCode) + "). Try again.");
+            "Could not reach CareLink to finish the sign-in (" + std::to_string(responseCode) +
+            "). Try again.");
     }
     handleFailedAttempt();
     return false;
 }
 
-bool BGSourceMedtronic::getJson(const String& url, JsonDocument& doc, const char* what) {
-    client->begin(*wifiSecureClient, url);
+bool BGSourceMedtronic::getJson(const std::string& url, JsonDocument& doc, const char* what) {
+    client->begin(url);
     client->setTimeout(15000);
     client->addHeader("Accept", "application/json");
     client->addHeader("User-Agent", USER_AGENT_APP);
     client->addHeader("Authorization", "Bearer " + accessToken);
     logNetworkAndMemoryStats("before", what);
-    int responseCode = client->GET();
+    int responseCode = client->get();
     logNetworkAndMemoryStats("after", what);
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         DEBUG_PRINTF("CareLink: %s failed with %d", what, responseCode);
         client->end();
         if (responseCode == 401) {
@@ -469,7 +469,7 @@ bool BGSourceMedtronic::getJson(const String& url, JsonDocument& doc, const char
         }
         return false;
     }
-    DeserializationError error = deserializeJson(doc, client->getStream());
+    DeserializationError error = deserializeJson(doc, client->stream());
     client->end();
     if (error) {
         DEBUG_PRINTF("CareLink: unreadable %s: %s", what, error.c_str());
@@ -481,7 +481,7 @@ bool BGSourceMedtronic::getJson(const String& url, JsonDocument& doc, const char
 bool BGSourceMedtronic::loadAccount() {
     {
         JsonDocument me;
-        if (!getJson(String(region().carelinkBase) + USER_PATH, me, "CareLink user")) {
+        if (!getJson(std::string(region().carelinkBase) + USER_PATH, me, "CareLink user")) {
             status = "account_failed";
             return false;
         }
@@ -490,9 +490,9 @@ bool BGSourceMedtronic::loadAccount() {
     }
     patients.clear();
     patientUsername = "";
-    if (role.startsWith("CARE_PARTNER")) {
+    if (Text::startsWith(role, "CARE_PARTNER")) {
         JsonDocument links;
-        if (!getJson(String(region().carelinkBase) + PATIENTS_PATH, links, "CareLink patients")) {
+        if (!getJson(std::string(region().carelinkBase) + PATIENTS_PATH, links, "CareLink patients")) {
             status = "account_failed";
             username = "";
             return false;
@@ -503,8 +503,8 @@ bool BGSourceMedtronic::loadAccount() {
             }
             Patient patient;
             patient.username = link["username"] | "";
-            patient.name = String(link["firstName"] | "") + " " + String(link["lastName"] | "");
-            patient.name.trim();
+            patient.name =
+                Text::trim(std::string(link["firstName"] | "") + " " + (link["lastName"] | ""));
             if (patient.username.length() > 0) {
                 patients.push_back(patient);
             }
@@ -528,7 +528,7 @@ bool BGSourceMedtronic::loadAccount() {
             return false;
         }
     }
-    DEBUG_PRINTF("CareLink: account role %s, %u patients", role.c_str(), patients.size());
+    DEBUG_PRINTF("CareLink: account role %s, %zu patients", role.c_str(), patients.size());
     updateAccountJson();
     return true;
 }
@@ -544,7 +544,7 @@ void BGSourceMedtronic::updateAccountJson() {
         entry["patientId"] = patient.username;
         entry["name"] = patient.name;
     }
-    String json;
+    std::string json;
     serializeJson(doc, json);
     std::lock_guard<std::mutex> lock(signInMutex);
     accountJson = json;
@@ -553,29 +553,29 @@ void BGSourceMedtronic::updateAccountJson() {
 bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
     JsonDocument request;
     request["username"] = username;
-    if (role.startsWith("CARE_PARTNER")) {
+    if (Text::startsWith(role, "CARE_PARTNER")) {
         request["role"] = "carepartner";
         request["patientId"] = patientUsername;
     } else {
         request["role"] = "patient";
     }
-    String body;
+    std::string body;
     serializeJson(request, body);
 
     // About 45 KB, a day of readings and the pump's state, read as it arrives with only the fields
     // and readings used kept. HTTP/1.0, so the body is never chunked.
-    client->useHTTP10(true);
-    client->begin(*wifiSecureClient, String(region().cloudBase) + DATA_PATH);
+    client->useHttp10(true);
+    client->begin(std::string(region().cloudBase) + DATA_PATH);
     client->setTimeout(15000);
     client->addHeader("Accept", "application/json");
     client->addHeader("Content-Type", "application/json");
     client->addHeader("User-Agent", USER_AGENT_APP);
     client->addHeader("Authorization", "Bearer " + accessToken);
     logNetworkAndMemoryStats("before", "CareLink data");
-    int responseCode = client->POST(body);
+    int responseCode = client->post(body);
     logNetworkAndMemoryStats("after", "CareLink data");
     DeserializationError error = DeserializationError::Ok;
-    if (responseCode == HTTP_CODE_OK) {
+    if (responseCode == HttpStatus::OK) {
         JsonDocument filter;
         JsonObject data = filter["patientData"].to<JsonObject>();
         data["sgs"][0]["sg"] = true;
@@ -586,20 +586,19 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
         data["medicalDeviceTime"] = true;
         data["currentServerTime"] = true;
         // Only the last readings: a whole day of them took 30 KB.
-        ReadingsTailStream readings(client->getStream(), READINGS_KEPT);
+        ReadingsTailStream readings(client->stream(), READINGS_KEPT);
         error = deserializeJson(doc, readings, DeserializationOption::Filter(filter));
 #ifdef DEBUG_MEMORY
         DEBUG_PRINTF(
-            "[net] read CareLink data: lowest free heap while reading %u (TLS memory %u, after %u "
-            "steps), free heap now %u",
-            readings.lowestFreeHeap, readings.tlsAtLowest, readings.readAtLowest,
-            heap_caps_get_free_size(MALLOC_CAP_8BIT));
+            "[net] read CareLink data: lowest free heap while reading %zu (TLS memory %zu, after %zu "
+            "steps), free heap now %zu",
+            readings.lowestFreeHeap, readings.tlsAtLowest, readings.readAtLowest, Memory::freeNow());
 #endif
     }
     client->end();
-    client->useHTTP10(false);
+    client->useHttp10(false);
 
-    if (responseCode != HTTP_CODE_OK) {
+    if (responseCode != HttpStatus::OK) {
         DEBUG_PRINTF("CareLink: data request failed with %d", responseCode);
         if (responseCode == 401) {
             accessToken = "";
@@ -623,7 +622,7 @@ BG_TREND BGSourceMedtronic::parseTrend(const char* trend) const {
     if (trend == nullptr) {
         return BG_TREND::NONE;
     }
-    String t = trend;
+    std::string t = trend;
     if (t == "NONE") {
         return BG_TREND::FLAT;
     }
@@ -649,7 +648,7 @@ BG_TREND BGSourceMedtronic::parseTrend(const char* trend) const {
 }
 
 void BGSourceMedtronic::updateReadings(GlucoseReadings& readings) {
-    unsigned long long now = time(NULL);
+    unsigned long long now = System::now();
     if (readings.size() > 0 &&
         readings.back().epoch + READING_INTERVAL_SECONDS + UPLOAD_DELAY_SECONDS > now) {
         // The next reading is not due yet.
@@ -707,7 +706,7 @@ void BGSourceMedtronic::updateReadings(GlucoseReadings& readings) {
     }
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTF(
-        "CareLink: %u readings in the last 3 hours, zone offset %lld s, newest %s", newReadings.size(),
+        "CareLink: %zu readings in the last 3 hours, zone offset %lld s, newest %s", newReadings.size(),
         offset, newReadings.empty() ? "none" : newReadings.back().toString().c_str());
 #endif
     readings.addAll(newReadings);

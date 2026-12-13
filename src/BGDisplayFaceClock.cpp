@@ -97,7 +97,7 @@ void BGDisplayFaceClock::showNoData() const {
     DisplayManager.clearMatrix();
     showClock();
 
-    String noData = "---";
+    std::string noData = "---";
     if (SettingsManager.settings.bg_units == BG_UNIT::MMOLL) {
         noData = "--.-";
     }

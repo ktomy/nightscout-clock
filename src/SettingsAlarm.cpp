@@ -1,13 +1,11 @@
 #include "SettingsAlarm.h"
 
-#include <Arduino.h>
-
 #include "SettingsTime.h"
 #include "globals.h"
 
 namespace {
 // Days use tm_wday numbering: "12345" means Monday to Friday.
-bool parseAlertWindowDays(const String& value, AlertWindow& window) {
+bool parseAlertWindowDays(const std::string& value, AlertWindow& window) {
     if (value.length() == 0 || value.length() > 7) {
         return false;
     }
@@ -27,8 +25,8 @@ bool parseAlertWindowDays(const String& value, AlertWindow& window) {
     return true;
 }
 
-String alertWindowDaysAsString(const AlertWindow& window) {
-    String value = "";
+std::string alertWindowDaysAsString(const AlertWindow& window) {
+    std::string value = "";
     for (int day = 0; day < 7; day++) {
         if (window.days[day]) {
             value += (char)('0' + day);
@@ -51,9 +49,9 @@ std::vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
         }
 
         AlertWindow window;
-        const bool daysAreReadable = parseAlertWindowDays(entry["days"].as<String>(), window);
-        window.startMinutes = parseTimeOfDayMinutes(entry["from"].as<String>());
-        window.endMinutes = parseTimeOfDayMinutes(entry["to"].as<String>());
+        const bool daysAreReadable = parseAlertWindowDays(entry["days"].as<std::string>(), window);
+        window.startMinutes = parseTimeOfDayMinutes(entry["from"].as<std::string>());
+        window.endMinutes = parseTimeOfDayMinutes(entry["to"].as<std::string>());
 
         // Skip incomplete or zero-length windows when loading settings.
         if (!daysAreReadable || window.startMinutes < 0 || window.endMinutes < 0 ||

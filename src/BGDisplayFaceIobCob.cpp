@@ -9,14 +9,14 @@ constexpr int SMALL_ICON_Y = 1;
 // Text aligned right to this column ends in the last one, as each glyph has an empty column after it.
 constexpr int RIGHT_EDGE = MATRIX_WIDTH + 1;
 // clang-format off
-const uint8_t PROGMEM INSULIN_ICON[] = {
+const uint8_t INSULIN_ICON[] = {
     0, 3, 0,
     0, 3, 0,
     3, 3, 3,
     3, 3, 3,
     0, 3, 0,
 };
-const uint8_t PROGMEM CARBS_ICON[] = {
+const uint8_t CARBS_ICON[] = {
     4, 0, 4,
     4, 4, 4,
     0, 4, 0,

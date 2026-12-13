@@ -1,20 +1,14 @@
 #include "FirmwareUpdateManager.h"
 
-#include <ESPAsyncWebServer.h>
-#include <Update.h>
-#include <esp_image_format.h>
-#include <esp_ota_ops.h>
-#include <esp_partition.h>
-#include <esp_system.h>
-#include <esp_timer.h>
-
-#include <memory>
-#include <new>
+#include <cstdlib>
+#include <utility>
 
 #include "BGSourceManager.h"
 #include "DisplayManager.h"
 #include "ServerManager.h"
 #include "globals.h"
+#include "platform/FirmwareSlots.h"
+#include "platform/System.h"
 
 #ifdef DEBUG
 #define FIRMWARE_KIND "debug"
@@ -29,21 +23,16 @@
 const char firmwareMarker[] __attribute__((used)) = MARKER_PREFIX VERSION ":" FIRMWARE_KIND;
 // The prefix as a literal only inside sizeof, so the marker is its only copy in the firmware.
 static constexpr size_t MARKER_PREFIX_LENGTH = sizeof(MARKER_PREFIX) - 1;
+static constexpr size_t MARKER_TEXT_MAX = 47;
 
 // The page asks to start, then has this long to begin the upload.
-static constexpr unsigned long READY_TIMEOUT_MS = 60000;
+static constexpr uint32_t READY_TIMEOUT_MS = 60000;
 // An upload that sends nothing for this long has stalled, for example because the page was closed.
-static constexpr unsigned long STALL_TIMEOUT_MS = 15000;
+static constexpr uint32_t STALL_TIMEOUT_MS = 15000;
 // A newly installed firmware that runs this long, connected or in setup mode, is kept.
-static constexpr unsigned long CONFIRM_AFTER_MS = 60000;
-static constexpr unsigned long SUCCESS_SHOWN_MS = 2000;
-static constexpr unsigned long FAILURE_SHOWN_MS = 3000;
-static constexpr size_t SCAN_CHUNK = 4096;
-
-// The core marks a new firmware as working before setup() runs, so one that crashes in setup() would
-// restart forever. Returning true leaves that to confirmRunningFirmware(): until then, a restart
-// makes the bootloader return to the previous firmware.
-extern "C" bool verifyRollbackLater() { return true; }
+static constexpr uint32_t CONFIRM_AFTER_MS = 60000;
+static constexpr uint32_t SUCCESS_SHOWN_MS = 2000;
+static constexpr uint32_t FAILURE_SHOWN_MS = 3000;
 
 FirmwareUpdateManager_& FirmwareUpdateManager_::getInstance() {
     static FirmwareUpdateManager_ instance;
@@ -67,67 +56,59 @@ static bool matchMarkerByte(size_t& matched, uint8_t byte) {
     return false;
 }
 
-// Runs in ESP.restart(), not after a crash. A restart the firmware chose, such as after a data
-// source's login or a factory reset, does not mean the firmware fails.
+// Runs before a restart that the firmware chose, such as after a data source's login or a factory
+// reset, which does not mean that the firmware fails. Not after a crash.
 static void confirmBeforeRestart() { FirmwareUpdateManager.confirmRunningFirmware(); }
 
 void FirmwareUpdateManager_::setup() {
-    esp_register_shutdown_handler(confirmBeforeRestart);
+    FirmwareSlots::beforeRestart(confirmBeforeRestart);
     findPreviousFirmware();
 }
 
 void FirmwareUpdateManager_::findPreviousFirmware() {
-    const esp_partition_t* other = esp_ota_get_next_update_partition(NULL);
-    if (other == nullptr) {
-        return;
-    }
-    // The whole image, with its hash: the other slot is empty after an install that erased the flash,
-    // and an update that failed leaves a partial or corrupt image there.
-    const esp_partition_pos_t position = {other->address, other->size};
-    esp_image_metadata_t image;
-    if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &position, &image) != ESP_OK) {
+    // The other slot is empty after an install that erased the flash, and an update that failed leaves
+    // a partial or corrupt firmware there.
+    const FirmwareSlots::OtherFirmware other = FirmwareSlots::checkOther();
+    if (other == FirmwareSlots::OtherFirmware::NONE) {
         DEBUG_PRINTLN("The other firmware slot holds no complete firmware");
         return;
     }
-    // A version that failed to start is not offered again, but the page warns before installing it.
-    esp_ota_img_states_t otaState;
-    const bool failed = esp_ota_get_state_partition(other, &otaState) == ESP_OK &&
-                        (otaState == ESP_OTA_IMG_INVALID || otaState == ESP_OTA_IMG_ABORTED);
 
-    std::unique_ptr<uint8_t[]> buffer(new (std::nothrow) uint8_t[SCAN_CHUNK]);
-    if (!buffer) {
+    // Looks for "<prefix><version>:<kind>" and the zero that ends it.
+    size_t matched = 0;
+    bool inText = false;
+    std::string text;
+    FirmwareSlots::readOther([&](const uint8_t* data, size_t size) {
+        for (size_t i = 0; i < size; i++) {
+            if (!inText) {
+                inText = matchMarkerByte(matched, data[i]);
+                text.clear();
+                continue;
+            }
+            if (data[i] != 0 && text.size() < MARKER_TEXT_MAX) {
+                text += static_cast<char>(data[i]);
+                continue;
+            }
+            inText = false;
+            const size_t colon = text.rfind(':');
+            const std::string kind = colon != std::string::npos ? text.substr(colon + 1) : "";
+            if (colon != 0 && (kind == "debug" || kind == "release")) {
+                previousVersion = text.substr(0, colon);
+                previousDebug = kind == "debug";
+                return false;
+            }
+        }
+        return true;
+    });
+    if (previousVersion.empty()) {
         return;
     }
-    size_t matched = 0;
-    for (size_t offset = 0; offset + SCAN_CHUNK <= other->size; offset += SCAN_CHUNK) {
-        if (esp_partition_read(other, offset, buffer.get(), SCAN_CHUNK) != ESP_OK) {
-            return;
-        }
-        for (size_t i = 0; i < SCAN_CHUNK; i++) {
-            if (!matchMarkerByte(matched, buffer[i])) {
-                continue;
-            }
-            // "<version>:<kind>" follows the prefix.
-            char rest[48] = {0};
-            if (esp_partition_read(other, offset + i + 1, rest, sizeof(rest) - 1) != ESP_OK) {
-                return;
-            }
-            String text(rest);
-            int colon = text.lastIndexOf(':');
-            String kind = colon > 0 ? text.substring(colon + 1) : "";
-            if (kind != "debug" && kind != "release") {
-                continue;
-            }
-            previousVersion = text.substring(0, colon);
-            previousDebug = kind == "debug";
-            previousAvailable = !failed;
-            previousFailed = failed;
-            DEBUG_PRINTF(
-                "The other firmware slot holds %s (%s)%s", previousVersion.c_str(), kind.c_str(),
-                failed ? ", which failed to start" : "");
-            return;
-        }
-    }
+    // A version that failed to start is not offered again, but the page warns before installing it.
+    previousFailed = other == FirmwareSlots::OtherFirmware::FAILED;
+    previousAvailable = !previousFailed;
+    DEBUG_PRINTF(
+        "The other firmware slot holds %s (%s)%s", previousVersion.c_str(),
+        previousDebug ? "debug" : "release", previousFailed ? ", which failed to start" : "");
 }
 
 const char* FirmwareUpdateManager_::stateName(State state) {
@@ -148,105 +129,104 @@ const char* FirmwareUpdateManager_::stateName(State state) {
     return "unknown";
 }
 
-void FirmwareUpdateManager_::addRoutes(AsyncWebServer* ws) {
-    // Stops the data source and shows UPDATE; the page polls /api/update/status until "ready".
-    ws->on(
-        AsyncURIMatcher::exact("/api/update/start"), HTTP_POST, [this](AsyncWebServerRequest* request) {
-            if (!ServerManager.enforceAuthentication(request)) {
-                return;
-            }
-            // Not after going back either: the upload would overwrite the slot the restart boots.
-            State expected = State::IDLE;
-            if (goingBack || !state.compare_exchange_strong(expected, State::STOPPING)) {
-                request->send(
-                    409, "application/json",
-                    String("{\"status\": \"error\", \"state\": \"") + stateName(expected) + "\"}");
-                return;
-            }
-            // A firmware that receives an update works. If this one is new and still unconfirmed, a
-            // failed update must not make the bootloader return to the slot the update overwrites.
-            confirmRunningFirmware();
-            request->send(202, "application/json", "{\"status\": \"ok\", \"state\": \"stopping\"}");
-        });
-
-    ws->on(
-        AsyncURIMatcher::exact("/api/update/status"), HTTP_GET, [this](AsyncWebServerRequest* request) {
-            if (!ServerManager.enforceAuthentication(request)) {
-                return;
-            }
-            State current = state;
-            String body = String("{\"state\": \"") + stateName(current) + "\"";
-            if (current == State::FAILED) {
-                body += ", \"error\": \"" + failureText() + "\"";
-            }
-            body += "}";
-            request->send(200, "application/json", body);
-        });
-
+void FirmwareUpdateManager_::addRoutes(WebServer& web) {
+    web.on(
+        "/api/update/start", HttpMethod::POST, [this](WebRequest& request) { handleStart(request); },
+        RouteMatch::EXACT);
+    web.on(
+        "/api/update/status", HttpMethod::GET, [this](WebRequest& request) { handleStatusGet(request); },
+        RouteMatch::EXACT);
     // The firmware file, as a multipart upload, with its size in X-Update-Size.
-    ws->on(
-        AsyncURIMatcher::exact("/api/update"), HTTP_POST,
-        [this](AsyncWebServerRequest* request) { finishUploadRequest(request); },
-        [this](
-            AsyncWebServerRequest* request, const String&, size_t index, uint8_t* data, size_t len,
-            bool final) { handleUpload(request, index, data, len, final); });
+    web.onUpload(
+        "/api/update",
+        [this](WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final) {
+            handleUpload(request, index, data, len, final);
+        },
+        [this](WebRequest& request) { finishUploadRequest(request); });
+    web.on(
+        "/api/update/previous", HttpMethod::GET,
+        [this](WebRequest& request) { handlePreviousGet(request); }, RouteMatch::EXACT);
+    web.on(
+        "/api/update/previous", HttpMethod::POST,
+        [this](WebRequest& request) { handlePreviousPost(request); }, RouteMatch::EXACT);
+}
 
-    ws->on(
-        AsyncURIMatcher::exact("/api/update/previous"), HTTP_GET,
-        [this](AsyncWebServerRequest* request) {
-            if (!ServerManager.enforceAuthentication(request)) {
-                return;
-            }
-            String body = String("{\"available\": ") + (previousAvailable ? "true" : "false");
-            if (previousAvailable || previousFailed) {
-                body += String(", \"failed\": ") + (previousFailed ? "true" : "false");
-                body += ", \"version\": \"" + previousVersion + "\", \"debug\": ";
-                body += previousDebug ? "true" : "false";
-            }
-            body += "}";
-            request->send(200, "application/json", body);
-        });
+// Stops the data source and shows UPDATE; the page polls /api/update/status until "ready".
+void FirmwareUpdateManager_::handleStart(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    // Not after going back either: the upload would overwrite the slot the restart boots.
+    State expected = State::IDLE;
+    if (goingBack || !state.compare_exchange_strong(expected, State::STOPPING)) {
+        request.send(
+            409, "application/json",
+            std::string("{\"status\": \"error\", \"state\": \"") + stateName(expected) + "\"}");
+        return;
+    }
+    // A firmware that receives an update works. If this one is new and still unconfirmed, a failed
+    // update must not make the bootloader return to the slot the update overwrites.
+    confirmRunningFirmware();
+    request.send(202, "application/json", "{\"status\": \"ok\", \"state\": \"stopping\"}");
+}
 
-    // Boots the firmware in the other slot. rollBack() checks the whole image before switching to it.
-    ws->on(
-        AsyncURIMatcher::exact("/api/update/previous"), HTTP_POST,
-        [this](AsyncWebServerRequest* request) {
-            if (!ServerManager.enforceAuthentication(request)) {
-                return;
-            }
-            if (state != State::IDLE || !previousAvailable || goingBack) {
-                request->send(
-                    409, "application/json",
-                    "{\"status\": \"error\", \"error\": \"no previous version\"}");
-                return;
-            }
-            // While this firmware is unconfirmed, switching the boot slot would leave it recorded as one
-            // that failed, and the newer version could not be chosen again.
-            confirmRunningFirmware();
-            if (!Update.rollBack()) {
-                DEBUG_PRINTLN("The previous firmware could not be selected");
-                request->send(
-                    409, "application/json",
-                    "{\"status\": \"error\", \"error\": \"the previous version is damaged\"}");
-                return;
-            }
-            DEBUG_PRINTF("Going back to %s", previousVersion.c_str());
-            request->send(200, "application/json", "{\"status\": \"ok\"}");
-            // From a timer, after the answer has gone out: the main loop can be busy with a data
-            // source's request for several seconds.
-            goingBack = true;
-            const esp_timer_create_args_t timerArgs = {
-                .callback = [](void*) { ESP.restart(); }, .arg = nullptr, .name = "go_back"};
-            esp_timer_handle_t timer;
-            if (esp_timer_create(&timerArgs, &timer) != ESP_OK ||
-                esp_timer_start_once(timer, 1000000) != ESP_OK) {
-                ESP.restart();
-            }
-        });
+void FirmwareUpdateManager_::handleStatusGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    const State current = state;
+    std::string body = std::string("{\"state\": \"") + stateName(current) + "\"";
+    if (current == State::FAILED) {
+        body += ", \"error\": \"" + failureText() + "\"";
+    }
+    body += "}";
+    request.send(200, "application/json", body);
+}
+
+void FirmwareUpdateManager_::handlePreviousGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    std::string body = std::string("{\"available\": ") + (previousAvailable ? "true" : "false");
+    if (previousAvailable || previousFailed) {
+        body += std::string(", \"failed\": ") + (previousFailed ? "true" : "false");
+        body += ", \"version\": \"" + previousVersion + "\", \"debug\": ";
+        body += previousDebug ? "true" : "false";
+    }
+    body += "}";
+    request.send(200, "application/json", body);
+}
+
+// Starts the firmware in the other slot, which is checked once more before it is selected.
+void FirmwareUpdateManager_::handlePreviousPost(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    if (state != State::IDLE || !previousAvailable || goingBack) {
+        request.send(
+            409, "application/json", "{\"status\": \"error\", \"error\": \"no previous version\"}");
+        return;
+    }
+    // While this firmware is unconfirmed, switching the boot slot would leave it recorded as one that
+    // failed, and the newer version could not be chosen again.
+    confirmRunningFirmware();
+    if (!FirmwareSlots::selectOther()) {
+        DEBUG_PRINTLN("The previous firmware could not be selected");
+        request.send(
+            409, "application/json",
+            "{\"status\": \"error\", \"error\": \"the previous version is damaged\"}");
+        return;
+    }
+    DEBUG_PRINTF("Going back to %s", previousVersion.c_str());
+    request.send(200, "application/json", "{\"status\": \"ok\"}");
+    // After the answer has gone out, and not from the main loop, which can be busy with a data source's
+    // request for several seconds.
+    goingBack = true;
+    FirmwareSlots::restartAfter(1000);
 }
 
 void FirmwareUpdateManager_::handleUpload(
-    AsyncWebServerRequest* request, size_t index, uint8_t* data, size_t len, bool final) {
+    WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final) {
     if (index == 0) {
         // Only one upload, from a page that may change settings, once the source has stopped.
         if (!ServerManager.isAuthorized(request)) {
@@ -254,76 +234,72 @@ void FirmwareUpdateManager_::handleUpload(
         }
         // Before RECEIVING is visible, or the main loop could compare it with an old time and declare
         // the upload stalled. A refused second upload sets it too, which only postpones a stall once.
-        lastDataMs = millis();
+        lastDataMs = System::millis();
         State expected = State::READY;
         if (!state.compare_exchange_strong(expected, State::RECEIVING)) {
             return;
         }
-        uploadRequest = request;
+        uploadRequest = request.id();
         markerMatched = 0;
         markerFound = false;
         // The file's size, without the multipart framing around it. begin() refuses a file bigger than
         // the slot, and end() one that arrived shorter.
-        long size = request->hasHeader("X-Update-Size")
-                        ? request->getHeader("X-Update-Size")->value().toInt()
-                        : 0;
+        const long size = atol(request.header("X-Update-Size").c_str());
         if (size <= 0) {
             fail("the upload did not give the firmware's size");
             return;
         }
         DEBUG_PRINTF("Receiving firmware, %ld bytes", size);
-        if (!Update.begin(size, U_FLASH)) {
-            fail("the update could not start", Update.errorString());
+        if (!FirmwareSlots::beginUpdate(static_cast<size_t>(size))) {
+            fail("the update could not start", FirmwareSlots::error());
             return;
         }
     }
-    if (request != uploadRequest || state != State::RECEIVING) {
+    if (request.id() != uploadRequest || state != State::RECEIVING) {
         return;
     }
-    lastDataMs = millis();
+    lastDataMs = System::millis();
     for (size_t i = 0; i < len && !markerFound; i++) {
         markerFound = matchMarkerByte(markerMatched, data[i]);
     }
-    if (Update.write(data, len) != len) {
-        fail("writing the firmware failed", Update.errorString());
+    if (!FirmwareSlots::writeUpdate(data, len)) {
+        fail("writing the firmware failed", FirmwareSlots::error());
         return;
     }
     if (!final) {
         return;
     }
     if (!markerFound) {
-        Update.abort();
+        FirmwareSlots::abandonUpdate();
         fail("this is not an NSClock firmware that supports updates");
         return;
     }
-    if (Update.remaining() > 0) {
-        Update.abort();
+    if (FirmwareSlots::missingBytes() > 0) {
+        FirmwareSlots::abandonUpdate();
         fail("the upload ended before the whole firmware arrived");
         return;
     }
-    // end() resets the count.
-    size_t received = Update.progress();
-    if (!Update.end()) {
-        fail("the firmware did not pass its check", Update.errorString());
+    if (!FirmwareSlots::endUpdate()) {
+        fail("the firmware did not pass its check", FirmwareSlots::error());
         return;
     }
-    DEBUG_PRINTF("Firmware installed, %u bytes", received);
+    DEBUG_PRINTF("Firmware installed, %zu bytes", index + len);
     state = State::SUCCEEDED;
 }
 
-void FirmwareUpdateManager_::finishUploadRequest(AsyncWebServerRequest* request) {
-    if (request != uploadRequest) {
+void FirmwareUpdateManager_::finishUploadRequest(WebRequest& request) {
+    if (request.id() != uploadRequest) {
         if (!ServerManager.enforceAuthentication(request)) {
             return;
         }
-        request->send(
+        request.send(
             409, "application/json", "{\"status\": \"error\", \"error\": \"start the update first\"}");
         return;
     }
     if (state == State::SUCCEEDED) {
-        request->send(200, "application/json", "{\"status\": \"ok\"}");
+        request.send(200, "application/json", "{\"status\": \"ok\"}");
     } else {
-        request->send(
+        request.send(
             500, "application/json", "{\"status\": \"error\", \"error\": \"" + failureText() + "\"}");
     }
 }
@@ -347,12 +323,12 @@ void FirmwareUpdateManager_::failIfStill(State current, const char* reason) {
     DEBUG_PRINTF("Firmware update failed: %s", reason);
 }
 
-String FirmwareUpdateManager_::failureText() const {
+std::string FirmwareUpdateManager_::failureText() const {
     const char* reason = failureReason;
     const char* detail = failureDetail;
-    String text = reason != nullptr ? reason : "unknown";
+    std::string text = reason != nullptr ? reason : "unknown";
     if (detail != nullptr && detail[0] != '\0') {
-        text += String(" (") + detail + ")";
+        text += std::string(" (") + detail + ")";
     }
     return text;
 }
@@ -370,15 +346,10 @@ void FirmwareUpdateManager_::confirmRunningFirmware() {
     if (confirmed.exchange(true)) {
         return;
     }
-    const esp_partition_t* running = esp_ota_get_running_partition();
-    esp_ota_img_states_t otaState;
-    if (esp_ota_get_state_partition(running, &otaState) == ESP_OK &&
-        otaState == ESP_OTA_IMG_PENDING_VERIFY) {
-        if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
-            DEBUG_PRINTF("Firmware %s confirmed", VERSION);
-        } else {
-            DEBUG_PRINTF("Firmware %s could not be confirmed", VERSION);
-        }
+    if (FirmwareSlots::confirmRunning()) {
+        DEBUG_PRINTF("Firmware %s confirmed", VERSION);
+    } else {
+        DEBUG_PRINTF("Firmware %s could not be confirmed", VERSION);
     }
 }
 
@@ -391,14 +362,14 @@ void FirmwareUpdateManager_::takeOverIfStarted() {
     while (true) {
         ServerManager.tick();
         tick();
-        delay(1);
+        System::delay(1);
     }
 }
 
 void FirmwareUpdateManager_::tick() {
     switch (state.load()) {
         case State::IDLE: {
-            if (!confirmed && millis() > CONFIRM_AFTER_MS &&
+            if (!confirmed && System::millis() > CONFIRM_AFTER_MS &&
                 (ServerManager.isConnected || ServerManager.isInAPMode)) {
                 confirmRunningFirmware();
             }
@@ -408,21 +379,21 @@ void FirmwareUpdateManager_::tick() {
             // In the main loop, where the source runs, so it is not in the middle of a request.
             bgSourceManager.end();
             showMessage("UPDATE");
-            readySinceMs = millis();
+            readySinceMs = System::millis();
             state = State::READY;
             DEBUG_PRINTLN("Ready for the firmware upload");
             return;
         case State::READY:
-            if (millis() - readySinceMs > READY_TIMEOUT_MS) {
+            if (System::millis() - readySinceMs > READY_TIMEOUT_MS) {
                 // Only if the upload has not started meanwhile.
                 failIfStill(State::READY, "no upload arrived");
             }
             return;
         case State::RECEIVING: {
-            // Read before millis(): the upload task updates it, and a value newer than the millis()
-            // read would make the difference wrap around.
-            unsigned long lastData = lastDataMs;
-            if (millis() - lastData > STALL_TIMEOUT_MS) {
+            // Read before System::millis(): the upload task updates it, and a value newer than the
+            // System::millis() read would make the difference wrap around.
+            const uint32_t lastData = lastDataMs;
+            if (System::millis() - lastData > STALL_TIMEOUT_MS) {
                 // Only if the upload has not ended meanwhile, with its own outcome.
                 failIfStill(State::RECEIVING, "the upload stalled");
             }
@@ -431,15 +402,15 @@ void FirmwareUpdateManager_::tick() {
         case State::SUCCEEDED:
             showMessage("SUCCESS");
             // Also lets the answer to the upload go out.
-            delay(SUCCESS_SHOWN_MS);
-            ESP.restart();
+            System::delay(SUCCESS_SHOWN_MS);
+            System::restart();
             return;
         case State::FAILED:
             // The other slot is not bootable: Update writes an image's first bytes last, and the boot
             // slot changes only when an upload is complete and checked.
             showMessage("FAILED");
-            delay(FAILURE_SHOWN_MS);
-            ESP.restart();
+            System::delay(FAILURE_SHOWN_MS);
+            System::restart();
             return;
     }
 }

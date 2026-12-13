@@ -1,66 +1,75 @@
 #ifndef ServerManager_h
 #define ServerManager_h
 
-#include <Arduino.h>
-#include <AsyncTCP.h>
-#include <DNSServer.h>
-#include <ESPAsyncWebServer.h>
 #include <time.h>
+
+#include <memory>
+#include <string>
+
+#include "platform/WebServer.h"
 
 class ServerManager_ {
 private:
-    AsyncWebServer* ws;
+    std::unique_ptr<WebServer> web;
     ServerManager_() = default;
     unsigned long lastTimeSync = 0;
 
-    IPAddress startWifi(bool allowAPMode);
-    void setupWebServer(IPAddress ip);
+    // Returns the clock's address.
+    std::string startWifi(bool allowAPMode);
+    void setupWebServer();
+    void addAuthRoutes();
+    void addSettingsRoutes();
+    void addDisplayRoutes();
+    void addStatusRoutes();
     void addEmbeddedFileRoutes();
-    IPAddress setAPmode(String ssid, String psk);
-    void saveConfigHandler();
+    std::string setAPmode(const std::string& ssid, const std::string& psk);
     bool initTimeIfNeeded();
+    bool waitForTime(tm& timeinfo);
     void keepWifiConnected();
-    unsigned long wifiLostMs = 0;
-    unsigned long wifiRetryMs = 0;
+    uint32_t wifiLostMs = 0;
+    uint32_t wifiRetryMs = 0;
     void roamIfWeak();
-    unsigned long roamCheckMs = 0;
+    uint32_t roamCheckMs = 0;
     bool roamScanning = false;
     void setTimezone();
-    String getHostname();
+    std::string getHostname();
     bool isWebAuthEnabled() const;
-    bool isRequestAuthenticated(AsyncWebServerRequest* request) const;
-    String generateAuthToken();
-    String webAuthToken;
-    unsigned long webAuthTokenIssuedMs = 0;
-    unsigned long wifiScanStartedMs = 0;
+    bool isRequestAuthenticated(const WebRequest& request) const;
+    std::string generateAuthToken();
+    std::string webAuthToken;
+    uint32_t webAuthTokenIssuedMs = 0;
+    uint32_t wifiScanStartedMs = 0;
 
-    void handleFacesGet(AsyncWebServerRequest* request);
-    bool ensureDisplayControlAvailable(AsyncWebServerRequest* request);
-    void handleFacePost(AsyncWebServerRequest* request, JsonVariant& json);
-    void handleFaceNextPost(AsyncWebServerRequest* request);
-    void handleFacePrevPost(AsyncWebServerRequest* request);
-    void handleBrightnessNextPost(AsyncWebServerRequest* request);
-    void handleBrightnessPrevPost(AsyncWebServerRequest* request);
-    void handleBrightnessGet(AsyncWebServerRequest* request);
-    void handleBrightnessPost(AsyncWebServerRequest* request, JsonVariant& json);
+    void handleLogin(WebRequest& request, JsonVariant json);
+    void handleLogout(WebRequest& request);
+    void handleAlarmPost(WebRequest& request, JsonVariant json);
+    void handleDisplayPowerPost(WebRequest& request, JsonVariant json);
+    void handleStatusGet(WebRequest& request);
+    void handleWifiScanGet(WebRequest& request);
+    void handleFacesGet(WebRequest& request);
+    // For the routes that change what the display shows: whether the request may. Answers it if not.
+    bool mayControlDisplay(WebRequest& request);
+    void handleFacePost(WebRequest& request, JsonVariant json);
+    void handleBrightnessGet(WebRequest& request);
+    void handleBrightnessPost(WebRequest& request, JsonVariant json);
 
 public:
     static ServerManager_& getInstance();
     void setup();
     void tick();
     void stop();
-    bool isConnected;
-    bool isInAPMode;
-    IPAddress myIP;
-    DNSServer dnsServer;
+    bool isConnected = false;
+    bool isInAPMode = false;
+    std::string myIP = "0.0.0.0";
     unsigned long getUtcEpoch();
     tm getTimezonedTime();
     bool tryGetTimezonedTime(tm& timeinfo);
-    AsyncWebHandler addHandler(AsyncWebHandler* handler);
-    bool enforceAuthentication(AsyncWebServerRequest* request);
+    // For the routes a data source adds. Only after setup().
+    WebServer& webServer() { return *web; }
+    bool enforceAuthentication(WebRequest& request);
     // Whether the request may change settings: no web password, or a valid login. Unlike
     // enforceAuthentication() it sends no answer, for handlers that answer later.
-    bool isAuthorized(AsyncWebServerRequest* request) const;
+    bool isAuthorized(const WebRequest& request) const;
     int failedAttempts = 0;
     void reconnectWifi();
 };

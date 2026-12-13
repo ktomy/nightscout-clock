@@ -2,8 +2,6 @@
 #define BGSOURCEAPI_H
 
 #include <ArduinoJson.h>
-#include <AsyncJson.h>
-#include <ESPAsyncWebServer.h>
 
 #include "BGSource.h"
 
@@ -16,8 +14,8 @@ public:
 private:
     void setup() override;
     void updateReadings(GlucoseReadings& readings) override;
-    void HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant& json);
-    AsyncCallbackWebHandler* createDeleteEntriesHandler();
+    void HandleEntriesPost(WebRequest& request, JsonVariant json);
+    void handleEntriesDelete(WebRequest& request);
     bool hasNewDataFlag = false;
 };
 

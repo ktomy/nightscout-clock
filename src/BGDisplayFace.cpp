@@ -114,7 +114,7 @@ uint16_t BGDisplayFace::getRainbowColor(uint8_t hue) {
     if (DisplayManager.getBrightness() < rich) {
         return DIM_COLORS[hue * 6 / 256];
     }
-    return DisplayManager.hsvToRgb(hue, 255, 255);
+    return hsvToRgb565(hue, 255, 255);
 }
 
 unsigned long BGDisplayFace::getStepMillis(ANIMATION_SPEED speed) {
