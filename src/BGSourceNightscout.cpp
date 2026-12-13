@@ -186,10 +186,9 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
                 return a.epoch < b.epoch;
             });
 
-            if (lastReadings.size() == 0) {
 #ifdef DEBUG_BG_SOURCE
+            if (lastReadings.size() == 0) {
                 DEBUG_PRINTLN("No readings received");
-#endif
             } else {
                 std::string debugLog = "Received readings: ";
                 for (auto& reading : lastReadings) {
@@ -199,10 +198,9 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
                 }
 
                 debugLog += "\n";
-#ifdef DEBUG_BG_SOURCE
                 DEBUG_PRINTLN(debugLog);
-#endif
             }
+#endif
         }
         ServerManager.failedAttempts = 0;  // Reset failed attempts counter
     } else {

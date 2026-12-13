@@ -164,6 +164,7 @@ std::list<GlucoseReading> BGSourceDexcom::retrieveReadings(
                 return a.epoch < b.epoch;
             });
 
+#ifdef DEBUG_BG_SOURCE
             std::string debugLog = "Received readings: ";
             for (auto& reading : readings) {
                 debugLog += " " + std::to_string(reading.sgv) + " -" +
@@ -173,6 +174,7 @@ std::list<GlucoseReading> BGSourceDexcom::retrieveReadings(
 
             debugLog += "\n";
             DEBUG_PRINTLN(debugLog);
+#endif
         } else {
             DEBUG_PRINTLN("Dexcom response is not an array");
         }
