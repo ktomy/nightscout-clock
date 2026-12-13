@@ -44,6 +44,13 @@ bool Firmware::runUntil(uint32_t ms, bool (*condition)()) {
     return true;
 }
 
+void Firmware::press(Button button, uint32_t ms) {
+    Host::buttonDown[static_cast<int>(button)] = true;
+    run(ms, 10);
+    Host::buttonDown[static_cast<int>(button)] = false;
+    run(20, 10);
+}
+
 long long Firmware::now() { return static_cast<long long>(Host::hostClock.utcMs / 1000); }
 
 std::string Firmware::status() { return bgSourceManager.getSourceStatus(); }

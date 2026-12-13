@@ -36,6 +36,8 @@ struct Clock {
 };
 extern Clock hostClock;
 void advance(uint32_t ms);
+// Does something in this many ms, also while the firmware is busy, as with a message that passes.
+void later(uint32_t ms, std::function<void()> action);
 // Sets the time the clock knows.
 void setTime(time_t utc);
 
@@ -152,7 +154,8 @@ WebAnswer post(
     const std::string& path, const std::string& json, std::map<std::string, std::string> headers = {});
 // Uploads a file in pieces. `sentSize` is what X-Update-Size says; -1 leaves the header out.
 WebAnswer upload(
-    const std::string& path, const std::string& file, long sentSize, size_t pieceSize = 1460);
+    const std::string& path, const std::string& file, long sentSize,
+    const std::function<void()>& betweenPieces = nullptr);
 bool webServerRuns();
 
 struct Slots {

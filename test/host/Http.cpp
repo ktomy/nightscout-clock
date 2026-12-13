@@ -326,7 +326,9 @@ WebAnswer Host::post(
 }
 
 WebAnswer Host::upload(
-    const std::string& path, const std::string& file, long sentSize, size_t pieceSize) {
+    const std::string& path, const std::string& file, long sentSize,
+    const std::function<void()>& betweenPieces) {
+    constexpr size_t PIECE = 1460;
     std::map<std::string, std::string> headers;
     if (sentSize >= 0) {
         headers["X-Update-Size"] = std::to_string(sentSize);
@@ -336,8 +338,11 @@ WebAnswer Host::upload(
         if (!route.uploadHandler || route.path != path) {
             continue;
         }
-        for (size_t i = 0; i == 0 || i < file.size(); i += pieceSize) {
-            const size_t size = std::min(pieceSize, file.size() - i);
+        for (size_t i = 0; i == 0 || i < file.size(); i += PIECE) {
+            if (i > 0 && betweenPieces) {
+                betweenPieces();
+            }
+            const size_t size = std::min(PIECE, file.size() - i);
             route.uploadHandler(
                 request, i, reinterpret_cast<const uint8_t*>(file.data()) + i, size,
                 i + size >= file.size());

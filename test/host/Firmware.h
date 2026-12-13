@@ -19,6 +19,8 @@ void save(const std::string& settings);
 void run(uint32_t ms, uint32_t stepMs = 50);
 // Runs the main loop until the condition holds, at most `ms`; false if it never did.
 bool runUntil(uint32_t ms, bool (*condition)());
+// Holds a button down for this long while the main loop runs, and lets it go.
+void press(Button button, uint32_t ms = 100);
 
 // Seconds since 1970 as the clock and its servers know it.
 long long now();

@@ -35,15 +35,25 @@ Slots slots;
 using namespace Host;
 
 static void (*beforeRestartCallback)() = nullptr;
+static std::multimap<uint64_t, std::function<void()>> planned;
 
 void Host::advance(uint32_t ms) {
     hostClock.ms += ms;
     if (!hostClock.frozen) {
         hostClock.utcMs += ms;
     }
+    while (!planned.empty() && planned.begin()->first <= hostClock.ms) {
+        const std::function<void()> action = planned.begin()->second;
+        planned.erase(planned.begin());
+        action();
+    }
     if (slots.restartAt != 0 && hostClock.ms >= slots.restartAt) {
         System::restart();
     }
+}
+
+void Host::later(uint32_t ms, std::function<void()> action) {
+    planned.emplace(hostClock.ms + ms, std::move(action));
 }
 
 void Host::setTime(time_t utc) {
