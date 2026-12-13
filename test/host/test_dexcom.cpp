@@ -117,3 +117,43 @@ TEST(dexcomRefusedAgainWaitsForTheNextPoll) {
     run(3000);
     CHECK_EQUAL(sessions, 2);
 }
+
+TEST(dexcomServerDownAtTheStart) {
+    for (const char* path :
+         {"/ShareWebServices/Services/General/AuthenticatePublisherAccount",
+          "/ShareWebServices/Services/General/LoginPublisherAccountById",
+          "/ShareWebServices/Services/Publisher/"}) {
+        Test::inOwnProcess([path] {
+            static const std::string failing = path;
+            Host::internet.answer = [](const Host::HttpCall& call) {
+                return call.path().rfind(failing, 0) == 0 ? json("", 502) : server(call);
+            };
+            start(SETTINGS);
+            run(100000);
+            CHECK_EQUAL(status(), "connection_error");
+            CHECK_CONTAINS(Host::consoleOutput, "Error connecting to Dexcom server: 502");
+            Host::internet.answer = server;
+            run(100000);
+            CHECK_EQUAL(status(), "connected");
+        });
+    }
+}
+
+TEST(dexcomSignsInAgainWithoutAnAnswer) {
+    Host::internet.answer = server;
+    start(SETTINGS);
+    run(3000);
+    refusedSession = "session-1";
+    static bool down = true;
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        const bool signIn = call.path().find("/General/") != std::string::npos;
+        return signIn && down ? json("", -1) : server(call);
+    };
+    run(130000);
+    CHECK_EQUAL(sessions, 1);
+    CHECK_EQUAL(newest(), "142 FORTY_FIVE_DOWN");
+    down = false;
+    run(130000);
+    CHECK_EQUAL(sessions, 2);
+    CHECK_EQUAL(logins, 1);
+}

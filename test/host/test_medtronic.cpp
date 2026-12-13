@@ -230,3 +230,119 @@ TEST(careLinkOwnAccountNeedsNoPatient) {
     CHECK_EQUAL(status(), "connected");
     CHECK_EQUAL(service.lastDataBody, R"({"username":"partner","role":"patient"})");
 }
+
+TEST(careLinkSignInThatIsRefused) {
+    Host::internet.answer = server;
+    service.tokenStatus = 400;
+    start(SETTINGS);
+    const std::string state = stateOf(startSignIn());
+    Host::get("/api/carelink/callback?code=abc&state=" + state);
+    run(2000);
+    CHECK_CONTAINS(
+        Host::get("/api/carelink/status").body,
+        "\"signedIn\":false,\"signingIn\":false,\"error\":\"CareLink did not accept the sign-in "
+        "(invalid_grant). Try again.\"");
+    CHECK_EQUAL(status(), "signin_required");
+}
+
+TEST(careLinkSignInWhileTheServerIsDown) {
+    Host::internet.answer = server;
+    service.tokenStatus = 503;
+    start(SETTINGS);
+    const std::string state = stateOf(startSignIn());
+    Host::get("/api/carelink/callback?code=abc&state=" + state);
+    run(2000);
+    CHECK_CONTAINS(
+        Host::get("/api/carelink/status").body, "Could not reach CareLink to finish the sign-in (503)");
+}
+
+TEST(careLinkRenewsATokenThatEndedEarly) {
+    signedIn();
+    start(SETTINGS);
+    run(5000);
+    service.dataStatus = 401;
+    run(6 * 60000, 100);
+    service.dataStatus = 200;
+    run(2 * 60000, 100);
+    CHECK(service.refreshes >= 2);
+    CHECK_EQUAL(status(), "connected");
+    CHECK_EQUAL(newest().substr(0, 3), "120");
+}
+
+TEST(careLinkUnreadableAnswersAreAskedForAgain) {
+    signedIn();
+    static std::string broken;
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        return call.path() == broken ? json("{\"cut") : server(call);
+    };
+    start(SETTINGS);
+    const std::pair<const char*, const char*> REQUESTS[] = {
+        {"/oauth/token", "token_failed"},
+        {"/api/carepartner/v2/users/me", "account_failed"},
+        {"/api/carepartner/v2/links/patients", "account_failed"},
+        {"/connect/carepartner/v13/display/message", "get_glucose_failed"}};
+    for (const auto& [path, expected] : REQUESTS) {
+        broken = path;
+        run(65000, 100);
+        CHECK_EQUAL(status(), expected);
+    }
+    broken.clear();
+    run(65000, 100);
+    CHECK_EQUAL(status(), "connected");
+}
+
+TEST(careLinkAccountThatFollowsNobody) {
+    signedIn();
+    service.patients = "[]";
+    start(SETTINGS);
+    run(5000);
+    CHECK_EQUAL(status(), "no_patients");
+    CHECK_CONTAINS(Host::get("/api/carelink/status").body, "This CareLink account follows no one.");
+}
+
+TEST(careLinkTrendsAndZones) {
+    signedIn();
+    static std::string trend;
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        if (call.path() != "/connect/carepartner/v13/display/message") {
+            return server(call);
+        }
+        // Without an upload time the zone comes from the pump's own clock, here five hours behind.
+        return json(
+            "{\"patientData\": {\"lastSGTrend\": \"" + trend +
+            "\", \"medicalDeviceTime\": " + std::to_string((now() - 5 * 3600) * 1000) +
+            ", \"currentServerTime\": " + std::to_string(now() * 1000) +
+            ", \"sgs\": [{\"sg\": 0}, {\"sg\": 111, \"timestamp\": \"" +
+            wallClock(60 + ZONE + 5 * 3600) + "\"}]}}");
+    };
+    start(SETTINGS);
+    const std::pair<const char*, const char*> TRENDS[] = {
+        {"NONE", "FLAT"},
+        {"UP", "FORTY_FIVE_UP"},
+        {"UP_TRIPLE", "DOUBLE_UP"},
+        {"DOWN", "FORTY_FIVE_DOWN"},
+        {"DOWN_DOUBLE", "SINGLE_DOWN"},
+        {"DOWN_TRIPLE", "DOUBLE_DOWN"},
+        {"?", "NONE"}};
+    for (const auto& [name, expected] : TRENDS) {
+        trend = name;
+        run(400000, 200);
+        CHECK_EQUAL(newest(), std::string("111 ") + expected);
+    }
+}
+
+TEST(careLinkDataWithoutATimeZoneIsNotTaken) {
+    signedIn();
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        return call.path() != "/connect/carepartner/v13/display/message"
+                   ? server(call)
+                   : json(
+                         "{\"patientData\": {\"medicalDeviceTime\": 1000, \"currentServerTime\": "
+                         "900000000000, \"sgs\": [{\"sg\": 111, \"timestamp\": \"" +
+                         wallClock(60) + "\"}]}}");
+    };
+    start(SETTINGS);
+    run(5000);
+    CHECK_EQUAL(newest(), "none");
+    CHECK_EQUAL(status(), "connected");
+}

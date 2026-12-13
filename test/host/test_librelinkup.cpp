@@ -218,3 +218,76 @@ TEST(libreLinkUpLoginWithoutATokenIsRefused) {
     CHECK_EQUAL(status(), "login_failed");
     CHECK_EQUAL(service.connections, 0);
 }
+
+TEST(libreLinkUpErrorsAtTheStart) {
+    const std::pair<const char*, const char*> ANSWERS[] = {
+        {R"({"status":2,"error":{"message":"notAuthenticated"}})", "check credentials"},
+        {"not JSON", "Invalid LibreLinkUp login response"}};
+    for (const auto& [answer, message] : ANSWERS) {
+        Test::inOwnProcess([answer = answer, message = message] {
+            Host::internet.answer = server;
+            service.loginAnswer = answer;
+            start(SETTINGS);
+            CHECK_RESTARTS(run(300000));
+            CHECK_EQUAL(status(), "login_failed");
+            CHECK_CONTAINS(Host::consoleOutput, message);
+        });
+    }
+}
+
+TEST(libreLinkUpWithoutPatients) {
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        return call.path() == "/llu/connections" ? json(R"({"status":0,"data":[]})") : server(call);
+    };
+    start(SETTINGS);
+    CHECK_RESTARTS(run(300000));
+    CHECK_EQUAL(status(), "no_connections");
+}
+
+TEST(libreLinkUpStepThatIsNotAccepted) {
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        return call.path() == "/llu/auth/login"
+                   ? json(R"({"status":4,"data":{"step":{"type":"pp"},"authTicket":{"token":"t"}}})")
+                   : json("", 400);
+    };
+    start(SETTINGS);
+    CHECK_RESTARTS(run(300000));
+    CHECK_EQUAL(status(), "login_step_failed");
+}
+
+TEST(libreLinkUpUnreadableAnswersKeepTheReadings) {
+    Host::internet.answer = server;
+    start(SETTINGS);
+    run(3000);
+    for (const char* answer : {"<html>", R"({"status":911})"}) {
+        static std::string body;
+        body = answer;
+        Host::internet.answer = [](const Host::HttpCall& call) {
+            return call.path() == "/llu/connections" ? json(body) : server(call);
+        };
+        run(190000);
+        CHECK_EQUAL(newest(), "131 FORTY_FIVE_UP");
+        Host::internet.answer = server;
+        run(65000);
+        CHECK_EQUAL(status(), "connected");
+    }
+}
+
+TEST(libreLinkUpTrends) {
+    static int trend = 0;
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        if (call.path() != "/llu/connections") {
+            return server(call);
+        }
+        return json(
+            "{\"status\":0,\"data\":[{\"patientId\":\"p1\",\"glucoseMeasurement\":" +
+            measurement(100 + trend, 1, trend) + "}]}");
+    };
+    start(R"({"data_source": "librelinkup", "surprise_mode": false})");
+    for (const char* expected :
+         {"NONE", "SINGLE_DOWN", "FORTY_FIVE_DOWN", "FLAT", "FORTY_FIVE_UP", "SINGLE_UP"}) {
+        run(trend == 0 ? 3000 : 70000);
+        CHECK_EQUAL(newest(), std::to_string(100 + trend) + " " + expected);
+        trend++;
+    }
+}

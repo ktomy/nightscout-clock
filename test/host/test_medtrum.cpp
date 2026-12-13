@@ -116,3 +116,83 @@ TEST(medtrumEncodesWhatItSends) {
         "&platform=google&user_type=M");
     CHECK_CONTAINS(service.historyUrl, "&user_name=jane%40example.com");
 }
+
+TEST(medtrumReadsItsTrendsAndUnits) {
+    static int rate = 0;
+    static double glucose = 0;
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        if (call.path() != "/mobile/ajax/monitor?flag=monitor_list") {
+            return server(call);
+        }
+        return json(
+            "{\"res\": \"OK\", \"monitorlist\": [{\"username\": \"j\", \"sensor_status\": "
+            "{\"glucose\": " +
+            std::to_string(glucose) + ", \"glucoseRate\": " + std::to_string(rate) +
+            ", \"updateTime\": " + std::to_string(now() - 5) + "}}]}");
+    };
+    // Below 30 it is in mmol/L.
+    const std::pair<double, const char*> READINGS[] = {
+        {100, "100 FLAT"},
+        {5.5, "99 FORTY_FIVE_UP"},
+        {29.9, "539 SINGLE_UP"},
+        {30, "30 DOUBLE_UP"},
+        {7, "126 FORTY_FIVE_DOWN"},
+        {7, "126 SINGLE_DOWN"},
+        {7, "126 DOUBLE_DOWN"},
+        {7, "126 NONE"},
+        {7, "126 FLAT"}};
+    glucose = 100;
+    start(SETTINGS);
+    for (const auto& [value, expected] : READINGS) {
+        glucose = value;
+        run(rate == 0 ? 5000 : 66000);
+        CHECK_EQUAL(newest(), expected);
+        rate++;
+    }
+}
+
+TEST(medtrumKeepsItsReadingsWhileRequestsFail) {
+    static std::string failing;
+    static int failureStatus = 500;
+    Host::internet.answer = [](const Host::HttpCall& call) {
+        if (!failing.empty() && call.path().rfind(failing, 0) == 0) {
+            return json("not JSON", failureStatus);
+        }
+        return server(call);
+    };
+    start(SETTINGS);
+    run(5000);
+    const std::pair<const char*, const char*> REQUESTS[] = {
+        {"/mobile/ajax/monitor", "get_glucose_failed"}, {"/mobile/ajax/login", "login_failed"}};
+    for (const int httpStatus : {500, 200}) {
+        failureStatus = httpStatus;
+        for (const auto& [path, expected] : REQUESTS) {
+            failing = path;
+            service.sessionEnded = true;
+            run(130000);
+            CHECK_EQUAL(status(), expected);
+            CHECK_EQUAL(newest(), "130 FORTY_FIVE_DOWN");
+        }
+        failing.clear();
+        run(130000);
+        CHECK_EQUAL(status(), "connected");
+    }
+}
+
+TEST(medtrumLoginNeedsACookie) {
+    Host::internet.answer = [](const auto&) { return json(R"({"res": "OK"})"); };
+    start(SETTINGS);
+    CHECK_RESTARTS(run(300000));
+    CHECK_CONTAINS(Host::consoleOutput, "No session cookie received");
+}
+
+TEST(medtrumServerDownAtTheStart) {
+    Host::internet.answer = [](const auto&) { return json("", 502); };
+    start(SETTINGS);
+    run(100000);
+    CHECK_EQUAL(status(), "login_failed");
+    CHECK_CONTAINS(Host::consoleOutput, "Error: Medtrum login failed: HTTP 502");
+    Host::internet.answer = server;
+    run(100000);
+    CHECK_EQUAL(status(), "connected");
+}
