@@ -123,7 +123,9 @@ void PeripheryManager_::setup() {
     button_select.setLongClickTime(1000);
     button_select.setLongClickHandler(select_button_pressed_long);
     // No multi-click window: otherwise quick presses merge into a double click and are lost, instead
-    // of each one stepping the brightness.
+    // of each one switching the face or stepping the brightness.
+    button_left.setDoubleClickTime(0);
+    button_right.setDoubleClickTime(0);
     button_select.setDoubleClickTime(0);
 
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
