@@ -4,8 +4,6 @@
 #include <cstdint>
 #include <vector>
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 // Builds an Improv serial packet, "IMPROV", version, type, data length, data and checksum, on a new
 // line. The web installer ignores a packet that follows other text on the same line, such as the dots
 // printed while the clock connects to Wi-Fi, and everything after it up to the next newline.

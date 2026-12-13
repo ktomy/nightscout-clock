@@ -1,8 +1,6 @@
 #ifndef CareLinkReadingsTail_h
 #define CareLinkReadingsTail_h
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 #include <cstddef>
 #include <string>
 #include <vector>

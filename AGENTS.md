@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`src/` contains the main firmware code and is the primary place contributors will work. `main.cpp` handles startup and wires the subsystems together. The rest of the directory is organized by module family:
+`src/` contains the main firmware code and is the primary place contributors will work. `App` handles startup and the main loop, and wires the subsystems together. The rest of the directory is organized by module family:
 
 - `BGSource*`: glucose data providers such as Nightscout, Dexcom, LibreLinkUp, Medtrum, Medtronic, and API-backed input.
 - `BGDisplayFace*`: clock face implementations and rendering logic for the different display layouts.
@@ -13,14 +13,19 @@
 - `ServerManager`: the embedded web/configuration server exposed by the device.
 - `globals.*` and `enums.h`: shared firmware definitions and support code.
 - `improv_consume.*`: integration layer that consumes the vendored Improv library during initial Wi-Fi setup.
+- `Canvas`, `Rtttl`, `Url`, `Text`, `Sha`, `ButtonPress` and other small files: drawing, parsing and text helpers without state of their own.
+- `platform/*.h`: what the clock needs from the hardware and the system: time, panel, buttons, sensors, speaker, WiFi, HTTP client, web server, storage and firmware slots.
+- `platform/esp32/`: these for the ESP32, with the entry point `main.cpp`. The only place for Arduino and ESP-IDF code.
+
+Everything in `src/` outside `platform/esp32/` is plain C++17 without Arduino, so that the host tests can run it and the clock can move to other hardware. It uses the standard library, ArduinoJson and `platform/*.h`: `std::string` instead of `String`, `System::millis()` instead of `millis()`. When it needs something new from the hardware, add it to the fitting header in `platform/` as a question or an action ("is the button down", not "read pin 26"), and implement it in all three places: `platform/esp32/`, `test/host/` (the tests), and `web/emulator/` (the clock preview) if the display code uses it. Decisions, such as when to retry or what a long press is, stay in the portable code, where tests reach them. A port to other hardware is a fourth implementation. `docs/superpowers/specs/2026-12-13-arduino-free-core-design.md` has the reasons.
 
 When adding firmware behavior, prefer extending the existing module family instead of creating unrelated one-off files.
 
-`lib/` contains third-party libraries vendored into the repository, including `LightResistor/`, `Hashing/`, `MelodyPlayer/`, `Fonts/`, and `Improv/`. Prefer keeping application-specific code in `src/`; only add to `lib/` when importing or maintaining an external library.
+`lib/` contains third-party libraries vendored into the repository, `Fonts/` and `Improv/`. Prefer keeping application-specific code in `src/`; only add to `lib/` when importing or maintaining an external library.
 
-`data/` contains the web assets and factory settings (`data/config_initial.json`) that the firmware build embeds (`board_build.embed_files` in `platformio.ini`, read through `src/EmbeddedFiles.h`); there is no filesystem image. The configuration UI source is in `web/src/`, with the original icon and timezone JSON in `web/src/assets/`. Before every firmware build, `scripts/build_web.py` runs `node web/emulator/build.mjs`, which compiles the display code from `src/` and `lib/` (faces, display, settings, periphery and alarm managers, fonts) to WebAssembly as `data/clockemu.js.gz`, the UI's clock preview, and then `node web/build.mjs` to generate `data/index.html.gz`, `data/favicon.ico.gz`, and `data/tzdata.json.gz`. These outputs are ignored by Git; commit their sources instead. Node.js must match the version in `.node-version`; no npm packages are required. The preview also needs Emscripten (the version printed by `node web/emulator/build.mjs --emsdk-version`) and the libraries PlatformIO installs, so a firmware build stops without them; the preview is recompiled only when its inputs change.
+`data/` contains the web assets and factory settings (`data/config_initial.json`) that the firmware build embeds (`board_build.embed_files` in `platformio.ini`, read through `src/platform/EmbeddedFiles.h`); there is no filesystem image. The configuration UI source is in `web/src/`, with the original icon and timezone JSON in `web/src/assets/`. Before every firmware build, `scripts/build_web.py` runs `node web/emulator/build.mjs`, which compiles the display code from `src/` and `lib/` (faces, display, settings, periphery and alarm managers, fonts) to WebAssembly as `data/clockemu.js.gz`, the UI's clock preview, and then `node web/build.mjs` to generate `data/index.html.gz`, `data/favicon.ico.gz`, and `data/tzdata.json.gz`. These outputs are ignored by Git; commit their sources instead. Node.js must match the version in `.node-version`; no npm packages are required. The preview also needs Emscripten (the version printed by `node web/emulator/build.mjs --emsdk-version`) and the ArduinoJson that PlatformIO installs, so a firmware build stops without them; the preview is recompiled only when its inputs change.
 
-Settings are stored as one JSON entry in the `config` NVS partition (`src/ConfigStore.*`), not a file. The flash has two firmware slots (`partitions.csv`): `src/FirmwareUpdateManager.*` installs firmware uploaded from the settings page or `scripts/ota.sh` into the slot not running, keeps the previous one for going back, and returns to it when a newly installed firmware crashes before it has run for a minute.
+Settings are stored as one JSON entry in the `config` NVS partition (`src/platform/esp32/ConfigStore.cpp`), not a file. The flash has two firmware slots (`partitions.csv`): `src/FirmwareUpdateManager.*` installs firmware uploaded from the settings page or `scripts/ota.sh` into the slot not running, keeps the previous one for going back, and returns to it when a newly installed firmware crashes before it has run for a minute.
 
 `test/` contains the host-side tests; see Testing Guidelines.
 
@@ -122,9 +127,19 @@ Note: The spec is written by hand; only its list of paths is checked against the
 
 ## Testing Guidelines
 
-`test/run_tests.sh` runs the host-side tests, which need only `g++`, Node.js and ArduinoJson (the copy PlatformIO installs for a firmware build; without it, the tests that use it are skipped) and also run on every pull request. They cover logic that compiles without Arduino, such as `src/SettingsAlertWindow.h` and `src/SettingsMigration.h`, and the web UI's `web/src/js/schema.js`. Tests must exercise the real source rather than a copy of it; to test firmware logic, move it into an Arduino-free header in `src/`.
+`test/run_tests.sh` runs the host-side tests, which need only `g++`, Node.js and ArduinoJson (the copy PlatformIO installs for a firmware build; without it, the tests that use it are skipped) and also run on every pull request. Tests must exercise the real source rather than a copy of it. There are three kinds:
 
-Host-side tests do not replace hardware testing: firmware changes must be validated by building and testing on a real device before a pull request is created, as described in "Pull request rules" in `CONTRIBUTING.md`. The normal workflow is `scripts/build.sh --upload --monitor`, or `scripts/ota.sh` over WiFi.
+- `test/host/test_*.cpp` run the whole firmware on the platform in `test/host/`, which is a clock in memory: `Host.h` sets the time, the WiFi networks, the servers' answers, the buttons and the light, and shows what the clock displayed, requested, saved and played. `Firmware.h` starts the clock with given settings and runs its main loop. Time passes only when the firmware waits, so a day takes about a second. Most new tests belong here, also for behavior that spans modules.
+- `test/test_*.cpp` test single headers of `src/` on their own.
+- `test/test_*.mjs` test the web UI's `web/src/js/schema.js` and the OpenAPI specification.
+
+`test/run_tests.sh --firmware [filter]` runs only the first kind, or the tests whose file or name contains the filter. `--coverage` shows how much of `src/` they run, and `--missing` also which lines they do not.
+
+`test/host/test_display.cpp` compares what every face shows with the pictures in `test/golden/display.txt`. After a deliberate change of the display, run it with `UPDATE_GOLDEN=1`, check in the settings page's preview that the faces look right, and commit the file: its changed lines name the faces and options that changed. A new face also goes into the list in that test.
+
+A bug fix comes with a test that fails without it.
+
+Host-side tests do not replace hardware testing, above all for `src/platform/esp32/`, which they do not run: firmware changes must be validated by building and testing on a real device before a pull request is created, as described in "Pull request rules" in `CONTRIBUTING.md`. The normal workflow is `scripts/build.sh --upload --monitor`, or `scripts/ota.sh` over WiFi.
 
 Prefer testing against the real data source affected by your change. For display logic, parsing, and update flow, `scripts/ns_emulator.py` can push sample glucose entries into the device API so you can exercise behavior without waiting for live data.
 

@@ -6,8 +6,6 @@
 #include <cstdio>
 #include <string>
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-//
 // What a data source knows about the sensor, the pump and the active insulin and carbs, besides the
 // readings: only the latest of each, and any of them can be missing. Only Nightscout fills them.
 

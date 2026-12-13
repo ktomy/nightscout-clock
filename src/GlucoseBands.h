@@ -5,8 +5,6 @@
 
 #include "BGDisplayValueText.h"
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 enum class BG_LEVEL : uint8_t {
     INVALID = 0,
     URGENT_LOW = 1,

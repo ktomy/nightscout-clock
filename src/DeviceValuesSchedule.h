@@ -1,8 +1,6 @@
 #ifndef DeviceValuesSchedule_h
 #define DeviceValuesSchedule_h
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 // Decides when the Nightscout source requests the DeviceValues: in the pass of the main loop after one
 // that received readings. The display and the alarms then already have the new reading when a slow
 // answer holds up the loop.

@@ -1,8 +1,6 @@
 #ifndef LowBatteryAlert_h
 #define LowBatteryAlert_h
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 // Decides when the optional low-battery beep plays.
 class LowBatteryAlert {
 public:

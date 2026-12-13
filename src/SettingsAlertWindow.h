@@ -3,8 +3,6 @@
 
 #include <vector>
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 // Selected days are the days the window starts on, including windows that cross midnight.
 struct AlertWindow {
     bool days[7] = {};     // Sunday through Saturday

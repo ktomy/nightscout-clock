@@ -12,7 +12,7 @@
 // readings, the data source's list and the display's copy held about 360 of them, 11 KB that was
 // missing from every TLS handshake, and the handshake runs out of memory first.
 //
-// Reading needs an `epoch` member. Arduino-free, so the host tests use it.
+// Reading needs an `epoch` member.
 template <typename Reading, size_t Capacity>
 class GlucoseReadingBuffer {
 public:

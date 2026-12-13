@@ -1,8 +1,6 @@
 #ifndef LibreLinkUpTimestamp_h
 #define LibreLinkUpTimestamp_h
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 #include <cstdio>
 #include <cstring>
 

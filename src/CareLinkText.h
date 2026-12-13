@@ -1,8 +1,6 @@
 #ifndef CareLinkText_h
 #define CareLinkText_h
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 #include <cstdint>
 #include <cstdio>
 #include <string>

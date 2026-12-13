@@ -46,8 +46,9 @@ abstract classes (HTTP client, web server, web request).
 
 | Interface | What it covers |
 |---|---|
-| `System` | milliseconds, UTC time, NTP, waiting, restart, random bytes, memory diagnostics, background chores |
-| `Console` | where log lines go |
+| `System` | milliseconds, UTC time, NTP, waiting, restart, random bytes |
+| `Memory` | free memory for the logs, and a restart when it runs out |
+| `Console` | where log lines go, and where Improv's commands come from |
 | `LedPanel` | showing a finished RGB frame at a brightness |
 | `Buttons` | whether a button is down; clicks and long presses are recognized in portable code |
 | `Sensors` | battery, light, temperature and humidity; each can be missing |
@@ -75,9 +76,14 @@ abstract classes (HTTP client, web server, web request).
 ## Verification
 
 - Before the change, every face was recorded with the display code of 1.5.1: 5,214 checks over value ranges,
-  ages, units, options, buttons, brightness, schedule, cycling and surprise mode. The host tests replay them
-  and must get the same pixels.
-- Button recognition is compared with Button2, and URL handling with LCBUrl, on generated input.
+  ages, units, options, buttons, brightness, schedule, cycling and surprise mode. The host tests got the same
+  pixels, and keep comparing with them (`test/golden/display.txt`).
+- Button recognition was compared with Button2, and URL handling with LCBUrl, on generated input.
+  - Buttons: the same clicks and long presses while the main loop runs evenly, except for presses within one
+    pass of the loop of a limit (50, 500 or 1,000 ms). When a request holds up the loop, Button2 lost a press
+    released meanwhile, or took a short one for a long one. Now it is a click, or a long press if the button
+    was seen down for long enough.
+  - Addresses: the same, except where a `?` follows the host directly, which LCBUrl took apart wrongly.
 - The host tests run with the address and undefined-behavior sanitizers.
 - The firmware and the web preview are built after every step. The firmware has to keep fitting its update
   slot (2,031,616 bytes) with room to spare, because updates over WiFi depend on it.

@@ -1,8 +1,6 @@
 #ifndef BGAlarmSchedule_h
 #define BGAlarmSchedule_h
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-
 // The repeat intervals the settings page offers for each alert, in seconds.
 inline bool isValidAlarmRepeatInterval(int seconds) {
     switch (seconds) {

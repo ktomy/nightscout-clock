@@ -8,8 +8,6 @@
 
 #include "GlucoseUnits.h"
 
-// This header stays free of Arduino dependencies so that test/ can compile it on the host.
-//
 // Values and deltas are calculated the way Nightscout's main view does it, described in
 // docs/NIGHTSCOUT_MMOL_AND_DELTA.md. Rounding is floor(x + 0.5), JavaScript's Math.round: std::round
 // would turn -2.5 into -3 where Nightscout shows -2. All maths uses double, as JavaScript does.
