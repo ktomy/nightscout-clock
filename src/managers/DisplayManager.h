@@ -2,6 +2,7 @@
 #define DisplayManager_h
 
 #include <atomic>
+#include <functional>
 #include <string>
 
 #include "enums.h"
@@ -18,9 +19,9 @@ private:
     std::atomic<int> pendingBrightnessValue{-1};
 
 public:
-    // The y for a line of text in the middle of the display's height. The small font's capitals are 5
-    // pixels high, and a text's y is the row below them.
-    static constexpr int16_t MESSAGE_Y = (MATRIX_HEIGHT - 5) / 2 + 5;
+    // The y for a line of small text in the middle of the display's height; a text's y is the row below
+    // its capitals.
+    static int16_t messageY();
 
     static DisplayManager_& getInstance();
     void setup();
@@ -32,6 +33,8 @@ public:
         int16_t x, int16_t y, const char* text, TEXT_ALIGNMENT alignment, uint8_t textCase,
         bool updateMatrix = false);
     void setTextColor(uint16_t color);
+    // See Canvas::setTextColors().
+    void setTextColors(std::function<uint16_t(int x)> colorAt);
     void clearMatrix(bool updateMatrix = false);
     void drawBitmap(int16_t x, int16_t y, const uint8_t bitmap[], int16_t w, int16_t h, uint16_t color);
     // Like drawBitmap, but each pixel carries its own palette index instead of a single mask color.
@@ -48,6 +51,8 @@ public:
     void showFatalError(std::string errorMessage, bool restart = true);
     void scrollColorfulText(std::string message);
     void drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updateMatrix = false);
+    // See Canvas::blendPixel().
+    void blendPixel(int x, int y, uint16_t color, int coverage);
     void leftButton();
     void rightButton();
     void leftButtonLong();
@@ -69,6 +74,8 @@ public:
     void clearMatrixPart(uint8_t x, uint8_t y, uint8_t width, uint8_t height, bool updateMatrix = false);
     float getTextWidth(const char* text, uint8_t textCase);
     void setFont(FONT_TYPE fontType);
+    // For a face that has a font of its own.
+    void setFont(const ClockFont& font);
 
 private:
     void startBrightnessOverlay();
@@ -78,7 +85,7 @@ private:
     void selectButtonPrevious();
     void pushFrame();
 
-    FONT_TYPE currentFontType = FONT_TYPE::MEDIUM;
+    FONT_TYPE currentFontType = FONT_TYPE::SMALL;
     bool brightnessOverlayActive = false;
     // "OFF" was selected: the overlay shows it, and the display goes dark when the overlay ends.
     bool powerOffAfterBrightnessOverlay = false;

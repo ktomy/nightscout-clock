@@ -5,8 +5,7 @@
 #include <cmath>
 #include <cstring>
 
-#include "fonts/AwtrixFont.h"
-#include "fonts/MuFont.h"
+#include "faces/DisplayStyle.h"
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "managers/FirmwareUpdateManager.h"
@@ -21,6 +20,9 @@ DisplayManager_& DisplayManager_::getInstance() {
     return instance;
 }
 
+// Below this, the LEDs have too few steps to show half of a pixel (see Canvas::setSoftEdges).
+static constexpr int SOFT_EDGES_FROM_BRIGHTNESS = 12;
+
 // Initialize the global shared instance
 DisplayManager_& DisplayManager = DisplayManager.getInstance();
 
@@ -28,8 +30,10 @@ bool UPPERCASE_LETTERS = true;
 
 void DisplayManager_::setFont(FONT_TYPE fontType) {
     currentFontType = fontType;
-    canvas.setFont(fontType == FONT_TYPE::LARGE ? muHeavy8ptBold : AwtrixFont);
+    canvas.setFont(DisplayStyle::font(fontType));
 }
+
+void DisplayManager_::setFont(const ClockFont& font) { canvas.setFont(font); }
 
 void DisplayManager_::setup() {
     LedPanel::setup();
@@ -122,26 +126,11 @@ void DisplayManager_::showBrightnessOverlay() {
     }
 
     const uint16_t color = ((intensity >> 3) << 11) | ((intensity >> 2) << 5) | (intensity >> 3);
-    const uint8_t brightnessIcon[7][7] = {
-        {0, 0, 0, 1, 0, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 1, 1, 1, 0, 0}, {1, 1, 1, 1, 1, 1, 1},
-        {0, 0, 1, 1, 1, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 0, 1, 0, 0, 0},
-    };
-
     clearMatrix();
-    for (uint8_t row = 0; row < 7; row++) {
-        for (uint8_t column = 0; column < 7; column++) {
-            if (brightnessIcon[row][column] != 0) {
-                drawPixel(1 + column, row, color);
-            }
-        }
-    }
-
-    setTextColor(color);
-    // Faces may leave the large font active, which does not fit beside the icon. x = 9 leaves just
-    // enough room for the widest text, AUTO-1.
     const FONT_TYPE selectedFont = currentFontType;
-    setFont(FONT_TYPE::MEDIUM);
-    printText(9, 6, brightnessOverlayText().c_str(), TEXT_ALIGNMENT::LEFT, 0);
+    const BrightnessValue shown = getBrightnessValue();
+    DisplayStyle::drawBrightness(
+        brightnessOverlayText(), shown.kind == BrightnessValue::MANUAL ? shown.level : -1, color);
     setFont(selectedFont);
     update();
 }
@@ -238,6 +227,15 @@ float DisplayManager_::getTextWidth(const char* text, uint8_t textCase) {
 }
 void DisplayManager_::setTextColor(uint16_t color) { canvas.setTextColor(color); }
 
+void DisplayManager_::setTextColors(std::function<uint16_t(int x)> colorAt) {
+    canvas.setTextColors(std::move(colorAt));
+}
+
+int16_t DisplayManager_::messageY() {
+    const int height = DisplayStyle::font(FONT_TYPE::SMALL).capitalHeight;
+    return static_cast<int16_t>((MATRIX_HEIGHT - height) / 2 + height);
+}
+
 void DisplayManager_::clearMatrix(bool updateMatrix) {
     canvas.clear();
     if (updateMatrix) {
@@ -298,7 +296,7 @@ void DisplayManager_::scrollColorfulText(std::string message) {
     float x = MATRIX_WIDTH;
     while (x >= finalPosition) {
         checckForImprovWifiConnection();
-        DisplayManager.HSVtext(x, MESSAGE_Y, (message).c_str(), true, 0);
+        DisplayManager.HSVtext(x, messageY(), (message).c_str(), true, 0);
         x -= 0.18;
     }
 }
@@ -331,10 +329,10 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
 
 void DisplayManager_::drawMessage(const std::string& text, uint16_t color) {
     clearMatrix();
-    // Faces may leave the large font active, which is too wide for a message.
-    setFont(FONT_TYPE::MEDIUM);
+    // Faces may leave a font active that is too wide for a message.
+    setFont(FONT_TYPE::SMALL);
     setTextColor(color);
-    printText(0, MESSAGE_Y, text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
+    printText(0, messageY(), text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
 }
 
 void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
@@ -344,7 +342,7 @@ void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
 
 void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
     DEBUG_PRINTF("%s: %s\n", restart ? "Fatal error" : "Error", errorMessage.c_str());
-    setFont(FONT_TYPE::MEDIUM);
+    setFont(FONT_TYPE::SMALL);
     setTextColor(COLOR_WHITE);
 
     auto startMills = System::millis();
@@ -358,7 +356,7 @@ void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
         float position = MATRIX_WIDTH;
         while (position > finalPosition) {
             canvas.clear();
-            printText(position, MESSAGE_Y, errorMessage.c_str(), TEXT_ALIGNMENT::LEFT, 1);
+            printText(position, messageY(), errorMessage.c_str(), TEXT_ALIGNMENT::LEFT, 1);
             update();
             position -= 0.18;
             checckForImprovWifiConnection();
@@ -380,6 +378,10 @@ void DisplayManager_::drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updat
     }
 }
 
+void DisplayManager_::blendPixel(int x, int y, uint16_t color, int coverage) {
+    canvas.blendPixel(x, y, color, coverage);
+}
+
 void DisplayManager_::setBrightness(int bri) {
     if (MATRIX_OFF) {
         ledBrightness = 0;
@@ -388,6 +390,7 @@ void DisplayManager_::setBrightness(int bri) {
     } else {
         ledBrightness = static_cast<uint8_t>(bri);
         currentBrightness = bri;
+        canvas.setSoftEdges(bri >= SOFT_EDGES_FROM_BRIGHTNESS);
     }
 
     pushFrame();

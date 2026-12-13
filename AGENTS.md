@@ -13,7 +13,7 @@
   - `WifiManager`: joining and keeping the WiFi network, and the setup network.
   - `ServerManager`: the embedded web/configuration server exposed by the device, and the time.
   - `FirmwareUpdateManager`: installing firmware and going back to the previous one.
-- `faces/`: clock face implementations and rendering logic for the different display layouts (`BGDisplayFace*`), drawn for 32x8 pixels. `FaceSet.h` is how the rest of the code gets them, and `FaceSet32x8.cpp` lists them; another display size gets its own faces and its own list.
+- `faces/`: clock face implementations and rendering logic for the different display layouts (`BGDisplayFace*`). Each display size has its own, with the same IDs and settings, in `32x8/` (Ulanzi TC001) and `52x16/` (Ulanzi TC002), where `FaceSet.cpp` lists them, `DisplayStyle.cpp` has the fonts, and a build takes one of the two. `FaceSet.h` is how the rest of the code gets them.
 - `sources/`: glucose data providers such as Nightscout, Dexcom, LibreLinkUp, Medtrum, Medtronic, and API-backed input (`BGSource*`), and the parsers for their answers.
 - `settings/`: the settings model, its parts, migration and overlay (`Settings*`).
 - `readings/`: glucose readings and device values, with their units, color bands and text.
@@ -71,7 +71,7 @@ For releases, follow the canonical procedure in `CONTRIBUTING.md`.
 
 ## Coding Style & Naming Conventions
 
-Follow `.clang-format` for C++ changes: 4-space indentation, no tabs, attached braces, left-aligned pointers, sorted includes, and a line limit of 105 columns. Run `scripts/check_format.sh` after changing C++ files in `src/` or `test/`, and `scripts/check_format.sh --fix` to format them; CI runs the same check on every pull request and push to `main` with clang-format 21.1.8, whose output other versions can differ from in a few lines. Keep layout by hand inside `// clang-format off` / `// clang-format on` only where it carries meaning, such as the one-row-per-line pixel bitmaps in `src/faces/BGDisplayFaceTextBase.cpp`. Match the existing style before submitting firmware changes.
+Follow `.clang-format` for C++ changes: 4-space indentation, no tabs, attached braces, left-aligned pointers, sorted includes, and a line limit of 105 columns. Run `scripts/check_format.sh` after changing C++ files in `src/` or `test/`, and `scripts/check_format.sh --fix` to format them; CI runs the same check on every pull request and push to `main` with clang-format 21.1.8, whose output other versions can differ from in a few lines. Keep layout by hand inside `// clang-format off` / `// clang-format on` only where it carries meaning, such as the one-row-per-line pixel bitmaps in `src/faces/32x8/BGDisplayFaceTextBase.cpp`. Match the existing style before submitting firmware changes.
 
 Change only the lines a change needs: do not reformat, reindent, rewrap or re-save lines that are otherwise unchanged, in any file type. Every text file has LF line endings, no trailing whitespace, and one newline at the end. Run `scripts/check_whitespace.py` before committing; CI runs it on every pull request and push to `main`, and it fails on any hunk that changes only whitespace or line breaks. A deliberate formatting-only commit, such as applying a formatter, passes only when `.git-blame-ignore-revs` lists it, which a later commit of the same push or pull request can add.
 
@@ -141,7 +141,7 @@ Note: The spec is written by hand; only its list of paths is checked against the
 
 `test/run_tests.sh --firmware [filter]` runs only the first kind, or the tests whose file or name contains the filter. `--coverage` shows how much of `src/` they run, and `--missing` also which lines they do not.
 
-`test/host/test_display.cpp` compares what every face shows with the pictures in `test/golden/display.txt`. After a deliberate change of the display, run it with `UPDATE_GOLDEN=1`, check in the settings page's preview that the faces look right, and commit the file: its changed lines name the faces and options that changed. A new face also goes into the list in that test.
+`test/host/test_display.cpp` compares what every face shows with the pictures in `test/golden/display-<display size>.txt`. After a deliberate change of the display, run it with `UPDATE_GOLDEN=1`, check in the settings page's preview that the faces look right, and commit the files: their changed lines name the faces and options that changed. A new face also goes into the list in that test.
 
 A bug fix comes with a test that fails without it.
 

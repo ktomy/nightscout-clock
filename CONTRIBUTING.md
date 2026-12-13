@@ -64,7 +64,8 @@ My computer is running linux, but you can use Windows or MacOS as well, there ar
 ### Adding a clock face
 
 Register the face instance, label, and a unique, stable snake_case ID (for example,
-`big_text`) together in `FaceSet::create()` in `src/faces/FaceSet32x8.cpp`. Add the same ID to `FACES` in
+`big_text`) together in `FaceSet::create()` in `src/faces/32x8/FaceSet.cpp`, and its version for the
+Ulanzi TC002's display in `src/faces/52x16/FaceSet.cpp`. Add the same ID to `FACES` in
 `web/src/js/schema.js`, and use it in `FACE_DRAWERS` if the face has settings. Keep
 both lists in the intended navigation/display order. IDs do not depend on that
 order; no numeric ID allocation or face-count update is needed. Configuration

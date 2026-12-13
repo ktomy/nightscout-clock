@@ -109,7 +109,7 @@ if (!jsonDir || !fs.existsSync(path.join(jsonDir, "ArduinoJson.h"))) {
 const src = path.join(ROOT, "src");
 const DISPLAY = ["managers/BGDisplayManager", "managers/BGAlarmManager", "managers/DisplayManager", "managers/PeripheryManager",
     "managers/SettingsManager", "utilities/Canvas", "utilities/Rtttl", "utilities/Text", "globals"];
-const units = [...["faces", "settings"].map(d => path.join(src, d)), HERE].flatMap(d => list(d, f => f.endsWith(".cpp")))
+const units = [...["faces", "faces/32x8", "settings"].map(d => path.join(src, d)), HERE].flatMap(d => list(d, f => f.endsWith(".cpp")))
     .concat(DISPLAY.map(f => path.join(src, `${f}.cpp`)));
 const includeDirs = [src, HERE, jsonDir];
 

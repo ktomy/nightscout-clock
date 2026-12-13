@@ -14,6 +14,9 @@ const uint8_t GAMMA_6[64] = {
     0x41, 0x45, 0x49, 0x4d, 0x52, 0x56, 0x5b, 0x5f, 0x64, 0x69, 0x6e, 0x74, 0x79, 0x7f, 0x85, 0x8b,
     0x91, 0x97, 0x9d, 0xa4, 0xab, 0xb2, 0xb9, 0xc0, 0xc7, 0xcf, 0xd6, 0xde, 0xe6, 0xee, 0xf7, 0xff};
 
+// The coverage of a pixel that a shape fills.
+constexpr int FULL = 15;
+
 Rgb expand(uint16_t color) {
     return {GAMMA_5[color >> 11], GAMMA_6[(color >> 5) & 0x3F], GAMMA_5[color & 0x1F]};
 }
@@ -25,6 +28,22 @@ void Canvas::drawPixel(int x, int y, uint16_t color) {
     if (x >= 0 && y >= 0 && x < MATRIX_WIDTH && y < MATRIX_HEIGHT) {
         frame[y * MATRIX_WIDTH + x] = expand(color);
     }
+}
+
+void Canvas::blendPixel(int x, int y, uint16_t color, int coverage) {
+    if (!softEdges) {
+        coverage = coverage * 2 > FULL ? FULL : 0;
+    }
+    if (coverage <= 0 || x < 0 || y < 0 || x >= MATRIX_WIDTH || y >= MATRIX_HEIGHT) {
+        return;
+    }
+    // The frame holds amounts of light, which add up in proportion.
+    const Rgb top = expand(color);
+    Rgb& pixel = frame[y * MATRIX_WIDTH + x];
+    const auto mix = [coverage](uint8_t below, uint8_t above) {
+        return static_cast<uint8_t>((below * (FULL - coverage) + above * coverage + FULL / 2) / FULL);
+    };
+    pixel = {mix(pixel.r, top.r), mix(pixel.g, top.g), mix(pixel.b, top.b)};
 }
 
 void Canvas::fillRect(int x, int y, int width, int height, uint16_t color) {
@@ -52,18 +71,24 @@ void Canvas::setCursor(int x, int y) {
 }
 
 void Canvas::print(char character) {
-    const uint8_t code = static_cast<uint8_t>(character);
-    if (font == nullptr || code < font->first || code > font->last) {
+    const FontGlyph* found = font == nullptr ? nullptr : font->glyphOf(character);
+    if (found == nullptr) {
         return;
     }
-    const FontGlyph& glyph = font->glyphs[code - font->first];
+    const FontGlyph& glyph = *found;
     // A glyph's bits follow each other without padding between its rows.
+    const int depth = font->bitsPerPixel;
+    const int full = (1 << depth) - 1;
     int bit = 0;
     for (int row = 0; row < glyph.height; row++) {
-        for (int column = 0; column < glyph.width; column++, bit++) {
-            if (font->bitmap[glyph.bitmapOffset + bit / 8] & (0x80 >> (bit % 8))) {
-                drawPixel(cursorX + glyph.xOffset + column, cursorY + glyph.yOffset + row, textColor);
+        for (int column = 0; column < glyph.width; column++, bit += depth) {
+            const int level = font->bitmap[glyph.bitmapOffset + bit / 8] >> (8 - depth - bit % 8) & full;
+            if (level == 0) {
+                continue;
             }
+            const int x = cursorX + glyph.xOffset + column;
+            const uint16_t color = textColorAt ? textColorAt(x) : textColor;
+            blendPixel(x, cursorY + glyph.yOffset + row, color, level == full ? FULL : level);
         }
     }
     cursorX = static_cast<int16_t>(cursorX + glyph.xAdvance);

@@ -25,9 +25,21 @@ struct ClockFont {
     uint16_t first;  // the characters that have a glyph
     uint16_t last;
     const CharacterWidth* widths;
-    size_t widthCount;
+    size_t widthCount;  // 0 when a character is as wide as its glyph's xAdvance
+    // 1, or 4 for how much of a pixel the glyph covers, two pixels in each byte.
+    uint8_t bitsPerPixel = 1;
+    uint8_t capitalHeight = 5;
+
+    const FontGlyph* glyphOf(char character) const {
+        const uint8_t code = static_cast<uint8_t>(character);
+        return code < first || code > last ? nullptr : &glyphs[code - first];
+    }
 
     int widthOf(char character) const {
+        if (widthCount == 0) {
+            const FontGlyph* glyph = glyphOf(character);
+            return glyph != nullptr ? glyph->xAdvance : 0;
+        }
         for (size_t i = 0; i < widthCount; i++) {
             if (static_cast<uint8_t>(widths[i].character) == static_cast<uint8_t>(character)) {
                 return widths[i].width;

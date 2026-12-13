@@ -9,6 +9,7 @@
 #   test/run_tests.sh --missing             the same with the lines that did not run
 #
 # With UPDATE_GOLDEN=1, test/host/test_display.cpp writes its pictures again instead of comparing them.
+# With SAVE_PICTURES=directory it also saves each picture there as a PPM file.
 
 set -euo pipefail
 
@@ -57,36 +58,51 @@ for test_file in "$TEST_DIR"/test_*.cpp; do
     fi
 done
 
-# The whole portable firmware on the platform in test/host/. src/*/ does not reach src/platform/tc001/.
+# The whole portable firmware on the platform in test/host/, for a display of $1 pixels, which chooses the
+# faces. src/*/ does not reach src/platform/tc001/.
 build_firmware_tests() {
+    local display=$1
+    local objects=$BUILD_DIR/firmware-$display
     local checks=(-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
     if [[ $mode == --coverage || $mode == --missing ]]; then
         checks=(-O0 --coverage -fprofile-update=atomic)
     fi
     local flags=(-std=c++17 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-maybe-uninitialized
         -Wno-dangling-reference "${checks[@]}" -DDEBUG -DDEBUG_MEMORY "-DPROJECT_DIR=\"$PROJECT_DIR\""
+        "-DMATRIX_WIDTH=${display%x*}" "-DMATRIX_HEIGHT=${display#*x}"
         -I "$PROJECT_DIR/src" -I "$TEST_DIR/host"
         -isystem "$arduinojson")
-    mkdir "$BUILD_DIR/firmware"
+    mkdir "$objects"
     # shellcheck disable=SC2016  # expanded by the inner shell
-    printf '%s\0' "$PROJECT_DIR"/src/{,*/}*.cpp "$TEST_DIR"/host/*.cpp |
+    printf '%s\0' "$PROJECT_DIR"/src/{,*/,"faces/$display/"}*.cpp "$TEST_DIR"/host/*.cpp |
         xargs -0 -n 1 -P "$(getconf _NPROCESSORS_ONLN)" bash -c \
             'dir=$0; file=${!#}; set -- "${@:1:$#-1}"; g++ "$@" -c "$file" -o "$dir/$(basename "$(dirname "$file")")-$(basename "$file").o"' \
-            "$BUILD_DIR/firmware" "${flags[@]}" &&
-        g++ "${checks[@]}" -o "$BUILD_DIR/firmware_tests" "$BUILD_DIR"/firmware/*.o
+            "$objects" "${flags[@]}" &&
+        g++ "${checks[@]}" -o "$BUILD_DIR/firmware_tests-$display" "$objects"/*.o
 }
 if [[ ! -d $arduinojson ]]; then
     echo "SKIP: the firmware tests (ArduinoJson not found; build the firmware once)"
     if [[ -n ${CI:-} ]]; then
         failures=$((failures + 1))
     fi
-elif ! build_firmware_tests || ! "$BUILD_DIR/firmware_tests" "$filter"; then
-    failures=$((failures + 1))
+else
+    for display in 32x8 52x16; do
+        echo "The firmware with a display of $display pixels:"
+        if ! build_firmware_tests "$display" || ! "$BUILD_DIR/firmware_tests-$display" "$filter"; then
+            failures=$((failures + 1))
+        fi
+    done
 fi
 case $mode in
-    --coverage) "$TEST_DIR/coverage.py" "$BUILD_DIR/firmware" ;;
-    --missing) "$TEST_DIR/coverage.py" --missing "$BUILD_DIR/firmware" ;;
+    --coverage) "$TEST_DIR/coverage.py" "$BUILD_DIR"/firmware-32x8 "$BUILD_DIR"/firmware-52x16 ;;
+    --missing) "$TEST_DIR/coverage.py" --missing "$BUILD_DIR"/firmware-32x8 "$BUILD_DIR"/firmware-52x16 ;;
 esac
+
+if [[ -z $mode ]]; then
+    for script in make_smooth_fonts make_smooth_sprites; do
+        python3 "$PROJECT_DIR/scripts/$script.py" --check || failures=$((failures + 1))
+    done
+fi
 
 if [[ -z $mode ]] && ! node --test "$TEST_DIR"/test_*.mjs; then
     failures=$((failures + 1))

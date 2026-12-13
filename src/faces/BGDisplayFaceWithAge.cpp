@@ -24,7 +24,7 @@ void BGDisplayFaceWithAge::drawAgeDotsUnderArrow(const GlucoseReading& lastReadi
 
 // Draw horizontal blocks equal to the number of minutes since the last reading, up to five blocks.
 void BGDisplayFaceWithAge::drawTimerBlocks(
-    GlucoseReading lastReading, int width, int xPosition, int yPosition) const {
+    GlucoseReading lastReading, int width, int xPosition, int yPosition, int height) const {
     const int MAX_BLOCKS = 5;
 
     int blocksCount = lastReading.getSecondsAgo() / 60;
@@ -62,8 +62,8 @@ void BGDisplayFaceWithAge::drawTimerBlocks(
 
     for (int i = 0; i < blocksCount; i++) {
         int x = xPosition + i * (blockSize + 1);
-        for (int j = 0; j < blockSize; j++) {
-            DisplayManager.drawPixel(x + j, yPosition, color, false);
+        for (int j = 0; j < blockSize * height; j++) {
+            DisplayManager.drawPixel(x + j % blockSize, yPosition + j / blockSize, color, false);
         }
     }
 }
