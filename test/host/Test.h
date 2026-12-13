@@ -2,6 +2,7 @@
 #define TEST_H
 
 #include <cstdint>
+#include <functional>
 #include <sstream>
 #include <string>
 
@@ -17,6 +18,10 @@ struct Case {
 };
 
 void fail(const char* file, int line, const std::string& message);
+
+// Runs a part of a test in a process of its own, with the managers as they are when the clock starts.
+// A failure in it fails the test.
+void inOwnProcess(const std::function<void()>& part);
 
 template <typename T>
 std::string show(const T& value) {

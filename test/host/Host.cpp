@@ -110,7 +110,7 @@ int Panel::litPixels() const {
     }));
 }
 
-// Each byte reaches the LEDs scaled by the brightness, as FastLED does it on the hostClock.
+// Each byte reaches the LEDs scaled by the brightness, as FastLED does it on the clock.
 std::vector<uint8_t> Panel::light() const {
     std::vector<uint8_t> bytes;
     for (const Rgb& pixel : frame) {

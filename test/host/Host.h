@@ -59,7 +59,6 @@ struct Panel {
 extern Panel panel;
 
 extern bool buttonDown[3];
-void press(Button button, uint32_t ms);
 
 struct SensorValues {
     bool works = true;
