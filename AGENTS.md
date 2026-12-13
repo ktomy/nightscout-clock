@@ -12,7 +12,7 @@
   - `PeripheryManager`: hardware-facing device input and peripheral handling.
   - `ServerManager`: WiFi and the embedded web/configuration server exposed by the device.
   - `FirmwareUpdateManager`: installing firmware and going back to the previous one.
-- `faces/`: clock face implementations and rendering logic for the different display layouts (`BGDisplayFace*`).
+- `faces/`: clock face implementations and rendering logic for the different display layouts (`BGDisplayFace*`), drawn for 32x8 pixels. `FaceSet.h` is how the rest of the code gets them, and `FaceSet32x8.cpp` lists them; another display size gets its own faces and its own list.
 - `sources/`: glucose data providers such as Nightscout, Dexcom, LibreLinkUp, Medtrum, Medtronic, and API-backed input (`BGSource*`), and the parsers for their answers.
 - `settings/`: the settings model, its parts, migration and overlay (`Settings*`).
 - `readings/`: glucose readings and device values, with their units, color bands and text.

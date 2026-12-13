@@ -5,8 +5,12 @@
 
 #include "fonts/ClockFont.h"
 
+// The size of the display, in pixels. A build for another one sets both, and has its own faces
+// (faces/FaceSet.h).
+#ifndef MATRIX_WIDTH
 #define MATRIX_WIDTH 32
 #define MATRIX_HEIGHT 8
+#endif
 
 struct Rgb {
     uint8_t r;

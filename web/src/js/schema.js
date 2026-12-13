@@ -65,7 +65,7 @@
  * @property {string} defaultMelody Default RTTTL sound.
  */
 
-// Stable IDs must match BGDisplayManager::setup(); array order controls UI display order.
+// Stable IDs must match FaceSet::create(); array order controls UI display order.
 const FACES = [
     { id: "simple", name: "Simple", about: "Value, trend arrow and age bars" },
     { id: "graph", name: "Full glucose graph", about: "Three hours of readings across the panel" },

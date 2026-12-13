@@ -18,6 +18,10 @@ private:
     std::atomic<int> pendingBrightnessValue{-1};
 
 public:
+    // The y for a line of text in the middle of the display's height. The small font's capitals are 5
+    // pixels high, and a text's y is the row below them.
+    static constexpr int16_t MESSAGE_Y = (MATRIX_HEIGHT - 5) / 2 + 5;
+
     static DisplayManager_& getInstance();
     void setup();
     void applySettings();

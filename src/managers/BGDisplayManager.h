@@ -4,35 +4,9 @@
 #include <atomic>
 #include <vector>
 
-#include "faces/BGDisplayFace.h"
-#include "faces/BGDisplayFaceBatteryUptime.h"
-#include "faces/BGDisplayFaceBigText.h"
-#include "faces/BGDisplayFaceBigTextDark.h"
-#include "faces/BGDisplayFaceBigTextRainbow.h"
-#include "faces/BGDisplayFaceClock.h"
-#include "faces/BGDisplayFaceDragon.h"
-#include "faces/BGDisplayFaceGraph.h"
-#include "faces/BGDisplayFaceGraphAndBG.h"
-#include "faces/BGDisplayFaceIobCob.h"
-#include "faces/BGDisplayFaceNyanUnicorn.h"
-#include "faces/BGDisplayFacePump.h"
-#include "faces/BGDisplayFaceRaceCar.h"
-#include "faces/BGDisplayFaceRainbowClock.h"
-#include "faces/BGDisplayFaceRainbowMood.h"
-#include "faces/BGDisplayFaceSensor.h"
-#include "faces/BGDisplayFaceSimple.h"
-#include "faces/BGDisplayFaceSimpleDark.h"
-#include "faces/BGDisplayFaceTimeOnly.h"
-#include "faces/BGDisplayFaceUnicorn.h"
-#include "faces/BGDisplayFaceValueAndDiff.h"
+#include "faces/FaceSet.h"
 #include "settings/SettingsSchedule.h"
 #include "sources/BGSource.h"
-
-struct RegisteredClockFace {
-    std::string id;
-    std::string name;
-    BGDisplayFace* instance;
-};
 
 class BGDisplayManager_ {
 private:
@@ -54,8 +28,7 @@ private:
     int lastScheduleMinuteOfDay = -1;
     bool brightnessOverlayWasActive = false;
     // Surprise mode: when enabled and a new reading is shown as exactly 100 or 5.6, the Nyan unicorn
-    // runs across once, then the selected face returns. It cannot be selected, so it is not in `faces`.
-    BGDisplayFaceNyanUnicorn nyanUnicornFace;
+    // (FaceSet::surprise) runs across once, then the selected face returns.
     bool surpriseModeActive = false;
     uint32_t surpriseStartMs = 0;
     // Face asked for by the web server task, applied by tick() on the main loop; -1 means none.

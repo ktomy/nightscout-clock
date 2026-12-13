@@ -298,7 +298,7 @@ void DisplayManager_::scrollColorfulText(std::string message) {
     float x = MATRIX_WIDTH;
     while (x >= finalPosition) {
         checckForImprovWifiConnection();
-        DisplayManager.HSVtext(x, 6, (message).c_str(), true, 0);
+        DisplayManager.HSVtext(x, MESSAGE_Y, (message).c_str(), true, 0);
         x -= 0.18;
     }
 }
@@ -334,7 +334,7 @@ void DisplayManager_::drawMessage(const std::string& text, uint16_t color) {
     // Faces may leave the large font active, which is too wide for a message.
     setFont(FONT_TYPE::MEDIUM);
     setTextColor(color);
-    printText(0, 6, text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
+    printText(0, MESSAGE_Y, text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
 }
 
 void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
@@ -358,7 +358,7 @@ void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
         float position = MATRIX_WIDTH;
         while (position > finalPosition) {
             canvas.clear();
-            printText(position, 6, errorMessage.c_str(), TEXT_ALIGNMENT::LEFT, 1);
+            printText(position, MESSAGE_Y, errorMessage.c_str(), TEXT_ALIGNMENT::LEFT, 1);
             update();
             position -= 0.18;
             checckForImprovWifiConnection();

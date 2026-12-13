@@ -29,11 +29,11 @@ void showJoinAP() {
                              " Wi-fi network and go to http://" + ServerManager.myIP + "/";
 
     if (apModeHintPosition < -240) {
-        apModeHintPosition = 32;
+        apModeHintPosition = MATRIX_WIDTH;
         DisplayManager.clearMatrix();
     }
 
-    DisplayManager.HSVtext(apModeHintPosition, 6, hint.c_str(), true, 1);
+    DisplayManager.HSVtext(apModeHintPosition, DisplayManager_::MESSAGE_Y, hint.c_str(), true, 1);
     apModeHintPosition -= 0.18f;
 }
 
@@ -70,7 +70,7 @@ void App::setup() {
 
     DisplayManager.applySettings();
 
-    DisplayManager.HSVtext(3, 6, "V " VERSION, true, 0);
+    DisplayManager.HSVtext(3, DisplayManager_::MESSAGE_Y, "V " VERSION, true, 0);
     System::delay(2000);
 
     PeripheryManager.setup();
