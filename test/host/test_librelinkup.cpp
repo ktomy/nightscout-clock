@@ -40,6 +40,7 @@ struct Service {
     int graphs = 0;
     int connections = 0;
     std::string loginAnswer;
+    std::string loginBody;
     int connectionsStatus = 200;
     int graphStatus = 200;
     std::string patients;
@@ -50,6 +51,7 @@ Host::HttpAnswer server(const Host::HttpCall& call) {
     const std::string path = call.path();
     if (path == "/llu/auth/login") {
         service.logins++;
+        service.loginBody = call.body;
         if (!service.loginAnswer.empty()) {
             return json(service.loginAnswer);
         }
@@ -193,4 +195,26 @@ TEST(libreLinkUpShowsAnErrorOnlyAfterSeveralFailures) {
     run(130000);
     CHECK_EQUAL(newest(), "131 FORTY_FIVE_UP");
     CHECK_RESTARTS(run(1200000));
+}
+
+TEST(libreLinkUpEncodesWhatItSendsAndServes) {
+    Host::internet.answer = server;
+    service.patients = patient("p1", "Jane \"JJ\"", 131);
+    start(
+        R"({"data_source": "librelinkup", "librelinkup_region": "EU",
+            "librelinkup_email": "me@example.com", "librelinkup_password": "a\"b\\c"})");
+    run(3000);
+    CHECK_EQUAL(service.loginBody, R"({"email":"me@example.com","password":"a\"b\\c"})");
+    CHECK_EQUAL(
+        Host::get("/api/llu/patients").body,
+        R"([{"patientId":"p1","firstName":"Jane \"JJ\"","lastName":"Doe"}])");
+}
+
+TEST(libreLinkUpLoginWithoutATokenIsRefused) {
+    Host::internet.answer = server;
+    service.loginAnswer = R"({"status":0,"data":{"user":{"id":"account"}}})";
+    start(SETTINGS);
+    CHECK_RESTARTS(run(300000));
+    CHECK_EQUAL(status(), "login_failed");
+    CHECK_EQUAL(service.connections, 0);
 }

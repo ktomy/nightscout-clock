@@ -2,6 +2,7 @@
 #define BGSOURCELIBRELINKUP_H
 
 #include <map>
+#include <mutex>
 #include <string>
 
 #include "BGSource.h"
@@ -31,13 +32,6 @@ public:
     unsigned long long duration = 0;
     std::string accountId;
     std::string patientId;
-};
-
-class PatientInfo {
-public:
-    std::string patientId;
-    std::string firstName;
-    std::string lastName;
 };
 
 class BGSourceLibreLinkUp : public BGSource {
@@ -74,7 +68,9 @@ private:
         {"CA", "api-ca.libreview.io"},   {"DE", "api-de.libreview.io"}, {"EU", "api-eu.libreview.io"},
         {"EU2", "api-eu2.libreview.io"}, {"FR", "api-fr.libreview.io"}, {"JP", "api-jp.libreview.io"},
         {"US", "api-us.libreview.io"},   {"LA", "api-la.libreview.io"}, {"RU", "api.libreview.ru"}};
-    std::list<PatientInfo> patients = {};
+    // The answer of /api/llu/patients, which the web server task reads while the main loop sets it.
+    std::mutex patientsMutex;
+    std::string patientsJson = "[]";
 };
 
 #endif  // BGSOURCELIBRELINKUP_H

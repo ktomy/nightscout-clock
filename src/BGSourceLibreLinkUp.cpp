@@ -55,20 +55,8 @@ void BGSourceLibreLinkUp::handlePatientsGet(WebRequest& request) {
     if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
         return;
     }
-    std::string response = "[";
-    bool first = true;
-    for (const auto& patient : patients) {
-        if (!first)
-            response += ",";
-        response += "{";
-        response += "\"patientId\":\"" + patient.patientId + "\",";
-        response += "\"firstName\":\"" + patient.firstName + "\",";
-        response += "\"lastName\":\"" + patient.lastName + "\"";
-        response += "}";
-        first = false;
-    }
-    response += "]";
-    request.send(200, "application/json", response);
+    std::lock_guard<std::mutex> lock(patientsMutex);
+    request.send(200, "application/json", patientsJson);
 }
 
 AuthTicket BGSourceLibreLinkUp::login() {
@@ -88,8 +76,9 @@ AuthTicket BGSourceLibreLinkUp::login() {
         client->addHeader(header.first, header.second);
     }
 
-    std::string body = "{\"email\":\"" + SettingsManager.settings.librelinkup_email +
-                       "\",\"password\":\"" + SettingsManager.settings.librelinkup_password + "\"}";
+    std::string body = "{\"email\":" + Text::toJson(SettingsManager.settings.librelinkup_email) +
+                       ",\"password\":" + Text::toJson(SettingsManager.settings.librelinkup_password) +
+                       "}";
 
     logNetworkAndMemoryStats("before", "LibreLinkUp login");
     auto responseCode = client->post(body);
@@ -183,7 +172,7 @@ AuthTicket BGSourceLibreLinkUp::login() {
         System::restart();
     }
 
-    std::string token = doc["data"]["authTicket"]["token"].as<std::string>();
+    std::string token = doc["data"]["authTicket"]["token"] | "";
     unsigned long long expires = doc["data"]["authTicket"]["expires"].as<unsigned long long>();
     unsigned long long duration = doc["data"]["authTicket"]["duration"].as<unsigned long long>();
     std::string accountId = doc["data"]["user"]["id"].as<std::string>();
@@ -353,20 +342,28 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
 
     int patientIndex = 0;
     bool patientFound = false;
-    patients.clear();
+    JsonDocument patients;
+    patients.to<JsonArray>();
 
     // find patient index by patient id
     for (int i = 0; i < patientsCount; i++) {
         std::string patientId = doc["data"][i]["patientId"].as<std::string>();
-        std::string firstName = doc["data"][i]["firstName"].as<std::string>();
-        std::string lastName = doc["data"][i]["lastName"].as<std::string>();
-        patients.push_back({patientId, firstName, lastName});
+        JsonObject patient = patients.add<JsonObject>();
+        patient["patientId"] = patientId;
+        patient["firstName"] = doc["data"][i]["firstName"].as<std::string>();
+        patient["lastName"] = doc["data"][i]["lastName"].as<std::string>();
 
         if (SettingsManager.settings.librelinkup_patient_id != "" &&
             patientId == SettingsManager.settings.librelinkup_patient_id) {
             patientIndex = i;
             patientFound = true;
         }
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(patientsMutex);
+        patientsJson.clear();
+        serializeJson(patients, patientsJson);
     }
 
     if (!patientFound && patientsCount > 1) {
