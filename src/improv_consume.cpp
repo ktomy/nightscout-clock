@@ -3,6 +3,7 @@
 #include <WiFi.h>
 
 #include "DisplayManager.h"
+#include "ImprovPacket.h"
 #include "ServerManager.h"
 #include "SettingsManager.h"
 #include "globals.h"
@@ -11,53 +12,16 @@
 uint8_t x_buffer[9 + 255 + 1];
 size_t x_position = 0;
 
-void set_state(improv::State state) {
-    std::vector<uint8_t> data = {'I', 'M', 'P', 'R', 'O', 'V'};
-    data.resize(11);
-    data[6] = improv::IMPROV_SERIAL_VERSION;
-    data[7] = improv::TYPE_CURRENT_STATE;
-    data[8] = 1;
-    data[9] = state;
-
-    uint8_t checksum = 0x00;
-    for (uint8_t d : data)
-        checksum += d;
-    data[10] = checksum;
-
-    Serial.write(data.data(), data.size());
+static void send_packet(improv::ImprovSerialType type, const std::vector<uint8_t>& data) {
+    std::vector<uint8_t> packet = buildImprovPacket(improv::IMPROV_SERIAL_VERSION, type, data);
+    Serial.write(packet.data(), packet.size());
 }
 
-void send_response(std::vector<uint8_t>& response) {
-    std::vector<uint8_t> data = {'I', 'M', 'P', 'R', 'O', 'V'};
-    data.resize(9);
-    data[6] = improv::IMPROV_SERIAL_VERSION;
-    data[7] = improv::TYPE_RPC_RESPONSE;
-    data[8] = response.size();
-    data.insert(data.end(), response.begin(), response.end());
+void set_state(improv::State state) { send_packet(improv::TYPE_CURRENT_STATE, {state}); }
 
-    uint8_t checksum = 0x00;
-    for (uint8_t d : data)
-        checksum += d;
-    data.push_back(checksum);
+void send_response(std::vector<uint8_t>& response) { send_packet(improv::TYPE_RPC_RESPONSE, response); }
 
-    Serial.write(data.data(), data.size());
-}
-
-void set_error(improv::Error error) {
-    std::vector<uint8_t> data = {'I', 'M', 'P', 'R', 'O', 'V'};
-    data.resize(11);
-    data[6] = improv::IMPROV_SERIAL_VERSION;
-    data[7] = improv::TYPE_ERROR_STATE;
-    data[8] = 1;
-    data[9] = error;
-
-    uint8_t checksum = 0x00;
-    for (uint8_t d : data)
-        checksum += d;
-    data[10] = checksum;
-
-    Serial.write(data.data(), data.size());
-}
+void set_error(improv::Error error) { send_packet(improv::TYPE_ERROR_STATE, {error}); }
 
 void onErrorCallback(improv::Error err) {
     DisplayManager.showFatalError("ImprovWifi error: " + String(err));
