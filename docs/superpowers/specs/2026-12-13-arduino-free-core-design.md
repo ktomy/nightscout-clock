@@ -11,7 +11,7 @@
 
 ## Goals
 
-- Everything in `src/` outside `src/platform/esp32/` is C++17 that compiles with a desktop compiler. It may
+- Everything in `src/` outside `src/platform/tc001/` is C++17 that compiles with a desktop compiler. It may
   use the standard library, POSIX time functions, ArduinoJson (which needs no Arduino), and the interfaces
   in `src/platform/`.
 - The host tests run the real managers, faces, data sources and web API.
@@ -36,7 +36,7 @@
 src/                   the clock: App, and a directory each for managers, faces, data sources, settings,
                        readings, fonts, the serial port and utilities
 src/platform/*.h       what the clock needs from the hardware and the system
-src/platform/esp32/    the only code that may use Arduino or ESP-IDF
+src/platform/tc001/    the only code that may use Arduino or ESP-IDF
 web/emulator/          the same interfaces for the web preview
 test/host/             the same interfaces for tests, with time, network and input under the test's control
 ```
@@ -67,7 +67,7 @@ abstract classes (HTTP client, web server, web request).
   `std::string` throws. An uncaught throw would restart the clock, so HTTP bodies are cut short as before,
   and a data source's poll and a web request each end with an error instead.
 - **Our own frame buffer and text drawing** replace Adafruit GFX and NeoMatrix, with the same gamma and
-  rounding. FastLED stays in the ESP32 part, to drive the LEDs.
+  rounding. FastLED stays in the TC001 part, to drive the LEDs.
 - **The HTTP interfaces keep the shape of the libraries used until now**, with options that stay set between
   requests. The smallest change to the data sources is the safest.
 - **`main.cpp` becomes `App`**, portable, and a small ESP32 entry point.
@@ -76,7 +76,7 @@ abstract classes (HTTP client, web server, web request).
 
 ## What a port needs
 
-- An implementation of `src/platform/*.h`, and a build that leaves `src/platform/esp32/` out.
+- An implementation of `src/platform/*.h`, and a build that leaves `src/platform/tc001/` out.
 - For another display size, `MATRIX_WIDTH` and `MATRIX_HEIGHT` set by the build, and faces drawn for it with
   their own implementation of `src/faces/FaceSet.h`. Messages are placed in the middle of any size.
 - Where the system joins the networks, as on the TC002, `Wifi::isManagedBySystem()` returns true. The clock

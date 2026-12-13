@@ -7,7 +7,7 @@
 #include <cstdint>
 
 // Time, restarting and memory: what the clock needs from the system it runs on. Each platform has one
-// implementation, chosen at link time: src/platform/esp32/ for the clock, web/emulator/ for the
+// implementation, chosen at link time: src/platform/tc001/ for the clock, web/emulator/ for the
 // settings page's preview, and test/host/ for the tests.
 namespace System {
 // Milliseconds since the start. Wraps after about 49.7 days, so compare differences, as uint32_t.

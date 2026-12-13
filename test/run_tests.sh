@@ -57,7 +57,7 @@ for test_file in "$TEST_DIR"/test_*.cpp; do
     fi
 done
 
-# The whole portable firmware on the platform in test/host/. src/*/ does not reach src/platform/esp32/.
+# The whole portable firmware on the platform in test/host/. src/*/ does not reach src/platform/tc001/.
 build_firmware_tests() {
     local checks=(-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
     if [[ $mode == --coverage || $mode == --missing ]]; then
