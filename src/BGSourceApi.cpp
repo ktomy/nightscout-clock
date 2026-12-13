@@ -6,8 +6,10 @@ void BGSourceApi::setup() {
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("BGSourceApi::setup");
 #endif
+    status = "initialized";
+}
 
-    WebServer& web = ServerManager.webServer();
+void BGSourceApi::addRoutes(WebServer& web) {
     web.onJson(
         "/api/v1/entries",
         [this](WebRequest& request, JsonVariant json) { HandleEntriesPost(request, json); },
@@ -15,8 +17,6 @@ void BGSourceApi::setup() {
     web.on(
         "/api/v1/entries", HttpMethod::DELETE,
         [this](WebRequest& request) { handleEntriesDelete(request); }, RouteMatch::WITH_SUBPATHS);
-
-    status = "initialized";
 }
 
 void BGSourceApi::handleEntriesDelete(WebRequest& request) {

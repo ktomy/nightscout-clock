@@ -59,7 +59,7 @@ done
 
 # The whole portable firmware on the platform in test/host/.
 build_firmware_tests() {
-    local checks=(-O1 -fsanitize=address,undefined)
+    local checks=(-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
     if [[ $mode == --coverage || $mode == --missing ]]; then
         checks=(-O0 --coverage -fprofile-update=atomic)
     fi

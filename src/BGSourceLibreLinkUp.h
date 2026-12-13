@@ -38,6 +38,7 @@ class BGSourceLibreLinkUp : public BGSource {
 public:
     void updateReadings(GlucoseReadings& readings) override;
     void setup() override;
+    void addRoutes(WebServer& web) override;
 
 private:
     int retryCount = 0;

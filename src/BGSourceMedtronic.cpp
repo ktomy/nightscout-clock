@@ -117,11 +117,9 @@ void BGSourceMedtronic::setup() {
         forgetSignIn("The region changed. Sign in to CareLink again.");
     }
     status = refreshToken.length() > 0 ? "initialized" : "signin_required";
-    registerHandlers();
 }
 
-void BGSourceMedtronic::registerHandlers() {
-    WebServer& web = ServerManager.webServer();
+void BGSourceMedtronic::addRoutes(WebServer& web) {
     // Starts a sign-in: the address to open, with the PKCE challenge of a verifier only the clock has.
     web.onJson(
         "/api/carelink/signin",

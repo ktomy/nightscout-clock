@@ -591,6 +591,8 @@ void ServerManager_::setupWebServer() {
     addDisplayRoutes();
     addStatusRoutes();
     FirmwareUpdateManager.addRoutes(*web);
+    // Not at the first start, when the data source is set up later and App adds them.
+    bgSourceManager.addRoutes(*web);
     addEmbeddedFileRoutes();
 
     // Captive portal detection endpoints

@@ -49,6 +49,12 @@ void BGSourceManager_::setup(BG_SOURCE bgSourceType) {
     currentSourceType = bgSourceType;
 }
 
+void BGSourceManager_::addRoutes(WebServer& web) {
+    if (bgSource != nullptr) {
+        bgSource->addRoutes(web);
+    }
+}
+
 void BGSourceManager_::end() {
     if (bgSource != nullptr) {
         bgSource->end();

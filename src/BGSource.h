@@ -43,6 +43,8 @@ class BGSource {
 public:
     virtual ~BGSource() = default;
     virtual void setup();
+    // The source's own web routes, for each new web server.
+    virtual void addRoutes(WebServer&) {}
     virtual void tick();
     // Stops the source for good before a firmware update: closes its connection and frees the HTTP
     // client. A source that holds more memory frees it in an override. The object itself

@@ -21,6 +21,7 @@
 class BGSourceMedtronic : public BGSource {
 public:
     void setup() override;
+    void addRoutes(WebServer& web) override;
     void tick() override;
     void updateReadings(GlucoseReadings& readings) override;
 
@@ -59,7 +60,6 @@ private:
     std::list<Patient> patients;
     std::string patientUsername;
 
-    void registerHandlers();
     std::string startSignIn();
     bool acceptRedirect(const std::string& code, const std::string& state, std::string& error);
     void handleSignInRequests();

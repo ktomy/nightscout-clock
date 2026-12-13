@@ -88,6 +88,15 @@ TEST(improvConnectsTheClock) {
     CHECK_EQUAL(Host::get("/").status, 200);
 }
 
+TEST(improvKeepsTheDataSourcesRoutes) {
+    save(R"({"data_source": "api", "ssid": ""})");
+    App::setup();
+    CHECK_EQUAL(Host::post("/api/v1/entries", "{}").status, 400);
+    command(improv::WIFI_SETTINGS, field("home") + field("secret"), 10000);
+    CHECK(!ServerManager.isInAPMode);
+    CHECK_EQUAL(Host::post("/api/v1/entries", "{}").status, 400);
+}
+
 TEST(improvSaysWhenItCannotConnect) {
     App::setup();
     const auto packets = command(improv::WIFI_SETTINGS, field("home") + field("wrong"), 20000);

@@ -43,10 +43,10 @@ void BGSourceLibreLinkUp::setup() {
     // If requests on a kept connection fail MAX_KEPT_CONNECTION_FAILURES times in a row, every
     // request gets a new connection, as before.
     client->setReuse(keepConnection);
+}
 
-    // add handler to retrieve patients list
-
-    ServerManager.webServer().onJson(
+void BGSourceLibreLinkUp::addRoutes(WebServer& web) {
+    web.onJson(
         "/api/llu/patients", [this](WebRequest& request, JsonVariant) { handlePatientsGet(request); },
         RouteMatch::WITH_SUBPATHS);
 }

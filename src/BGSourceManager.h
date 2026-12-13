@@ -17,6 +17,8 @@ public:
     static BGSourceManager_& getInstance();
 
     void setup(BG_SOURCE bgSource);
+    // Adds the source's own routes to the web server; none before setup().
+    void addRoutes(WebServer& web);
     void tick();
     // Stops the data source for good before a firmware update, whichever source it is (BGSource::end).
     // The clock restarts after the update, so nothing starts it again.

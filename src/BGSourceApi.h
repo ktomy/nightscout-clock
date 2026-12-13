@@ -13,6 +13,7 @@ public:
 
 private:
     void setup() override;
+    void addRoutes(WebServer& web) override;
     void updateReadings(GlucoseReadings& readings) override;
     void HandleEntriesPost(WebRequest& request, JsonVariant json);
     void handleEntriesDelete(WebRequest& request);

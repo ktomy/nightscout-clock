@@ -87,6 +87,7 @@ void App::setup() {
 
     ServerManager.setup();
     bgSourceManager.setup(SettingsManager.settings.bg_source);
+    bgSourceManager.addRoutes(ServerManager.webServer());
     bgDisplayManager.setup();
     bgAlarmManager.setup();
     FirmwareUpdateManager.setup();
