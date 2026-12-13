@@ -1,3 +1,4 @@
+#include "BGDisplayManager.h"
 #include "Firmware.h"
 
 using namespace Firmware;
@@ -48,4 +49,18 @@ TEST(withoutADataSourceTheClockAsksForOne) {
     CHECK_CONTAINS(Host::get("/api/status").body, "\"bgSource\": \"NO_SOURCE\"");
     CHECK_CONTAINS(
         Host::consoleOutput, "Nightscout clock is not configured, please go to http://192.168.1.50/");
+}
+
+TEST(apiSourceTakesReadingsInTheMainLoop) {
+    start(R"({"data_source": "api"})");
+    run(1000);
+    CHECK(bgDisplayManager.getLastDisplayedGlucoseReading() == nullptr);
+    Host::post("/api/v1/entries", entry(140, ""));
+    Host::web(HttpMethod::DELETE, "/api/v1/entries");
+    Host::post("/api/v1/entries", entry(150, ""));
+    // The web server has a task of its own, so nothing has changed under the main loop's hands yet.
+    CHECK_EQUAL(readingsCount(), 0u);
+    run(100);
+    CHECK_EQUAL(readingsCount(), 1u);
+    CHECK_EQUAL(bgDisplayManager.getLastDisplayedGlucoseReading()->sgv, 150);
 }

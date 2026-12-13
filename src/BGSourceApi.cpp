@@ -75,13 +75,34 @@ void BGSourceApi::HandleEntriesPost(WebRequest& request, JsonVariant json) {
 }
 
 void BGSourceApi::addReadings(const std::list<GlucoseReading>& readings) {
-    glucoseReadings.addAll(readings);
-    hasNewDataFlag = true;
+    std::lock_guard<std::mutex> lock(pendingMutex);
+    pendingReadings.insert(pendingReadings.end(), readings.begin(), readings.end());
+    // The main loop does not take them in setup mode.
+    while (pendingReadings.size() > GlucoseReadings::capacity()) {
+        pendingReadings.pop_front();
+    }
 }
 
 void BGSourceApi::clearReadings() {
-    glucoseReadings.clear();
-    hasNewDataFlag = true;
+    std::lock_guard<std::mutex> lock(pendingMutex);
+    pendingReadings.clear();
+    pendingClear = true;
+}
+
+void BGSourceApi::tick() {
+    {
+        std::lock_guard<std::mutex> lock(pendingMutex);
+        if (pendingClear || !pendingReadings.empty()) {
+            if (pendingClear) {
+                glucoseReadings.clear();
+            }
+            glucoseReadings.addAll(pendingReadings);
+            pendingReadings.clear();
+            pendingClear = false;
+            hasNewDataFlag = true;
+        }
+    }
+    BGSource::tick();
 }
 
 void BGSourceApi::updateReadings(GlucoseReadings& /*readings*/) {
