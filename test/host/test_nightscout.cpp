@@ -3,6 +3,7 @@
 #include "Firmware.h"
 #include "managers/BGSourceManager.h"
 #include "managers/ServerManager.h"
+#include "managers/WifiManager.h"
 
 using namespace Firmware;
 
@@ -172,7 +173,7 @@ TEST(tenFailedRequestsRestartTheWifi) {
     CHECK_EQUAL(Host::wifi.count("join home"), joins + 1);
     Host::internet.answer = server;
     run(130000);
-    CHECK_EQUAL(ServerManager.failedAttempts, 0);
+    CHECK_EQUAL(WifiManager.failedAttempts, 0);
 }
 
 TEST(aRequestWaitsWhileTheClockIsOffTheNetworkAndFollowsAtOnce) {

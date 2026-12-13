@@ -7,6 +7,7 @@
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 #include "platform/Console.h"
 #include "platform/System.h"
 #include "platform/Wifi.h"
@@ -51,13 +52,13 @@ void getAvailableWifiNetworks() {
 std::vector<std::string> getLocalUrl() {
     return {// URL where user can finish onboarding or use device
             // Recommended to use website hosted by device
-            "http://" + ServerManager.myIP};
+            "http://" + WifiManager.myIP};
 }
 
 bool onCommandCallback(improv::ImprovCommand cmd) {
     switch (cmd.command) {
         case improv::Command::GET_CURRENT_STATE: {
-            if (Wifi::isConnected() && !ServerManager.isInAPMode) {
+            if (Wifi::isConnected() && !WifiManager.isInAPMode) {
                 set_state(improv::State::STATE_PROVISIONED);
                 std::vector<uint8_t> data =
                     improv::build_rpc_response(improv::GET_CURRENT_STATE, getLocalUrl(), false);
@@ -82,10 +83,12 @@ bool onCommandCallback(improv::ImprovCommand cmd) {
             SettingsManager.saveSettingsToFile();
 
             ServerManager.stop();
+            WifiManager.stop();
 
+            WifiManager.setup();
             ServerManager.setup();
 
-            if (!ServerManager.isInAPMode) {
+            if (!WifiManager.isInAPMode) {
                 set_state(improv::STATE_PROVISIONED);
                 std::vector<uint8_t> data =
                     improv::build_rpc_response(improv::WIFI_SETTINGS, getLocalUrl(), false);

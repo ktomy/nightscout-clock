@@ -11,6 +11,7 @@
 #include "managers/PeripheryManager.h"
 #include "managers/ServerManager.h"
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 #include "platform/Memory.h"
 #include "platform/System.h"
 #include "serial/improv_consume.h"
@@ -26,7 +27,7 @@ void showJoinAP() {
     SettingsManager.settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
     DisplayManager.setBrightness(70);
     const std::string hint = "Join " + SettingsManager.settings.hostname +
-                             " Wi-fi network and go to http://" + ServerManager.myIP + "/";
+                             " Wi-fi network and go to http://" + WifiManager.myIP + "/";
 
     if (apModeHintPosition < -240) {
         apModeHintPosition = MATRIX_WIDTH;
@@ -85,6 +86,7 @@ void App::setup() {
         SettingsManager.factoryReset();
     }
 
+    WifiManager.setup();
     ServerManager.setup();
     bgSourceManager.setup(SettingsManager.settings.bg_source);
     bgSourceManager.addRoutes(ServerManager.webServer());
@@ -93,10 +95,10 @@ void App::setup() {
     FirmwareUpdateManager.setup();
 
     DEBUG_PRINTLN("Setup done");
-    if (ServerManager.isConnected) {
+    if (WifiManager.isConnected) {
 #ifndef WOKWI  // Scrolling takes minutes in the slower-than-real-time simulation
         DisplayManager.scrollColorfulText(
-            "Nightscout clock | To configure go to http://" + ServerManager.myIP + "/");
+            "Nightscout clock | To configure go to http://" + WifiManager.myIP + "/");
 #endif
 
         DisplayManager.showMessage("Connect", COLOR_WHITE);
@@ -109,19 +111,20 @@ void App::loop() {
 #endif
 
     ServerManager.tick();
+    WifiManager.tick();
     FirmwareUpdateManager.tick();
     // During a firmware update the display shows only the update, and nothing else uses the network.
     if (FirmwareUpdateManager.isActive()) {
         return;
     }
 
-    if (ServerManager.isConnected) {
+    if (WifiManager.isConnected) {
         bgSourceManager.tick();
         Memory::restartIfExhausted();
         bgDisplayManager.tick();
         bgAlarmManager.tick();
 
-    } else if (ServerManager.isInAPMode) {
+    } else if (WifiManager.isInAPMode) {
         showJoinAP();
     }
 

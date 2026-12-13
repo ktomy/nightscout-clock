@@ -1,6 +1,7 @@
 #include "Firmware.h"
 #include "managers/ServerManager.h"
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 
 using namespace Firmware;
 
@@ -184,7 +185,7 @@ TEST(libreLinkUpReplacesAKeptConnectionThatDied) {
     const int before = service.connections;
     run(65000);
     CHECK(service.connections > before);
-    CHECK_EQUAL(ServerManager.failedAttempts, 0);
+    CHECK_EQUAL(WifiManager.failedAttempts, 0);
 }
 
 TEST(libreLinkUpShowsAnErrorOnlyAfterSeveralFailures) {

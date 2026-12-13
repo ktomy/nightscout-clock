@@ -3,6 +3,7 @@
 #include "Firmware.h"
 #include "managers/ServerManager.h"
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 
 using namespace Firmware;
 
@@ -32,7 +33,7 @@ TEST(wifiJoinsAnEnterpriseNetwork) {
     Host::wifi.around = {{"campus", "1234", -60, 1, "jane"}};
     App::setup();
     CHECK_EQUAL(Host::wifi.count("join enterprise campus"), 1);
-    CHECK(ServerManager.isConnected);
+    CHECK(WifiManager.isConnected);
 }
 
 TEST(wifiUsesTheConfiguredAddressAndName) {
@@ -50,7 +51,7 @@ TEST(wifiOpensTheSetupNetworkWhenItCannotJoin) {
     run(5000);
     CHECK(Host::wifi.setupNetwork);
     CHECK_EQUAL(Host::wifi.count("setup network nsclock"), 1);
-    CHECK_EQUAL(ServerManager.myIP, "192.168.4.1");
+    CHECK_EQUAL(WifiManager.myIP, "192.168.4.1");
     CHECK(Host::internet.calls.empty());
     CHECK_EQUAL(Host::post("/api/face/next", "").status, 503);
     CHECK_EQUAL(Host::post("/api/brightness", R"({"value": "red"})").status, 503);

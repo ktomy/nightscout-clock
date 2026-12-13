@@ -7,6 +7,7 @@
 #include "managers/BGSourceManager.h"
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
+#include "managers/WifiManager.h"
 #include "platform/FirmwareSlots.h"
 #include "platform/System.h"
 
@@ -357,6 +358,7 @@ void FirmwareUpdateManager_::takeOverIfStarted() {
     // returns to it.
     while (true) {
         ServerManager.tick();
+        WifiManager.tick();
         tick();
         System::delay(1);
     }
@@ -366,7 +368,7 @@ void FirmwareUpdateManager_::tick() {
     switch (state.load()) {
         case State::IDLE: {
             if (!confirmed && System::millis() > CONFIRM_AFTER_MS &&
-                (ServerManager.isConnected || ServerManager.isInAPMode)) {
+                (WifiManager.isConnected || WifiManager.isInAPMode)) {
                 confirmRunningFirmware();
             }
             return;

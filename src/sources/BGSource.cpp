@@ -2,6 +2,7 @@
 
 #include "managers/BGDisplayManager.h"
 #include "managers/ServerManager.h"
+#include "managers/WifiManager.h"
 #include "platform/Memory.h"
 #include "platform/Wifi.h"
 #include "utilities/Text.h"
@@ -34,9 +35,9 @@ bool BGSource::rejectIfStopped(WebRequest& request) const {
 }
 
 void BGSource::handleFailedAttempt() {
-    ServerManager.failedAttempts++;
-    if (ServerManager.failedAttempts >= 10) {
-        ServerManager.reconnectWifi();
+    WifiManager.failedAttempts++;
+    if (WifiManager.failedAttempts >= 10) {
+        WifiManager.reconnect();
     }
 }
 
@@ -61,7 +62,7 @@ void BGSource::tick() {
         // off it are over, and not every source resets them after a successful request.
         wasOffline = false;
         lastCallAttemptEpoch = 0;
-        ServerManager.failedAttempts = 0;
+        WifiManager.failedAttempts = 0;
         // A connection kept open from before is usually dead by now, and the request would fail on it.
         if (client) {
             client->close();

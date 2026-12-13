@@ -1,5 +1,6 @@
 #include "sources/BGSourceLibreLinkUp.h"
 
+#include "managers/WifiManager.h"
 #include "sources/LibreLinkUpTimestamp.h"
 #include "utilities/Sha.h"
 #include "utilities/Text.h"
@@ -366,7 +367,7 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
             SettingsManager.settings.librelinkup_patient_id.c_str(), patientsCount);
         status = "multiple_patients_no_match";
         DisplayManager.showFatalError(
-            "Multiple patients detected, go to http://" + ServerManager.myIP + "/ to select a patient");
+            "Multiple patients detected, go to http://" + WifiManager.myIP + "/ to select a patient");
     }
 
     authTicket.patientId = doc["data"][patientIndex]["patientId"].as<std::string>();
@@ -379,7 +380,7 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
         trendFromLibreTrend(doc["data"][patientIndex]["glucoseMeasurement"]["TrendArrow"].as<int>());
 
     retryCount = 0;
-    ServerManager.failedAttempts = 0;
+    WifiManager.failedAttempts = 0;
     firstConnectionSuccess = true;
     status = "connected";
 

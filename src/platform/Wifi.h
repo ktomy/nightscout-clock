@@ -6,7 +6,7 @@
 #include <vector>
 
 // The WiFi adapter. When to connect, retry, or move to another access point is decided in
-// ServerManager.
+// WifiManager.
 namespace Wifi {
 struct Network {
     std::string ssid;  // empty for a hidden network

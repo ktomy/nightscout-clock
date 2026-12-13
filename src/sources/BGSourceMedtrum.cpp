@@ -9,6 +9,7 @@
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 #include "readings/GlucoseUnits.h"
 #include "utilities/Url.h"
 
@@ -28,7 +29,7 @@ bool BGSourceMedtrum::login() {
     if (email == "" || password == "") {
         status = "not_configured";
         DisplayManager.showFatalError(
-            "Medtrum credentials not set, go to http://" + ServerManager.myIP + "/ to configure");
+            "Medtrum credentials not set, go to http://" + WifiManager.myIP + "/ to configure");
 
         return false;
     }
@@ -195,7 +196,7 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(std::string& username, bool& o
     reading.trend = trend;
     reading.epoch = glucoseTimestamp;
     client->end();
-    ServerManager.failedAttempts = 0;
+    WifiManager.failedAttempts = 0;
     ok = true;
     return reading;
 }

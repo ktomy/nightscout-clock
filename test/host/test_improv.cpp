@@ -3,6 +3,7 @@
 #include "Firmware.h"
 #include "globals.h"
 #include "managers/ServerManager.h"
+#include "managers/WifiManager.h"
 #include "serial/ImprovPacket.h"
 #include "serial/improv.h"
 
@@ -76,7 +77,7 @@ TEST(improvListsTheNetworks) {
 TEST(improvConnectsTheClock) {
     App::setup();
     run(1000);
-    CHECK(ServerManager.isInAPMode);
+    CHECK(WifiManager.isInAPMode);
     Host::wifi.around = {{"home", "secret"}};
     const auto packets = command(improv::WIFI_SETTINGS, field("home") + field("secret"), 10000);
     CHECK_EQUAL(packets.size(), 3u);
@@ -84,7 +85,7 @@ TEST(improvConnectsTheClock) {
     CHECK(packets.at(1) == state(improv::STATE_PROVISIONED));
     CHECK(packets.at(2) == answer(improv::WIFI_SETTINGS, field("http://192.168.1.50")));
     CHECK_CONTAINS(Host::storage.saved, R"("ssid":"home")");
-    CHECK(!ServerManager.isInAPMode);
+    CHECK(!WifiManager.isInAPMode);
     CHECK_EQUAL(Host::get("/").status, 200);
 }
 
@@ -93,7 +94,7 @@ TEST(improvKeepsTheDataSourcesRoutes) {
     App::setup();
     CHECK_EQUAL(Host::post("/api/v1/entries", "{}").status, 400);
     command(improv::WIFI_SETTINGS, field("home") + field("secret"), 10000);
-    CHECK(!ServerManager.isInAPMode);
+    CHECK(!WifiManager.isInAPMode);
     CHECK_EQUAL(Host::post("/api/v1/entries", "{}").status, 400);
 }
 
@@ -103,7 +104,7 @@ TEST(improvSaysWhenItCannotConnect) {
     CHECK_EQUAL(packets.size(), 3u);
     CHECK(packets.at(1) == state(improv::STATE_STOPPED));
     CHECK((packets.at(2) == std::string{improv::TYPE_ERROR_STATE, improv::ERROR_UNABLE_TO_CONNECT}));
-    CHECK(ServerManager.isInAPMode);
+    CHECK(WifiManager.isInAPMode);
 }
 
 TEST(improvNeedsANetworkName) {

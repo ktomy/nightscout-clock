@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 #include "utilities/Text.h"
 
 void BGSourceDexcom::updateReadings(GlucoseReadings& readings) {
@@ -181,7 +182,7 @@ std::list<GlucoseReading> BGSourceDexcom::retrieveReadings(
 
         doc.clear();
 
-        ServerManager.failedAttempts = 0;  // Reset failed attempts counter
+        WifiManager.failedAttempts = 0;  // Reset failed attempts counter
     } else {
         DEBUG_PRINTF("Error getting readings %d\n", responseCode);
         if (responseCode == HttpStatus::INTERNAL_SERVER_ERROR) {
@@ -260,7 +261,7 @@ std::string BGSourceDexcom::getAccountId(
             if (errorResponseString.find("AccountPasswordInvalid") != std::string::npos) {
                 status = "invalid_credentials";
                 DisplayManager.showFatalError(
-                    "Invalid Dexcom username/email or password. Go to http://" + ServerManager.myIP +
+                    "Invalid Dexcom username/email or password. Go to http://" + WifiManager.myIP +
                     "/ to fix.");
             }
         }

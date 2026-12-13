@@ -5,6 +5,7 @@
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 #include "sources/NightscoutProperties.h"
 #include "utilities/Sha.h"
 #include "utilities/Text.h"
@@ -202,7 +203,7 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
             }
 #endif
         }
-        ServerManager.failedAttempts = 0;  // Reset failed attempts counter
+        WifiManager.failedAttempts = 0;  // Reset failed attempts counter
     } else {
         DEBUG_PRINTF("Error getting readings %d\n", responseCode);
         if (!firstConnectionSuccess) {
@@ -239,7 +240,7 @@ Url BGSourceNightscout::prepareUrl(
     if (baseUrl == "") {
         status = "not_configured";
         DisplayManager.showFatalError(
-            "Nightscout clock is not configured, please go to http://" + ServerManager.myIP +
+            "Nightscout clock is not configured, please go to http://" + WifiManager.myIP +
             "/ and configure the device");
     }
 

@@ -1,6 +1,7 @@
 #include "sources/BGSourceMedtronic.h"
 
 #include "managers/SettingsManager.h"
+#include "managers/WifiManager.h"
 #include "platform/ConfigStore.h"
 #include "platform/Memory.h"
 #include "sources/CareLinkReadingsTail.h"
@@ -329,15 +330,14 @@ void BGSourceMedtronic::tick() {
     // would renew the sign-in.
     if (refreshToken.length() == 0) {
         status = "signin_required";
-        DisplayManager.showFatalError(
-            "Sign in to CareLink at http://" + ServerManager.myIP + "/", false);
+        DisplayManager.showFatalError("Sign in to CareLink at http://" + WifiManager.myIP + "/", false);
         return;
     }
     if (waitingForPatient()) {
         // As LibreLinkUp says it.
         status = "multiple_patients_no_match";
         DisplayManager.showFatalError(
-            "Multiple patients detected, go to http://" + ServerManager.myIP + "/ to select a patient",
+            "Multiple patients detected, go to http://" + WifiManager.myIP + "/ to select a patient",
             false);
         return;
     }
@@ -610,7 +610,7 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
         status = "get_glucose_failed";
         return false;
     }
-    ServerManager.failedAttempts = 0;
+    WifiManager.failedAttempts = 0;
     return true;
 }
 
