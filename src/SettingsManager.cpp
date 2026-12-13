@@ -76,8 +76,8 @@ void SettingsManager_::factoryReset() {
     System::restart();
 }
 
-JsonDocument* SettingsManager_::readConfigJsonFile() {
-    auto doc = new JsonDocument();
+std::unique_ptr<JsonDocument> SettingsManager_::readConfigJsonFile() {
+    auto doc = std::make_unique<JsonDocument>();
     ConfigStore::loadFactorySettings(*doc);
 
     std::string saved;
@@ -85,16 +85,14 @@ JsonDocument* SettingsManager_::readConfigJsonFile() {
     if (result == ConfigStore::ReadResult::FAILED) {
         // Not a reason to replace them with the factory settings.
         DEBUG_PRINTLN("The saved settings could not be read");
-        delete doc;
-        return NULL;
+        return nullptr;
     }
     if (result == ConfigStore::ReadResult::NOTHING_SAVED) {
         // The first start, or the first after an install that erased the flash.
         DEBUG_PRINTLN("No saved settings, starting from the factory settings");
         if (doc->isNull() || !trySaveJsonAsSettings(*doc)) {
             DEBUG_PRINTLN("The factory settings could not be saved");
-            delete doc;
-            return NULL;
+            return nullptr;
         }
         return doc;
     }
@@ -103,34 +101,30 @@ JsonDocument* SettingsManager_::readConfigJsonFile() {
     DeserializationError error = deserializeJson(savedDoc, saved);
     if (error) {
         DEBUG_PRINTF("Saved settings could not be read (%zu bytes): %s", saved.length(), error.c_str());
-        delete doc;
-        return NULL;
+        return nullptr;
     }
     migrateSettings(savedDoc.as<JsonObject>(), savedDoc["config_version"] | 0);
     if (savedDoc.overflowed()) {
         DEBUG_PRINTLN("No memory to migrate the saved settings");
-        delete doc;
-        return NULL;
+        return nullptr;
     }
     // Settings saved by an earlier firmware lack the ones added since; those keep their factory value.
     overlaySettings(doc->as<JsonVariant>(), savedDoc.as<JsonVariantConst>());
     if (doc->overflowed()) {
         // Out of memory partway: some saved values are missing, and saving this would lose them.
         DEBUG_PRINTLN("No memory to combine the saved settings with the factory settings");
-        delete doc;
-        return NULL;
+        return nullptr;
     }
     return doc;
 }
 
 bool SettingsManager_::readConfigJson(std::string& json) {
-    JsonDocument* doc = readConfigJsonFile();
-    if (doc == NULL) {
+    const auto doc = readConfigJsonFile();
+    if (doc == nullptr) {
         return false;
     }
     json = "";
     serializeJson(*doc, json);
-    delete doc;
     return true;
 }
 
@@ -157,8 +151,8 @@ bool SettingsManager_::parseCustomMac(const std::string& macStr, uint8_t* macByt
 }
 
 bool SettingsManager_::loadSettingsFromFile() {
-    auto doc = readConfigJsonFile();
-    if (doc == NULL)
+    const auto doc = readConfigJsonFile();
+    if (doc == nullptr)
         return false;
 
     settings.ssid = (*doc)["ssid"].as<std::string>();
@@ -355,8 +349,6 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.web_auth_enable = (*doc)["web_auth_enable"].as<bool>();
     settings.web_auth_password = (*doc)["web_auth_password"].as<std::string>();
 
-    delete doc;
-
     this->settings = settings;
     return true;
 }
@@ -366,22 +358,20 @@ bool SettingsManager_::loadSettingsFromFile() {
 // configured there; the middle button's tweaks stay in memory only, and a
 // long press restores the configured values through this.
 bool SettingsManager_::loadBrightnessFromFile() {
-    JsonDocument* doc = readConfigJsonFile();
-    if (doc == NULL) {
+    const auto doc = readConfigJsonFile();
+    if (doc == nullptr) {
         return false;
     }
     if (!parseBrightnessMode((*doc)["brightness_mode"].as<std::string>(), settings.brightness_mode)) {
-        delete doc;
         return false;
     }
     settings.brightness_level = (*doc)["brightness_level"].as<int>() - 1;
-    delete doc;
     return true;
 }
 
 bool SettingsManager_::saveSettingsToFile() {
-    auto doc = readConfigJsonFile();
-    if (doc == NULL)
+    const auto doc = readConfigJsonFile();
+    if (doc == nullptr)
         return false;
 
     (*doc)["ssid"] = settings.ssid;
@@ -454,7 +444,7 @@ bool SettingsManager_::saveSettingsToFile() {
             (*doc)["dexcom_server"] = "jp";
             break;
         default:
-            DEBUG_PRINTLN("Unknown Dexcom server, defaulting to US");
+            DEBUG_PRINTLN("Unknown Dexcom server, defaulting to NON_US");
             (*doc)["dexcom_server"] = "ous";
             break;
     }
@@ -520,12 +510,7 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["web_auth_enable"] = settings.web_auth_enable;
     (*doc)["web_auth_password"] = settings.web_auth_password;
 
-    if (trySaveJsonAsSettings(*doc) == false)
-        return false;
-
-    delete doc;
-
-    return true;
+    return trySaveJsonAsSettings(*doc);
 }
 
 bool SettingsManager_::trySaveJsonAsSettings(JsonDocument doc) {

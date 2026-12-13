@@ -137,3 +137,22 @@ TEST(macAddressesAreRead) {
     CHECK(!SettingsManager.parseCustomMac("02:1a:2b:00:ff:100", mac));
     CHECK(!SettingsManager.parseCustomMac("home", mac));
 }
+
+#ifdef __SANITIZE_ADDRESS__
+extern "C" size_t __sanitizer_get_current_allocated_bytes();
+
+TEST(settingsThatCannotBeSavedAreFreed) {
+    Host::storage.saved = ALL;
+    CHECK(SettingsManager.loadSettingsFromFile());
+    Host::storage.writeFails = true;
+    Host::consoleOutput.reserve(1000000);
+    const auto saveTimes = [](int times) {
+        for (int i = 0; i < times; i++) {
+            CHECK(!SettingsManager.saveSettingsToFile());
+        }
+        return __sanitizer_get_current_allocated_bytes();
+    };
+    const size_t before = saveTimes(2);
+    CHECK_EQUAL(saveTimes(5), before);
+}
+#endif

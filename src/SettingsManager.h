@@ -3,13 +3,16 @@
 
 #include <ArduinoJson.h>
 
+#include <memory>
+
 #include "Settings.h"
 #include "enums.h"
 
 class SettingsManager_ {
 private:
     SettingsManager_() = default;
-    JsonDocument* readConfigJsonFile();
+    // The settings as saved, laid over the factory ones; null when they cannot be read.
+    std::unique_ptr<JsonDocument> readConfigJsonFile();
 
 public:
     static SettingsManager_& getInstance();
