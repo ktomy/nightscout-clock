@@ -6,7 +6,7 @@
 #include "LogBuffer.h"
 #include "enums.h"
 
-#define VERSION "1.5.0"
+#define VERSION "1.5.1"
 
 #ifdef DEBUG
 #define DEBUG_PRINTLN(x)                                                                              \

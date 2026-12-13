@@ -4,7 +4,7 @@
 
 This is an active and developing project, new versions land every few weeks
 
-### Current version: 1.5.0
+### Current version: 1.5.1
 
 ![Build and Release](https://github.com/ktomy/nightscout-clock/actions/workflows/build_release.yml/badge.svg)
 
@@ -353,6 +353,17 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 </details>
 
 ## Changes
+
+### 1.5.1
+
+- Added three clock faces with values from Nightscout, off by default: **Sensor age and uploader battery**, **Pump age and battery**, and **IoB and CoB**. They need Nightscout as the data source, with the matching plugins enabled on your site; see [Values from Nightscout](#values-from-nightscout) ([#309](https://github.com/ktomy/nightscout-clock/pull/309), [#17](https://github.com/ktomy/nightscout-clock/issues/17))
+- Changed the Simple (dark) and Big text (dark) faces to each have their own number color; after the update both keep the color they shared
+- Improved recovery from WiFi outages: the clock tries to reconnect every 30 seconds and asks for a reading as soon as it is back. Where several access points share a network name, it joins the strongest one, and looks for a stronger one while its signal is weak ([#308](https://github.com/ktomy/nightscout-clock/pull/308))
+- Reduced the memory needed to read Medtronic CareLink data, which left the clock with almost none free ([#308](https://github.com/ktomy/nightscout-clock/pull/308))
+- Fixed the clock showing an error for almost three minutes and restarting, over and over, when it started while the internet was down or the Nightscout, Dexcom, LibreLinkUp or Medtrum server had a problem: it now shows the error once and tries again a minute later ([#308](https://github.com/ktomy/nightscout-clock/pull/308))
+- Fixed LibreLinkUp and Medtrum stopping with an error and restarting when their login expired, and Medtrum also after a single unreadable answer: the clock now logs in again. Their graph also no longer stays incomplete for up to three hours after a failed history request, which is now repeated ([#308](https://github.com/ktomy/nightscout-clock/pull/308))
+- Fixed "To API" staying on the display when the data source had no readings, for example while no sensor is worn: the clock now shows its no-data screen
+- Added the reason for the last restart, and the lowest free memory while reading CareLink data, to the debug firmware's log ([#308](https://github.com/ktomy/nightscout-clock/pull/308))
 
 ### 1.5.0
 
