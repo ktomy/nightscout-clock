@@ -17,13 +17,13 @@ _Nightscout Clock (or NSClock) is an open-source product aimed at helping caregi
 ## Here is what it can do
 
 - 19 clock faces, including animated characters, rainbow faces, dark-room layouts, and a time-only face
-- Can get glucose data from Dexcom Share, Nightscout, LibreLink Up or Medtrum EasyFollow
+- Can get glucose data from Dexcom Share, Medtronic CareLink, Nightscout, LibreLink Up or Medtrum EasyFollow
 - Supports mg/dl and mmol/l
 - 10 minutes setup through web browser
 - Configurable low/high limits
 - Audible alarms in case the blood sugar is too low or too high, or no new data arrives
 - Automatic brightness adjustment
-- Marks stale readings with a configurable color and a cross instead of the trend arrow
+- Marks stale readings with a configurable color
 - Daily face and brightness schedules, or automatic cycling through your chosen faces
 - Offline configuration page with settings backup and restore
 - Live preview of the display on the settings page, so you see changes before saving them. Try the faces without a clock in the [face simulator](https://nsclock.app/simulator/)
