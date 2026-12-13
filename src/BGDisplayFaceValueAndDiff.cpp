@@ -30,9 +30,6 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
 
     DisplayManager.printText(33, 6, diff.c_str(), TEXT_ALIGNMENT::RIGHT, 2);
 
-    // Calculate time since last data update
-    int elapsedMinutes = (ServerManager.getUtcEpoch() - lastReading.epoch) / 60;
-
     // Call timer block function
     drawTimerBlocks(lastReading, MATRIX_WIDTH, 0, 7);
 }

@@ -38,6 +38,29 @@ for test_file in "$TEST_DIR"/test_*.cpp; do
     fi
 done
 
+# The whole portable firmware on the platform in test/host/.
+build_firmware_tests() {
+    local flags=(-std=c++17 -g -O1 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-maybe-uninitialized
+        -fsanitize=address,undefined -DDEBUG -DDEBUG_MEMORY "-DPROJECT_DIR=\"$PROJECT_DIR\""
+        -I "$PROJECT_DIR/src" -I "$PROJECT_DIR/lib/Fonts" -I "$PROJECT_DIR/lib/Improv" -I "$TEST_DIR/host"
+        -isystem "$arduinojson")
+    mkdir "$BUILD_DIR/firmware"
+    # shellcheck disable=SC2016  # expanded by the inner shell
+    printf '%s\0' "$PROJECT_DIR"/src/*.cpp "$PROJECT_DIR"/lib/Improv/*.cpp "$TEST_DIR"/host/*.cpp |
+        xargs -0 -n 1 -P "$(getconf _NPROCESSORS_ONLN)" bash -c \
+            'dir=$0; file=${!#}; set -- "${@:1:$#-1}"; g++ "$@" -c "$file" -o "$dir/$(basename "$(dirname "$file")")-$(basename "$file").o"' \
+            "$BUILD_DIR/firmware" "${flags[@]}" &&
+        g++ -fsanitize=address,undefined -o "$BUILD_DIR/firmware_tests" "$BUILD_DIR"/firmware/*.o
+}
+if [[ ! -d $arduinojson ]]; then
+    echo "SKIP: the firmware tests (ArduinoJson not found; build the firmware once)"
+    if [[ -n ${CI:-} ]]; then
+        failures=$((failures + 1))
+    fi
+elif ! build_firmware_tests || ! "$BUILD_DIR/firmware_tests"; then
+    failures=$((failures + 1))
+fi
+
 if ! node --test "$TEST_DIR"/test_*.mjs; then
     failures=$((failures + 1))
 fi

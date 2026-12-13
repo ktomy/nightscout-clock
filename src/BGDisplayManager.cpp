@@ -410,8 +410,8 @@ void BGDisplayManager_::maybeRrefreshScreen(bool force) {
         if (force) {
             runRenderCycle(RenderReason::FORCED, timeInfo);
         } else if (
-            (timeInfo.tm_sec == 0 || currentFace->ticksEverySecond()) &&
-                currentEpoch > lastRefreshEpoch ||
+            ((timeInfo.tm_sec == 0 || currentFace->ticksEverySecond()) &&
+             currentEpoch > lastRefreshEpoch) ||
             currentEpoch - lastRefreshEpoch > 60) {
             runRenderCycle(RenderReason::TIME_TICK, timeInfo);
         }
