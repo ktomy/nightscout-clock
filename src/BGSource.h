@@ -16,8 +16,8 @@
 #include "platform/System.h"
 #include "platform/WebServer.h"
 
-#define BG_BACKFILL_SECONDS \
-    3 * 60 * 60 + 1  // 3 hours one second (to overcome the "after last reading" read)
+// 3 hours and a second, because readings are asked for from a second after this time.
+constexpr int BG_BACKFILL_SECONDS = 3 * 60 * 60 + 1;
 
 struct GlucoseReading {
 public:

@@ -549,7 +549,7 @@ std::list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long la
     // The graph covers about 12 hours, but only the last 3 are kept: older readings were added here
     // and deleted on the next poll, leaving a hole in the heap for each.
     long long now = System::now();
-    unsigned long long oldestKept = now > (BG_BACKFILL_SECONDS) ? now - (BG_BACKFILL_SECONDS) : 0;
+    unsigned long long oldestKept = now > BG_BACKFILL_SECONDS ? now - BG_BACKFILL_SECONDS : 0;
     for (JsonVariant v : values) {
         const char* dateString = v[TIMESTAMP_FIELD].as<const char*>();
         GlucoseReading reading;

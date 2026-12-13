@@ -91,7 +91,7 @@ TEST(nightscoutSkipsAGapOfHours) {
     Host::internet.answer = server;
     start(SETTINGS);
     run(5000);
-    CHECK_EQUAL(readingsCount(), 12u);
+    CHECK_EQUAL(readingsCount(), 13u);  // from two to three hours old, both included
 }
 
 TEST(nightscoutSimplifiedApiAsksForACount) {
@@ -104,7 +104,7 @@ TEST(nightscoutSimplifiedApiAsksForACount) {
     run(1000);
     CHECK_EQUAL(newest(), "150 SINGLE_UP");
     CHECK_EQUAL(
-        Host::internet.calls.front().url, "http://phone.local:17580/sgv.json?brief_mode=Y&count=36");
+        Host::internet.calls.front().url, "http://phone.local:17580/sgv.json?brief_mode=Y&count=37");
 }
 
 TEST(nightscoutTakesTheTrendAsANumber) {
@@ -210,4 +210,15 @@ TEST(nightscoutReadsDeviceValuesOnlyForAFaceThatShowsThem) {
     CHECK_EQUAL(bgSourceManager.getDeviceValues().iob, 1.5f);
     run(6 * 60000);
     CHECK_EQUAL(asked, 2);
+}
+
+TEST(nightscoutIsAskedForThreeHours) {
+    start(R"({"data_source": "nightscout", "nightscout_url": "https://ns.example/"})");
+    CHECK(runUntil(5000, [] { return !Host::internet.calls.empty(); }));
+    // The poll is at 10:42:20, as the time the clock knows starts at its first request for it.
+    const std::string url = Host::internet.calls.at(0).url;
+    const long long since = std::stoll(url.substr(url.find("$gt]=") + 5));
+    const long long until = std::stoll(url.substr(url.find("$lte]=") + 6));
+    CHECK_EQUAL(until - since, 3601000 - 2000);
+    CHECK_EQUAL(since / 1000, Host::START_TIME + 20 - 3 * 3600);
 }

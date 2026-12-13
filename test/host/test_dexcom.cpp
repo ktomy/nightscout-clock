@@ -99,3 +99,21 @@ TEST(dexcomErrorsAfterTheStartKeepTheReadings) {
     run(130000);
     CHECK(readingsCount() > 2);
 }
+
+TEST(dexcomKeepsItsReadingsAfterAnUnreadableAnswer) {
+    Host::internet.answer = server;
+    start(SETTINGS);
+    run(3000);
+    Host::internet.answer = [](const auto&) { return json("[{\"ST\": \"cut sho"); };
+    run(65000);
+    CHECK_EQUAL(status(), "connected");
+    CHECK_EQUAL(newest(), "142 FORTY_FIVE_DOWN");
+}
+
+TEST(dexcomRefusedAgainWaitsForTheNextPoll) {
+    Host::internet.answer = server;
+    refusedSession = "session-";
+    start(SETTINGS);
+    run(3000);
+    CHECK_EQUAL(sessions, 2);
+}
