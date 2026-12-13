@@ -65,7 +65,7 @@
  * @property {string} defaultMelody Default RTTTL sound.
  */
 
-// Stable IDs must match BGDisplayManager::setup(); array order controls UI display order.
+// Stable IDs must match FaceSet::create(); array order controls UI display order.
 const FACES = [
     { id: "simple", name: "Simple", about: "Value, trend arrow and age bars" },
     { id: "graph", name: "Full glucose graph", about: "Three hours of readings across the panel" },
@@ -254,7 +254,7 @@ const SOURCE_STATUS_TEXT = {
     account_failed: "Can't read account", no_patients: "No one followed",
 }
 
-/** mg/dl per mmol/l, the factor Nightscout uses. Keep it equal to MGDL_PER_MMOL in src/GlucoseUnits.h. */
+/** mg/dl per mmol/l, the factor Nightscout uses. Keep it equal to MGDL_PER_MMOL in src/readings/GlucoseUnits.h. */
 const MGDL_PER_MMOL = 18.01559
 /**
  * ---------- units ----------
@@ -801,7 +801,7 @@ function firmwareOffer(current, currentIsDebug, published) {
 }
 
 // Every firmware that can be installed from this page carries this text, followed by
-// "<version>:<release|debug>" (src/FirmwareUpdateManager.cpp). The clock checks it too.
+// "<version>:<release|debug>" (src/managers/FirmwareUpdateManager.cpp). The clock checks it too.
 const FIRMWARE_MARKER = "NSCLOCK-OTA-1:"
 
 /**

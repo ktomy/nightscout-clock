@@ -1,34 +1,12 @@
 #ifndef GLOBALS_H
 #define GLOBALS_H
-#include <Arduino.h>
-#include <IPAddress.h>
 
-#include "LogBuffer.h"
+#include <cstdint>
+
 #include "enums.h"
+#include "utilities/Log.h"
 
 #define VERSION "1.5.1"
-
-#ifdef DEBUG
-#define DEBUG_PRINTLN(x)                                                                              \
-    {                                                                                                 \
-        String _debugMessage = "[" + String(millis()) + "] [" + String(__func__) + "]: " + String(x); \
-        Serial.println(_debugMessage);                                                                \
-        LogBuffer::append(_debugMessage + "\n");                                                      \
-    }
-#define DEBUG_PRINTF(format, ...)                                                            \
-    {                                                                                        \
-        String formattedMessage = "[" + String(millis()) + "] [" + String(__func__) + "]: "; \
-        Serial.print(formattedMessage);                                                      \
-        Serial.printf(format, ##__VA_ARGS__);                                                \
-        Serial.println();                                                                    \
-        char _debugPrintfBuf[256];                                                           \
-        snprintf(_debugPrintfBuf, sizeof(_debugPrintfBuf), format, ##__VA_ARGS__);           \
-        LogBuffer::append(formattedMessage + _debugPrintfBuf + "\n");                        \
-    }
-#else
-#define DEBUG_PRINTLN(x)
-#define DEBUG_PRINTF(format, ...)
-#endif
 
 #define WIFI_CONNECT_TIMEOUT 15000
 #define AP_MODE_PASSWORD ""
@@ -49,19 +27,13 @@
 #define COLOR_CYAN static_cast<uint16_t>(DISPLAY_COLOR::CYAN)
 #define COLOR_MAGENTA static_cast<uint16_t>(DISPLAY_COLOR::MAGENTA)
 
-extern bool BLOCK_NAVIGATION;
 extern float TEMP_OFFSET;
-extern float HUM_OFFSET;
 extern float CURRENT_TEMP;
 extern float CURRENT_HUM;
 extern float CURRENT_LUX;
-extern bool IS_CELSIUS;
-extern bool SENSOR_READING;
-extern uint16_t LDR_RAW;
 extern uint8_t BATTERY_PERCENT;
 extern uint16_t BATTERY_RAW;
 extern bool MATRIX_OFF;
 extern uint8_t MIN_BRIGHTNESS;
 extern uint8_t MAX_BRIGHTNESS;
-extern const String sound_boot PROGMEM;
 #endif  // Globals_H

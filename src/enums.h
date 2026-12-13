@@ -2,9 +2,7 @@
 
 #define Enums_h
 
-#include <Arduino.h>
-
-#include "GlucoseBands.h"
+#include "readings/GlucoseBands.h"
 
 enum class BG_UNIT : uint8_t {
     MGDL = 0,
@@ -94,7 +92,7 @@ enum class MANE_FLOW : uint8_t {
     RUN = 2,
 };
 
-inline String toString(BG_TREND trend) {
+inline std::string toString(BG_TREND trend) {
     switch (trend) {
         case BG_TREND::NONE:
             return "NONE";
@@ -121,7 +119,7 @@ inline String toString(BG_TREND trend) {
     }
 }
 
-inline String toString(DISPLAY_COLOR color) {
+inline std::string toString(DISPLAY_COLOR color) {
     switch (color) {
         case DISPLAY_COLOR::BLACK:
             return "black";
@@ -146,7 +144,7 @@ inline String toString(DISPLAY_COLOR color) {
 }
 
 // Parse lowercase color names; return fallback for unrecognized values.
-inline DISPLAY_COLOR displayColorFromString(const String& value, DISPLAY_COLOR fallback) {
+inline DISPLAY_COLOR displayColorFromString(const std::string& value, DISPLAY_COLOR fallback) {
     if (value == "black") {
         return DISPLAY_COLOR::BLACK;
     }
@@ -177,7 +175,7 @@ inline DISPLAY_COLOR displayColorFromString(const String& value, DISPLAY_COLOR f
     return fallback;
 }
 
-inline String toString(BRIGHTNES_MODE mode) {
+inline std::string toString(BRIGHTNES_MODE mode) {
     switch (mode) {
         case BRIGHTNES_MODE::MANUAL:
             return "MANUAL";
@@ -192,7 +190,7 @@ inline String toString(BRIGHTNES_MODE mode) {
     }
 }
 
-inline String toString(BG_UNIT unit) {
+inline std::string toString(BG_UNIT unit) {
     switch (unit) {
         case BG_UNIT::MGDL:
             return "MGDL";
@@ -203,7 +201,7 @@ inline String toString(BG_UNIT unit) {
     }
 }
 
-inline String toString(BG_LEVEL level) {
+inline std::string toString(BG_LEVEL level) {
     switch (level) {
         case BG_LEVEL::INVALID:
             return "INVALID";
@@ -222,7 +220,7 @@ inline String toString(BG_LEVEL level) {
     }
 }
 
-inline String toString(BG_SOURCE source) {
+inline std::string toString(BG_SOURCE source) {
     switch (source) {
         case BG_SOURCE::NO_SOURCE:
             return "NO_SOURCE";
@@ -244,14 +242,14 @@ inline String toString(BG_SOURCE source) {
 }
 
 // A speed name; anything else is normal.
-inline ANIMATION_SPEED animationSpeedFromString(const String& value) {
+inline ANIMATION_SPEED animationSpeedFromString(const std::string& value) {
     return value == "calm"     ? ANIMATION_SPEED::CALM
            : value == "lively" ? ANIMATION_SPEED::LIVELY
                                : ANIMATION_SPEED::NORMAL;
 }
 
 // A flow name; anything else is down.
-inline MANE_FLOW maneFlowFromString(const String& value) {
+inline MANE_FLOW maneFlowFromString(const std::string& value) {
     return value == "back" ? MANE_FLOW::BACK : value == "run" ? MANE_FLOW::RUN : MANE_FLOW::DOWN;
 }
 

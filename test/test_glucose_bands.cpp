@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "GlucoseBands.h"
+#include "readings/GlucoseBands.h"
 
 // A limit entered in mmol/L, stored the way the settings page stores it (web/src/js/schema.js
 // textToMgdl).

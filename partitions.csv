@@ -1,7 +1,7 @@
 # Name,   Type, SubType, Offset,   Size
 # Two equal firmware slots, so the settings page can install an update into the one not running
-# (src/FirmwareUpdateManager.cpp). Firmware slots start on 64 KB boundaries, which leaves the last
-# 64 KB for the settings: one NVS entry holding the config JSON (src/SettingsManager.cpp).
+# (src/managers/FirmwareUpdateManager.cpp). Firmware slots start on 64 KB boundaries, which leaves the last
+# 64 KB for the settings: one NVS entry holding the config JSON (src/managers/SettingsManager.cpp).
 nvs,      data, nvs,     0x9000,   0x5000,
 otadata,  data, ota,     0xE000,   0x2000,
 app0,     app,  ota_0,   0x10000,  0x1F0000,

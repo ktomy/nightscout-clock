@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <string>
 
-#include "DeviceValues.h"
+#include "readings/DeviceValues.h"
 
 static const unsigned long long H = 3600;
 static const unsigned long long NOW = 1800000000ULL;

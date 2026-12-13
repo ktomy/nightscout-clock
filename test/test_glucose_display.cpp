@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-#include "BGDisplayValueText.h"
+#include "readings/BGDisplayValueText.h"
 
 struct Reading {
     int sgv;

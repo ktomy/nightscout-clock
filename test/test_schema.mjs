@@ -194,12 +194,12 @@ test("each alert repeats every 5 minutes by default, and the shared repeat setti
 })
 
 test("the page, the firmware and the API offer the same repeat intervals", () => {
-    const header = read("src/BGAlarmSchedule.h")
+    const header = read("src/managers/BGAlarmSchedule.h")
     const validator = header.slice(header.indexOf("isValidAlarmRepeatInterval"), header.indexOf("default:"))
     assert.deepEqual([...validator.matchAll(/case (\d+):/g)].map(m => Number(m[1])), OFFERED_REPEATS)
     for (const t of ALERTS) {
         assert.match(read("openapi.yaml"), new RegExp(`alarm_${t}_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
-        assert.match(read("src/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(\\(\\*doc\\)\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
+        assert.match(read("src/managers/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(\\(\\*doc\\)\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
     }
     const config = validConfig(allAlertsOn)
     for (const seconds of OFFERED_REPEATS) {
@@ -349,7 +349,7 @@ test("a firmware file names its version and build; other files are refused", () 
 })
 
 test("the firmware's marker matches the one the page looks for", () => {
-    const source = read("src/FirmwareUpdateManager.cpp")
+    const source = read("src/managers/FirmwareUpdateManager.cpp")
     assert.match(source, /#define MARKER_PREFIX "NSCLOCK-OTA-1:"/)
     assert.match(read("web/src/js/schema.js"), /const FIRMWARE_MARKER = "NSCLOCK-OTA-1:"/)
 })
@@ -403,7 +403,7 @@ test("a settings file takes the no-data alert's offered times and keeps the cloc
 })
 
 test("the firmware reads the no-data alert's settings", () => {
-    const manager = read("src/SettingsManager.cpp")
+    const manager = read("src/managers/SettingsManager.cpp")
     for (const key of ["enabled", "minutes", "snooze_interval", "repeat_interval_seconds", "melody"]) {
         assert.match(manager, new RegExp(`\\(\\*doc\\)\\["alarm_no_data_${key}"\\]`))
     }
@@ -419,7 +419,7 @@ test("intensive mode leaves the no-data alert's repeat interval in force", () =>
     assert.deepEqual(errorsOf(validConfig({ ...on, alarm_no_data_repeat_interval_seconds: 1800, alarm_no_data_snooze_interval: 30 })), {})
     // A glucose alert's repeat interval is not used in intensive mode.
     assert.deepEqual(errorsOf(validConfig({ ...on, alarm_low_enabled: true, alarm_low_repeat_interval_seconds: 1800, alarm_low_snooze_interval: 5 })), {})
-    assert.match(read("src/BGAlarmManager.cpp"), /alarm_no_data_snooze_minutes, false\)/)
+    assert.match(read("src/managers/BGAlarmManager.cpp"), /alarm_no_data_snooze_minutes, false\)/)
 })
 
 // ---------- faces ----------
@@ -506,7 +506,7 @@ test("at least one face stays active, and cycling needs two", () => {
 })
 
 test("the firmware and the page migrate the same faces to the same version", () => {
-    const header = read("src/SettingsMigration.h")
+    const header = read("src/settings/SettingsMigration.h")
     const list = header.slice(header.indexOf("VERSION_0_FACES"), header.indexOf("};"))
     assert.deepEqual([...list.matchAll(/"(\w+)"/g)].map(m => m[1]), VERSION_0_FACES)
     assert.match(header, new RegExp(`CONFIG_VERSION = ${CONFIG_VERSION};`))
@@ -532,7 +532,7 @@ test("the factory settings have every face, with four of them active", () => {
 })
 
 test("the firmware migrates settings when it loads and before it saves them", () => {
-    const manager = read("src/SettingsManager.cpp")
+    const manager = read("src/managers/SettingsManager.cpp")
     const body = name => manager.slice(manager.indexOf(`SettingsManager_::${name}(`)).split("\n}\n")[0]
     const load = body("readConfigJsonFile"), save = body("trySaveJsonAsSettings")
     assert.ok(load.indexOf("migrateSettings(") > 0 && load.indexOf("migrateSettings(") < load.indexOf("overlaySettings("))

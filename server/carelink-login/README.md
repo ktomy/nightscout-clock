@@ -8,7 +8,7 @@ reCAPTCHA and two-factor code included, from a phone, and the helper sends the e
 back to their clock.
 
 It is not part of the firmware, and the clock does not need it to run: once signed in, the clock
-renews its sign-in by itself (`src/BGSourceMedtronic.cpp`).
+renews its sign-in by itself (`src/sources/BGSourceMedtronic.cpp`).
 
 ## How a sign-in goes
 

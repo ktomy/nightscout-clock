@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-#include "ImprovPacket.h"
+#include "serial/ImprovPacket.h"
 
 // Reads serial output the way the web installer does (_processInput in improv-wifi-serial-sdk): a
 // packet counts only at the start of a line or right after another packet. Text that is not a packet is

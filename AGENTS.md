@@ -2,25 +2,36 @@
 
 ## Project Structure & Module Organization
 
-`src/` contains the main firmware code and is the primary place contributors will work. `main.cpp` handles startup and wires the subsystems together. The rest of the directory is organized by module family:
+`src/` contains the main firmware code and is the primary place contributors will work. Its root has `App`, which handles startup and the main loop and wires the subsystems together, and the shared definitions in `globals.*` and `enums.h`. Everything else is in a directory by what it is:
 
-- `BGSource*`: glucose data providers such as Nightscout, Dexcom, LibreLinkUp, Medtrum, Medtronic, and API-backed input.
-- `BGDisplayFace*`: clock face implementations and rendering logic for the different display layouts.
-- `BGDisplayManager`, `DisplayManager`: display update flow, screen state, and rendering coordination.
-- `Settings*`: configuration models, persistence, and settings management.
-- `BGAlarmManager`: threshold checking, snoozing, and alarm behavior.
-- `PeripheryManager`: hardware-facing device input and peripheral handling.
-- `ServerManager`: the embedded web/configuration server exposed by the device.
-- `globals.*` and `enums.h`: shared firmware definitions and support code.
-- `improv_consume.*`: integration layer that consumes the vendored Improv library during initial Wi-Fi setup.
+- `managers/`: the parts of the clock that exist once, each with the rules that belong to it, such as `BGAlarmSchedule.h`, `ButtonPress.h` and `Photocell.h`.
+  - `BGDisplayManager`, `DisplayManager`: display update flow, screen state, and rendering coordination.
+  - `BGSourceManager`: creates and runs the configured data source.
+  - `SettingsManager`: loading and saving the settings.
+  - `BGAlarmManager`: threshold checking, snoozing, and alarm behavior.
+  - `PeripheryManager`: hardware-facing device input and peripheral handling.
+  - `WifiManager`: joining and keeping the WiFi network, and the setup network.
+  - `ServerManager`: the embedded web/configuration server exposed by the device, and the time.
+  - `FirmwareUpdateManager`: installing firmware and going back to the previous one.
+- `faces/`: clock face implementations and rendering logic for the different display layouts (`BGDisplayFace*`), drawn for 32x8 pixels. `FaceSet.h` is how the rest of the code gets them, and `FaceSet32x8.cpp` lists them; another display size gets its own faces and its own list.
+- `sources/`: glucose data providers such as Nightscout, Dexcom, LibreLinkUp, Medtrum, Medtronic, and API-backed input (`BGSource*`), and the parsers for their answers.
+- `settings/`: the settings model, its parts, migration and overlay (`Settings*`).
+- `readings/`: glucose readings and device values, with their units, color bands and text.
+- `serial/`: what listens on the serial port: the integration layer that consumes the Improv protocol code (`improv.*`) during initial Wi-Fi setup, and the commands of the Wokwi build.
+- `fonts/`: the fonts of the display and their format.
+- `utilities/`: general helpers that know nothing about glucose: `Canvas`, `Rtttl`, `Url`, `Text`, `Sha`, `Log` and other small files.
+- `platform/*.h`: what the clock needs from the hardware and the system: time, panel, buttons, sensors, speaker, WiFi, HTTP client, web server, storage and firmware slots.
+- `platform/tc001/`: these for the Ulanzi TC001, an ESP32 clock, with the entry point `main.cpp`. The only place for Arduino and ESP-IDF code.
 
-When adding firmware behavior, prefer extending the existing module family instead of creating unrelated one-off files.
+Everything in `src/` outside `platform/tc001/` is plain C++17 without Arduino, so that the host tests can run it and the clock can move to other hardware. It uses the standard library, ArduinoJson and `platform/*.h`: `std::string` instead of `String`, `System::millis()` instead of `millis()`. When it needs something new from the hardware, add it to the fitting header in `platform/` as a question or an action ("is the button down", not "read pin 26"), and implement it in all three places: `platform/tc001/`, `test/host/` (the tests), and `web/emulator/` (the clock preview) if the display code uses it. Decisions, such as when to retry or what a long press is, stay in the portable code, where tests reach them. A port to other hardware is a fourth implementation; the design document below lists what else it needs. `docs/superpowers/specs/2026-12-13-arduino-free-core-design.md` has the reasons.
 
-`lib/` contains third-party libraries vendored into the repository, including `LightResistor/`, `Hashing/`, `MelodyPlayer/`, `Fonts/`, and `Improv/`. Prefer keeping application-specific code in `src/`; only add to `lib/` when importing or maintaining an external library.
+When adding firmware behavior, prefer extending the existing module family instead of creating unrelated one-off files. Includes give the path from `src/`, also within a directory: `#include "managers/DisplayManager.h"`.
 
-`data/` contains the web assets and factory settings (`data/config_initial.json`) that the firmware build embeds (`board_build.embed_files` in `platformio.ini`, read through `src/EmbeddedFiles.h`); there is no filesystem image. The configuration UI source is in `web/src/`, with the original icon and timezone JSON in `web/src/assets/`. Before every firmware build, `scripts/build_web.py` runs `node web/emulator/build.mjs`, which compiles the display code from `src/` and `lib/` (faces, display, settings, periphery and alarm managers, fonts) to WebAssembly as `data/clockemu.js.gz`, the UI's clock preview, and then `node web/build.mjs` to generate `data/index.html.gz`, `data/favicon.ico.gz`, and `data/tzdata.json.gz`. These outputs are ignored by Git; commit their sources instead. Node.js must match the version in `.node-version`; no npm packages are required. The preview also needs Emscripten (the version printed by `node web/emulator/build.mjs --emsdk-version`) and the libraries PlatformIO installs, so a firmware build stops without them; the preview is recompiled only when its inputs change.
+There is no `lib/`: libraries come from PlatformIO (`lib_deps` in `platformio.ini`), and only `platform/tc001/` may use those that need Arduino. Third-party code that is copied into the repository goes into the fitting directory of `src/`, with its origin and license at the top, as in `fonts/AwtrixFont.h` and `serial/improv.h`.
 
-Settings are stored as one JSON entry in the `config` NVS partition (`src/ConfigStore.*`), not a file. The flash has two firmware slots (`partitions.csv`): `src/FirmwareUpdateManager.*` installs firmware uploaded from the settings page or `scripts/ota.sh` into the slot not running, keeps the previous one for going back, and returns to it when a newly installed firmware crashes before it has run for a minute.
+`data/` contains the web assets and factory settings (`data/config_initial.json`) that the firmware build embeds (`board_build.embed_files` in `platformio.ini`, read through `src/platform/EmbeddedFiles.h`); there is no filesystem image. The configuration UI source is in `web/src/`, with the original icon and timezone JSON in `web/src/assets/`. Before every firmware build, `scripts/build_web.py` runs `node web/emulator/build.mjs`, which compiles the display code from `src/` (faces, display, settings, periphery and alarm managers, fonts) to WebAssembly as `data/clockemu.js.gz`, the UI's clock preview, and then `node web/build.mjs` to generate `data/index.html.gz`, `data/favicon.ico.gz`, and `data/tzdata.json.gz`. These outputs are ignored by Git; commit their sources instead. Node.js must match the version in `.node-version`; no npm packages are required. The preview also needs Emscripten (the version printed by `node web/emulator/build.mjs --emsdk-version`) and the ArduinoJson that PlatformIO installs, so a firmware build stops without them; the preview is recompiled only when its inputs change.
+
+Settings are stored as one JSON entry in the `config` NVS partition (`src/platform/tc001/ConfigStore.cpp`), not a file. The flash has two firmware slots (`partitions.csv`): `src/managers/FirmwareUpdateManager.*` installs firmware uploaded from the settings page or `scripts/ota.sh` into the slot not running, keeps the previous one for going back, and returns to it when a newly installed firmware crashes before it has run for a minute.
 
 `test/` contains the host-side tests; see Testing Guidelines.
 
@@ -60,14 +71,14 @@ For releases, follow the canonical procedure in `CONTRIBUTING.md`.
 
 ## Coding Style & Naming Conventions
 
-Follow `.clang-format` for C++ changes: 4-space indentation, no tabs, attached braces, left-aligned pointers, sorted includes, and a line limit of 105 columns. Run `scripts/check_format.sh` after changing C++ files in `src/` or `test/`, and `scripts/check_format.sh --fix` to format them; CI runs the same check on every pull request and push to `main` with clang-format 21.1.8, whose output other versions can differ from in a few lines. Keep layout by hand inside `// clang-format off` / `// clang-format on` only where it carries meaning, such as the one-row-per-line pixel bitmaps in `src/BGDisplayFaceTextBase.cpp`. Match the existing style before submitting firmware changes.
+Follow `.clang-format` for C++ changes: 4-space indentation, no tabs, attached braces, left-aligned pointers, sorted includes, and a line limit of 105 columns. Run `scripts/check_format.sh` after changing C++ files in `src/` or `test/`, and `scripts/check_format.sh --fix` to format them; CI runs the same check on every pull request and push to `main` with clang-format 21.1.8, whose output other versions can differ from in a few lines. Keep layout by hand inside `// clang-format off` / `// clang-format on` only where it carries meaning, such as the one-row-per-line pixel bitmaps in `src/faces/BGDisplayFaceTextBase.cpp`. Match the existing style before submitting firmware changes.
 
 Change only the lines a change needs: do not reformat, reindent, rewrap or re-save lines that are otherwise unchanged, in any file type. Every text file has LF line endings, no trailing whitespace, and one newline at the end. Run `scripts/check_whitespace.py` before committing; CI runs it on every pull request and push to `main`, and it fails on any hunk that changes only whitespace or line breaks. A deliberate formatting-only commit, such as applying a formatter, passes only when `.git-blame-ignore-revs` lists it, which a later commit of the same push or pull request can add.
 
 Use the repository's current naming patterns instead of introducing a new scheme:
 
 - Classes and manager types use PascalCase, for example `ServerManager_`, `BGAlarmManager`, and `SettingsManager`.
-- Related feature families are grouped by filename prefix, such as `BGSource*` for data providers and `BGDisplayFace*` for display variants.
+- Related feature families are grouped by directory and filename prefix, such as `BGSource*` for data providers and `BGDisplayFace*` for display variants.
 - Headers and implementation files should stay paired as `Name.h` and `Name.cpp`.
 - Settings fields use `snake_case`; keep new persisted configuration names aligned with the existing JSON and settings model.
 - Global/shared items are kept explicit in files like `globals.*` and `enums.h`; avoid adding new cross-cutting globals unless there is no cleaner boundary.
@@ -76,14 +87,14 @@ For the web UI, keep JavaScript style consistent with the existing files in `web
 
 ## Compatibility and Validation Scope
 
-- Settings survive firmware updates, and going back to the previous version. At boot the saved settings are laid over the firmware's factory settings (`src/SettingsOverlay.h`), at any depth, so a new setting needs only a default in `data/config_initial.json`, and an older version ignores the keys it does not know. A saved list replaces the factory one whole, so a set that the firmware defines, such as the clock faces, must be an object keyed by ID, never a list; lists are for rows the user adds.
-- A change the overlay cannot handle, such as a renamed, restructured or reinterpreted setting, gets a new key and a migration step: raise `CONFIG_VERSION` and add the step in `src/SettingsMigration.h`, and do the same in `migrateSettings()` in `web/src/js/schema.js`, which migrates settings files. A step only adds keys. It never removes the old key or changes its meaning, which is what keeps going back working. Beyond that, do not add legacy-setting fallbacks or downgrade compatibility unless explicitly requested.
+- Settings survive firmware updates, and going back to the previous version. At boot the saved settings are laid over the firmware's factory settings (`src/settings/SettingsOverlay.h`), at any depth, so a new setting needs only a default in `data/config_initial.json`, and an older version ignores the keys it does not know. A saved list replaces the factory one whole, so a set that the firmware defines, such as the clock faces, must be an object keyed by ID, never a list; lists are for rows the user adds.
+- A change the overlay cannot handle, such as a renamed, restructured or reinterpreted setting, gets a new key and a migration step: raise `CONFIG_VERSION` and add the step in `src/settings/SettingsMigration.h`, and do the same in `migrateSettings()` in `web/src/js/schema.js`, which migrates settings files. A step only adds keys. It never removes the old key or changes its meaning, which is what keeps going back working. Beyond that, do not add legacy-setting fallbacks or downgrade compatibility unless explicitly requested.
 - Configuration is managed through the provided Web UI. Hand-edited configurations and hostile configuration submissions to `/api/save` are outside the supported workflow. Validate user-editable fields in the UI; avoid duplicating those checks throughout the firmware without a concrete need.
 - Keep checks required for normal operational failures, such as failed network requests, unavailable time, missing files, and malformed responses from external services. Keep bounds checks needed for memory safety and existing authentication controls.
 
 ## OpenAPI Specification Maintenance
 
-The OpenAPI spec (`openapi.yaml`) documents the supported HTTP API exposed by the clock firmware, including the face and brightness controls. Keep it aligned with route registrations in `src/ServerManager.cpp`, `src/FirmwareUpdateManager.cpp`, and the source-specific handlers in `src/BGSourceApi.cpp` and `src/BGSourceLibreLinkUp.cpp`. Some routes are conditional: `/api/logs` exists only in DEBUG builds, `/api/v1/entries` only when the API glucose source is active, and `/api/llu/patients` only when LibreLinkUp is active. Simulated button routes are not part of the public API.
+The OpenAPI spec (`openapi.yaml`) documents the supported HTTP API exposed by the clock firmware, including the face and brightness controls. Keep it aligned with route registrations in `src/managers/ServerManager.cpp`, `src/managers/FirmwareUpdateManager.cpp`, and the source-specific handlers in `src/sources/BGSourceApi.cpp` and `src/sources/BGSourceLibreLinkUp.cpp`. Some routes are conditional: `/api/logs` exists only in DEBUG builds, `/api/v1/entries` only when the API glucose source is active, and `/api/llu/patients` only when LibreLinkUp is active. Simulated button routes are not part of the public API.
 
 Keeping this spec in sync with the implementation is important for:
 
@@ -94,7 +105,7 @@ Keeping this spec in sync with the implementation is important for:
 
 ### Adding a New API Endpoint
 
-1. **Firmware**: Add the handler in `src/ServerManager.cpp` (following the existing patterns for authentication, JSON parsing, error responses)
+1. **Firmware**: Add the handler in `src/managers/ServerManager.cpp` (following the existing patterns for authentication, JSON parsing, error responses)
 2. **OpenAPI spec**: Add the new path under the appropriate tag in `openapi.yaml`
 3. **Tests**: Add verification tests in `test/test_openapi.mjs` that check:
    - The path and method are documented
@@ -107,7 +118,7 @@ Keeping this spec in sync with the implementation is important for:
 
 ### Removing an API Endpoint
 
-1. **Firmware**: Remove the handler from `src/ServerManager.cpp`
+1. **Firmware**: Remove the handler from `src/managers/ServerManager.cpp`
 2. **OpenAPI spec**: Remove the path entry from `openapi.yaml`
 3. **Tests**: Add or update a test in `test/test_openapi.mjs` asserting that the removed path is absent from the spec
 4. **Build validation**: Run `scripts/build.sh` to confirm the firmware compiles without the removed handler
@@ -116,15 +127,25 @@ Keeping this spec in sync with the implementation is important for:
 
 - **Before committing**: Run `./test/run_tests.sh` to ensure all tests pass
 - **After firmware changes**: Run `./test/run_tests.sh` and inspect the spec alongside the relevant route registrations. Use an OpenAPI parser/validator when available; the host test suite does not parse or fully validate the YAML.
-- **When in doubt**: Compare the documented methods and payloads against the handlers in `src/ServerManager.cpp`, `src/FirmwareUpdateManager.cpp`, and the conditional source-specific registrations in `src/BGSourceApi.cpp` and `src/BGSourceLibreLinkUp.cpp`; account for build- and source-dependent routes.
+- **When in doubt**: Compare the documented methods and payloads against the handlers in `src/managers/ServerManager.cpp`, `src/managers/FirmwareUpdateManager.cpp`, and the conditional source-specific registrations in `src/sources/BGSourceApi.cpp` and `src/sources/BGSourceLibreLinkUp.cpp`; account for build- and source-dependent routes.
 
 Note: The spec is written by hand; only its list of paths is checked against the firmware.
 
 ## Testing Guidelines
 
-`test/run_tests.sh` runs the host-side tests, which need only `g++`, Node.js and ArduinoJson (the copy PlatformIO installs for a firmware build; without it, the tests that use it are skipped) and also run on every pull request. They cover logic that compiles without Arduino, such as `src/SettingsAlertWindow.h` and `src/SettingsMigration.h`, and the web UI's `web/src/js/schema.js`. Tests must exercise the real source rather than a copy of it; to test firmware logic, move it into an Arduino-free header in `src/`.
+`test/run_tests.sh` runs the host-side tests, which need only `g++`, Node.js and ArduinoJson (the copy PlatformIO installs for a firmware build; without it, the tests that use it are skipped) and also run on every pull request. Tests must exercise the real source rather than a copy of it. There are three kinds:
 
-Host-side tests do not replace hardware testing: firmware changes must be validated by building and testing on a real device before a pull request is created, as described in "Pull request rules" in `CONTRIBUTING.md`. The normal workflow is `scripts/build.sh --upload --monitor`, or `scripts/ota.sh` over WiFi.
+- `test/host/test_*.cpp` run the whole firmware on the platform in `test/host/`, which is a clock in memory: `Host.h` sets the time, the WiFi networks, the servers' answers, the buttons and the light, and shows what the clock displayed, requested, saved and played. `Firmware.h` starts the clock with given settings and runs its main loop. Time passes only when the firmware waits, so a day takes about a second. Most new tests belong here, also for behavior that spans modules.
+- `test/test_*.cpp` test single headers of `src/` on their own.
+- `test/test_*.mjs` test the web UI's `web/src/js/schema.js` and the OpenAPI specification.
+
+`test/run_tests.sh --firmware [filter]` runs only the first kind, or the tests whose file or name contains the filter. `--coverage` shows how much of `src/` they run, and `--missing` also which lines they do not.
+
+`test/host/test_display.cpp` compares what every face shows with the pictures in `test/golden/display.txt`. After a deliberate change of the display, run it with `UPDATE_GOLDEN=1`, check in the settings page's preview that the faces look right, and commit the file: its changed lines name the faces and options that changed. A new face also goes into the list in that test.
+
+A bug fix comes with a test that fails without it.
+
+Host-side tests do not replace hardware testing, above all for `src/platform/tc001/`, which they do not run: firmware changes must be validated by building and testing on a real device before a pull request is created, as described in "Pull request rules" in `CONTRIBUTING.md`. The normal workflow is `scripts/build.sh --upload --monitor`, or `scripts/ota.sh` over WiFi.
 
 Prefer testing against the real data source affected by your change. For display logic, parsing, and update flow, `scripts/ns_emulator.py` can push sample glucose entries into the device API so you can exercise behavior without waiting for live data.
 
@@ -137,7 +158,7 @@ The Wokwi simulator runs the firmware on a simulated ESP32 with the 32x8 matrix,
 Coding agents run Wokwi simulations only when the user explicitly asks for them. They are not part of the standard verification sequence: do not run them automatically after a change, before a commit, or before a pull request. Each run is slow and uses the user's Wokwi CI minutes.
 
 - `scripts/wokwi.sh [--no-build] [wokwi-cli options]` builds the `wokwi` PlatformIO environment (`-DWOKWI`), then runs `wokwi-cli` in Wokwi's cloud. It needs `wokwi-cli` and a CI token in `WOKWI_CLI_TOKEN` or the git-ignored `.wokwi_token` file. The `wokwi` build's factory settings are `data/config_initial.json` with `scripts/wokwi_config.json` (Wokwi-GUEST Wi-Fi, "API" data source) laid over it, and the simulated flash starts empty, so the clock starts from them. In VS Code, select the `wokwi` environment and run Build and the custom "Merge Wokwi image" task (or `scripts/merge_bins.sh wokwi`) to make the `merged_firmware.bin` that `wokwi.toml` loads.
-- `wokwi-cli` cannot reach the clock over HTTP. The `wokwi` build replaces Improv's serial input with the commands in `src/WokwiConsole.h`: `bg <sgv> [trend] [minutes_ago]`, `clear`, and `screen`, which prints the LED colors.
+- `wokwi-cli` cannot reach the clock over HTTP. The `wokwi` build replaces Improv's serial input with the commands in `src/serial/WokwiConsole.h`: `bg <sgv> [trend] [minutes_ago]`, `clear`, and `screen`, which prints the LED colors.
 - Scenarios in `scripts/wokwi_scenarios/` drive a run: `wait-serial`, `write-serial` for those commands, and `set-control` for buttons (`btn_left`, `btn_select`, `btn_right`) and the light sensor (`ldr`). Start from `smoke.yaml`.
 - `python3 scripts/wokwi_screen.py <serial log> --ascii` turns the `screen` dumps into PNG files and text, because Wokwi cannot take screenshots of its NeoPixel canvas.
 - `--timeout` counts simulated time, and the simulation runs at about half of real-time speed. Run long simulations in the background, and keep timeouts close to what the scenario needs.

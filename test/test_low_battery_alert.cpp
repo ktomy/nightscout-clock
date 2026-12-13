@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstdio>
 
-#include "LowBatteryAlert.h"
+#include "managers/LowBatteryAlert.h"
 
 static const unsigned long INTERVAL = LowBatteryAlert::REPEAT_INTERVAL_MS;
 static const unsigned long START = 1000;

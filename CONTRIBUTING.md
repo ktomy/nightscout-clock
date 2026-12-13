@@ -64,7 +64,7 @@ My computer is running linux, but you can use Windows or MacOS as well, there ar
 ### Adding a clock face
 
 Register the face instance, label, and a unique, stable snake_case ID (for example,
-`big_text`) together in `BGDisplayManager::setup()`. Add the same ID to `FACES` in
+`big_text`) together in `FaceSet::create()` in `src/faces/FaceSet32x8.cpp`. Add the same ID to `FACES` in
 `web/src/js/schema.js`, and use it in `FACE_DRAWERS` if the face has settings. Keep
 both lists in the intended navigation/display order. IDs do not depend on that
 order; no numeric ID allocation or face-count update is needed. Configuration
@@ -73,6 +73,9 @@ stores these IDs in `default_face`, `faces`, and schedule rows.
 Add an entry for the face to `faces` in `data/config_initial.json`, with `active` and
 the factory values of the face's own settings. Existing clocks get this entry when they
 are updated, so `"active": false` adds the face without it appearing on anyone's clock.
+
+Add the ID to `FACES` in `test/host/test_display.cpp` too, and run
+`UPDATE_GOLDEN=1 test/run_tests.sh --firmware test_display` to record what the face shows.
 
 The browser face simulator and the settings page's preview both come from `data/clockemu.js.gz`,
 which every firmware build compiles from the faces; see below.
@@ -87,9 +90,9 @@ The generated `.gz` files are ignored by Git. Commit changes to their sources, n
 compressed outputs. Run `node web/build.mjs` to generate assets without building the firmware.
 
 The web UI's clock preview runs the display code as `data/clockemu.js.gz`, which is also ignored
-by Git. Firmware builds compile it with Emscripten from `src/` and `lib/` before the web assets,
+by Git. Firmware builds compile it with Emscripten from `src/` before the web assets,
 and skip the compile when nothing it uses has changed. To build it without building the firmware, run
-`node web/emulator/build.mjs`; it uses the libraries PlatformIO installed for `ulanzi_debug` or `ulanzi`.
+`node web/emulator/build.mjs`; it uses the ArduinoJson that PlatformIO installed for `ulanzi_debug` or `ulanzi`.
 
 The README's clock face pictures are rendered by that preview, not photographed. After adding or
 changing a face, build the preview and run `node scripts/render_faces.mjs`: it saves every face as

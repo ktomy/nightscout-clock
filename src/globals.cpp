@@ -1,17 +1,11 @@
 #include "globals.h"
 
-uint16_t LDR_RAW;
-bool BLOCK_NAVIGATION = false;
-float HUM_OFFSET;
 float TEMP_OFFSET = -9;
 float CURRENT_HUM;
 float CURRENT_LUX;
 float CURRENT_TEMP;
-bool IS_CELSIUS;
-bool SENSOR_READING = true;
 uint8_t BATTERY_PERCENT;
 uint16_t BATTERY_RAW;
 bool MATRIX_OFF;
 uint8_t MIN_BRIGHTNESS = 1;
 uint8_t MAX_BRIGHTNESS = 120;
-const String sound_boot PROGMEM = "boot:d=4,o=5,b=320:32c,32e,32g";

@@ -32,10 +32,9 @@ if "nobuild" not in targets and (not targets or targets & BUILD_TARGETS):
         print("Install that version and restart VS Code from a terminal where node --version works.")
         env.Exit(1)
     # The clock preview: the display code compiled to WebAssembly, rebuilt when it changed.
-    libs = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env["PIOENV"]
-    core = Path(env.PioPlatform().get_package_dir("framework-arduinoespressif32")) / "cores" / "esp32"
+    json = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env["PIOENV"] / "ArduinoJson" / "src"
     try:
-        subprocess.run([node, str(project / "web/emulator/build.mjs"), "--libs", str(libs), "--core", str(core)],
+        subprocess.run([node, str(project / "web/emulator/build.mjs"), "--json", str(json)],
                        cwd=project, check=True)
     except subprocess.CalledProcessError:
         print("ERROR: The clock preview could not be built; firmware build stopped.")
