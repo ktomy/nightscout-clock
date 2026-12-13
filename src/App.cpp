@@ -102,6 +102,9 @@ void App::setup() {
 #endif
 
         DisplayManager.showMessage("Connect", COLOR_WHITE);
+    } else if (!WifiManager.isInAPMode) {
+        // The system joins the networks, and has not joined one yet.
+        DisplayManager.showMessage("NO WIFI", COLOR_WHITE);
     }
 }
 

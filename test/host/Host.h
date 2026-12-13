@@ -101,6 +101,7 @@ struct WifiState {
     uint32_t joinMs = 1200;
     uint32_t scanMs = 2500;
     bool scanFails = false;
+    bool managedBySystem = false;
     bool internet = true;
     // What the firmware has asked for, in order, such as "join home".
     std::vector<std::string> calls;

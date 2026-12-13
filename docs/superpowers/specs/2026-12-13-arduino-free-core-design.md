@@ -54,7 +54,7 @@ abstract classes (HTTP client, web server, web request).
 | `Buttons` | whether a button is down; clicks and long presses are recognized in portable code |
 | `Sensors` | battery, light, temperature and humidity; each can be missing |
 | `Speaker` | playing a parsed melody |
-| `Wifi` | joining, scanning, the setup network; when to do so is decided in portable code |
+| `Wifi` | joining, scanning, the setup network; when to do so is decided in portable code, unless the system manages WiFi itself |
 | `HttpClient` | requests to data sources, with the answer as text or as it arrives |
 | `WebServer` | routes, JSON bodies, uploads |
 | `ConfigStore` | the saved settings, secrets, and factory settings |
@@ -73,6 +73,25 @@ abstract classes (HTTP client, web server, web request).
 - **`main.cpp` becomes `App`**, portable, and a small ESP32 entry point.
 - **The ESP32 restart never returns**, and code relies on it. On the host it throws, which ends the code
   under test the same way.
+
+## What a port needs
+
+- An implementation of `src/platform/*.h`, and a build that leaves `src/platform/esp32/` out.
+- For another display size, `MATRIX_WIDTH` and `MATRIX_HEIGHT` set by the build, and faces drawn for it with
+  their own implementation of `src/faces/FaceSet.h`. Messages are placed in the middle of any size.
+- Where the system joins the networks, as on the TC002, `Wifi::isManagedBySystem()` returns true. The clock
+  then opens no setup network and never changes the connection.
+
+Left until there is a port to try them on, because the right shape depends on the hardware:
+
+- **Input:** `Buttons` answers only whether one of three buttons is down. A knob, and presses shorter than a
+  request, need a queue of events.
+- **Missing hardware:** nothing tells the settings page that there is no light sensor, or that the system
+  manages WiFi, so it offers settings without effect. Automatic brightness is the factory default.
+- **Updates:** `FirmwareSlots` expects two copies of the firmware. The TC002 has room for one in its
+  application partition.
+- **The settings page's preview** is fixed to 32x8.
+- **PlatformIO** compiles everything in `src/`, so another platform there has to be left out of its build.
 
 ## Verification
 

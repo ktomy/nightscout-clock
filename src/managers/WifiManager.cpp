@@ -20,6 +20,17 @@ namespace {
 // Scan results older than this are discarded instead of being returned to the page
 constexpr uint32_t SCAN_RESULTS_TTL_MS = 30 * 1000;
 
+bool waitUntilConnected() {
+    const uint32_t startTime = System::millis();
+    while (!Wifi::isConnected()) {
+        System::delay(300);
+        if (System::millis() - startTime > WIFI_CONNECT_TIMEOUT) {
+            return Wifi::isConnected();
+        }
+    }
+    return true;
+}
+
 bool tryConnectToWiFi(
     const std::string& wifi_type, const std::string& ssid, const std::string& username,
     const std::string& password) {
@@ -49,20 +60,18 @@ bool tryConnectToWiFi(
         Wifi::join(ssid, password);
     }
 
-    const uint32_t startTime = System::millis();
-    while (!Wifi::isConnected()) {
-        System::delay(300);
-        // If no connection after a while go in Access Point mode
-        if (System::millis() - startTime > WIFI_CONNECT_TIMEOUT) {
-            return Wifi::isConnected();
-        }
-    }
-    return true;
+    return waitUntilConnected();
 }
 }  // namespace
 
 void WifiManager_::setup() {
-    Wifi::setHostname(getHostname());
+    const std::string hostname = getHostname();
+    if (Wifi::isManagedBySystem()) {
+        waitUntilConnected();
+        followSystem();
+        return;
+    }
+    Wifi::setHostname(hostname);
 
     myIP = join(true);
     DEBUG_PRINTF("My IP: %s", myIP.c_str());
@@ -73,7 +82,22 @@ void WifiManager_::setup() {
     }
 }
 
+// The system can join a network at any time, and move to another one.
+void WifiManager_::followSystem() {
+    if (!Wifi::isConnected()) {
+        return;
+    }
+    myIP = Wifi::localAddress();
+    if (!isConnected) {
+        isConnected = true;
+        Wifi::startInternetCheck();
+    }
+}
+
 void WifiManager_::stop() {
+    if (Wifi::isManagedBySystem()) {
+        return;
+    }
     if (isInAPMode) {
         Wifi::stopSetupNetwork();
     }
@@ -81,7 +105,9 @@ void WifiManager_::stop() {
 }
 
 void WifiManager_::tick() {
-    if (isInAPMode) {
+    if (Wifi::isManagedBySystem()) {
+        followSystem();
+    } else if (isInAPMode) {
         Wifi::serveSetupNetwork();
     } else {
         keepConnected();
@@ -143,11 +169,14 @@ std::string WifiManager_::join(bool allowAPMode) {
 // When we cannot get BG for some time, we want to reconnect to wifi. This only runs once the clock has
 // connected since start-up, so it never falls back to the setup access point.
 void WifiManager_::reconnect() {
+    failedAttempts = 0;
+    if (Wifi::isManagedBySystem()) {
+        return;
+    }
     DEBUG_PRINTLN("Reconnecting to WiFi...");
     Wifi::disconnect();
     System::delay(1000);
     myIP = join(false);
-    failedAttempts = 0;
 }
 
 // The WiFi library reconnects by itself only after some disconnect reasons. When the access points
@@ -219,6 +248,9 @@ void WifiManager_::roamIfWeak() {
 }
 
 WifiManager_::ScanAnswer WifiManager_::scanForNetworks(std::vector<Wifi::Network>& networks) {
+    if (Wifi::isManagedBySystem()) {
+        return ScanAnswer::FAILED;
+    }
     const Wifi::ScanState state = Wifi::scanState();
     if (state == Wifi::ScanState::RUNNING) {
         return ScanAnswer::RUNNING;

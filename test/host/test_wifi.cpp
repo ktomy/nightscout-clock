@@ -61,6 +61,48 @@ TEST(wifiOpensTheSetupNetworkWhenItCannotJoin) {
     CHECK_EQUAL(Host::wifi.count("disconnect"), disconnects + 1);
 }
 
+TEST(wifiOfTheSystemIsLeftAlone) {
+    Host::internet.answer = [](const auto&) {
+        return json("[" + nightscoutEntry(120, "Flat", 10) + "]");
+    };
+    save(R"({"data_source": "nightscout", "nightscout_url": "https://ns.example/", "ssid": ""})");
+    Host::wifi.managedBySystem = true;
+    Host::wifi.around = {{"home", "secret", -80, 1}, {"home", "secret", -50, 2}};
+    Wifi::join("home", "secret");
+    Host::wifi.calls.clear();
+    App::setup();
+    CHECK_EQUAL(WifiManager.myIP, "192.168.1.50");
+    run(3000);
+    CHECK_EQUAL(newest(), "120 FLAT");
+
+    // Neither many failed requests nor a lost network make the clock touch it.
+    Host::internet.answer = [](const auto&) { return json("", -1); };
+    run(15 * 60000, 100);
+    Host::loseWifi();
+    run(15 * 60000, 100);
+    CHECK(Host::wifi.calls.empty());
+    CHECK(!WifiManager.isInAPMode);
+}
+
+TEST(wifiOfTheSystemCanComeLater) {
+    Host::internet.answer = [](const auto&) {
+        return json("[" + nightscoutEntry(120, "Flat", 10) + "]");
+    };
+    save(R"({"data_source": "nightscout", "nightscout_url": "https://ns.example/", "ssid": ""})");
+    Host::wifi.managedBySystem = true;
+    App::setup();
+    run(120000);
+    CHECK(!Host::wifi.setupNetwork);
+    CHECK(!WifiManager.isConnected);
+    CHECK_EQUAL(Host::get("/api/wifi/scan").status, 503);
+    Host::wifi.around = {{"home", "secret"}};
+    Wifi::join("home", "secret");
+    run(5000);
+    CHECK_EQUAL(WifiManager.myIP, "192.168.1.50");
+    CHECK_EQUAL(newest(), "120 FLAT");
+    CHECK_CONTAINS(Host::get("/api/status").body, "\"isConnected\": true, \"hasInternet\": true");
+}
+
 TEST(wifiIsAskedForAgainEvery30Seconds) {
     start(SETTINGS);
     run(3000);

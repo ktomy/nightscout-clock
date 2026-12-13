@@ -50,6 +50,8 @@ std::vector<Wifi::Network> readScanResults(int count) {
 }
 }  // namespace
 
+bool Wifi::isManagedBySystem() { return false; }
+
 void Wifi::setHostname(const std::string& hostname) { WiFi.setHostname(hostname.c_str()); }
 
 void Wifi::startStation() {

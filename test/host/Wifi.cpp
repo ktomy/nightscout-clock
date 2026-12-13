@@ -89,6 +89,7 @@ void Host::loseWifi() {
     joining = false;
 }
 
+bool Wifi::isManagedBySystem() { return wifi.managedBySystem; }
 void Wifi::setHostname(const std::string& hostname) { wifi.hostname = hostname; }
 void Wifi::startStation() {
     wifi.calls.push_back("station");

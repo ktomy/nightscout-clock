@@ -15,6 +15,11 @@ struct Network {
     bool open = false;
 };
 
+// Whether the system the clock runs on chooses, joins and keeps the networks by itself. The clock then
+// only asks whether it is connected, and for its address; it never joins or leaves a network, scans for
+// another access point, or opens the setup network.
+bool isManagedBySystem();
+
 void setHostname(const std::string& hostname);
 // Prepares for joining networks, and leaves setup mode. A network can have several access points with
 // the same name: joining picks the strongest one, not the first one found.

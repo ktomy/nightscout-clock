@@ -8,7 +8,8 @@
 #include "platform/Wifi.h"
 
 // Keeps the clock on a WiFi network: joins the configured ones, opens the setup network when there is
-// none to join, and reconnects.
+// none to join, and reconnects. Where the system does that by itself (Wifi::isManagedBySystem), it only
+// follows the system's connection.
 class WifiManager_ {
 private:
     WifiManager_() = default;
@@ -20,6 +21,7 @@ private:
 
     // Returns the clock's address.
     std::string join(bool allowAPMode);
+    void followSystem();
     void keepConnected();
     void roamIfWeak();
     std::string getHostname();
@@ -31,7 +33,7 @@ public:
     void stop();
     void reconnect();
 
-    // Whether the clock joined a network when it started. It stays true while that network is lost:
+    // Whether the clock has joined a network since it started. It stays true while that network is lost:
     // Wifi::isConnected() tells whether the clock is on it now.
     bool isConnected = false;
     bool isInAPMode = false;
