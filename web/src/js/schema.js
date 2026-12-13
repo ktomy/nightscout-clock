@@ -254,7 +254,7 @@ const SOURCE_STATUS_TEXT = {
     account_failed: "Can't read account", no_patients: "No one followed",
 }
 
-/** mg/dl per mmol/l, the factor Nightscout uses. Keep it equal to MGDL_PER_MMOL in src/GlucoseUnits.h. */
+/** mg/dl per mmol/l, the factor Nightscout uses. Keep it equal to MGDL_PER_MMOL in src/readings/GlucoseUnits.h. */
 const MGDL_PER_MMOL = 18.01559
 /**
  * ---------- units ----------
@@ -801,7 +801,7 @@ function firmwareOffer(current, currentIsDebug, published) {
 }
 
 // Every firmware that can be installed from this page carries this text, followed by
-// "<version>:<release|debug>" (src/FirmwareUpdateManager.cpp). The clock checks it too.
+// "<version>:<release|debug>" (src/managers/FirmwareUpdateManager.cpp). The clock checks it too.
 const FIRMWARE_MARKER = "NSCLOCK-OTA-1:"
 
 /**

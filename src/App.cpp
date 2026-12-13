@@ -2,21 +2,21 @@
 
 #include <string>
 
-#include "BGAlarmManager.h"
-#include "BGDisplayManager.h"
-#include "BGSourceManager.h"
-#include "DisplayManager.h"
-#include "FirmwareUpdateManager.h"
-#include "PeripheryManager.h"
-#include "ServerManager.h"
-#include "SettingsManager.h"
 #include "globals.h"
-#include "improv_consume.h"
+#include "managers/BGAlarmManager.h"
+#include "managers/BGDisplayManager.h"
+#include "managers/BGSourceManager.h"
+#include "managers/DisplayManager.h"
+#include "managers/FirmwareUpdateManager.h"
+#include "managers/PeripheryManager.h"
+#include "managers/ServerManager.h"
+#include "managers/SettingsManager.h"
 #include "platform/Memory.h"
 #include "platform/System.h"
+#include "serial/improv_consume.h"
 
 #ifdef WOKWI
-#include "WokwiConsole.h"
+#include "serial/WokwiConsole.h"
 #endif
 
 namespace {

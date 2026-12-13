@@ -1,7 +1,7 @@
 #ifndef PLATFORM_SPEAKER_H
 #define PLATFORM_SPEAKER_H
 
-#include "Rtttl.h"
+#include "utilities/Rtttl.h"
 
 namespace Speaker {
 void setup();

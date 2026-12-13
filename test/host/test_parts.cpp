@@ -1,16 +1,16 @@
 // The small parts that need neither the managers nor a running clock.
-#include "ButtonPress.h"
-#include "Canvas.h"
-#include "Crc32.h"
 #include "Host.h"
-#include "LogBuffer.h"
-#include "Numbers.h"
-#include "Photocell.h"
-#include "Rtttl.h"
-#include "Sha.h"
 #include "Test.h"
-#include "Text.h"
-#include "Url.h"
+#include "managers/ButtonPress.h"
+#include "managers/Photocell.h"
+#include "utilities/Canvas.h"
+#include "utilities/Crc32.h"
+#include "utilities/LogBuffer.h"
+#include "utilities/Numbers.h"
+#include "utilities/Rtttl.h"
+#include "utilities/Sha.h"
+#include "utilities/Text.h"
+#include "utilities/Url.h"
 
 TEST(partsHashes) {
     // printf abc | sha1sum, sha256sum, and gzip's CRC

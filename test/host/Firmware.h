@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "BGSource.h"
 #include "Host.h"
 #include "Test.h"
+#include "sources/BGSource.h"
 
 // What tests of the running firmware have in common.
 namespace Firmware {

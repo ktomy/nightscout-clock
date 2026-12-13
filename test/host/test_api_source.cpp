@@ -1,5 +1,5 @@
-#include "BGDisplayManager.h"
 #include "Firmware.h"
+#include "managers/BGDisplayManager.h"
 
 using namespace Firmware;
 

@@ -4,8 +4,8 @@
 #include <stdexcept>
 
 #include "Host.h"
-#include "Url.h"
 #include "platform/HttpClient.h"
+#include "utilities/Url.h"
 
 namespace Host {
 Internet internet;

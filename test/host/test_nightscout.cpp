@@ -1,8 +1,8 @@
 #include <algorithm>
 
-#include "BGSourceManager.h"
 #include "Firmware.h"
-#include "ServerManager.h"
+#include "managers/BGSourceManager.h"
+#include "managers/ServerManager.h"
 
 using namespace Firmware;
 

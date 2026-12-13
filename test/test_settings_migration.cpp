@@ -6,8 +6,8 @@
 #include <cassert>
 #include <cstdio>
 
-#include "SettingsMigration.h"
-#include "SettingsOverlay.h"
+#include "settings/SettingsMigration.h"
+#include "settings/SettingsOverlay.h"
 
 // "new_face" stands for a face added after version 0.
 static const char* FACTORY = R"({"default_face": "big_text", "faces": {

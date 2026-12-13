@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <string>
 
-#include "NightscoutProperties.h"
+#include "sources/NightscoutProperties.h"
 
 static const unsigned long long NOW = 1800000000ULL;
 

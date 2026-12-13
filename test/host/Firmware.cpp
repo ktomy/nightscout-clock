@@ -1,8 +1,8 @@
 #include "Firmware.h"
 
 #include "App.h"
-#include "BGSourceManager.h"
-#include "SettingsOverlay.h"
+#include "managers/BGSourceManager.h"
+#include "settings/SettingsOverlay.h"
 
 void Firmware::save(const std::string& settings) {
     Host::wifi.around = {{"home", "secret"}};

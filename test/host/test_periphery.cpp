@@ -1,7 +1,7 @@
 // The buttons, the light sensor and the battery.
-#include "BGDisplayManager.h"
 #include "Firmware.h"
 #include "globals.h"
+#include "managers/BGDisplayManager.h"
 
 using namespace Firmware;
 

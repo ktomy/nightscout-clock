@@ -107,8 +107,10 @@ if (!jsonDir || !fs.existsSync(path.join(jsonDir, "ArduinoJson.h"))) {
 }
 
 const src = path.join(ROOT, "src");
-const DISPLAY = /^(BGDisplayFace.*|Settings.*|BGDisplayManager|BGAlarmManager|DisplayManager|PeripheryManager|Canvas|Rtttl|Text|globals)\.cpp$/;
-const units = [...list(src, f => DISPLAY.test(f)), ...list(HERE, f => f.endsWith(".cpp"))];
+const DISPLAY = ["managers/BGDisplayManager", "managers/BGAlarmManager", "managers/DisplayManager", "managers/PeripheryManager",
+    "managers/SettingsManager", "utilities/Canvas", "utilities/Rtttl", "utilities/Text", "globals"];
+const units = [...["faces", "settings"].map(d => path.join(src, d)), HERE].flatMap(d => list(d, f => f.endsWith(".cpp")))
+    .concat(DISPLAY.map(f => path.join(src, `${f}.cpp`)));
 const includeDirs = [src, HERE, path.join(ROOT, "lib", "Fonts"), jsonDir];
 
 // Skip the compile when the inputs and the compiler are the ones the current file was built from.

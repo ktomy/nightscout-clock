@@ -2,7 +2,7 @@
 
 Wokwi cannot take screenshots of its NeoPixel canvas, so the firmware built by
 scripts/wokwi.sh prints the 32x8 LED colors as a "WOKWI_SCREEN <hex>" line when
-it receives the "screen" serial command (see src/WokwiConsole.h). Scenarios
+it receives the "screen" serial command (see src/serial/WokwiConsole.h). Scenarios
 send that command; this script saves every dump in the log as a PNG and can
 print it as text.
 

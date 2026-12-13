@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
-#include "Log.h"
 #include "enums.h"
+#include "utilities/Log.h"
 
 #define VERSION "1.5.1"
 

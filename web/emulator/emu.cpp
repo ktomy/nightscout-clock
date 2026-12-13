@@ -7,11 +7,11 @@
 #include <cmath>
 #include <string>
 
-#include "BGAlarmManager.h"
-#include "BGDisplayManager.h"
-#include "DisplayManager.h"
-#include "PeripheryManager.h"
-#include "SettingsManager.h"
+#include "managers/BGAlarmManager.h"
+#include "managers/BGDisplayManager.h"
+#include "managers/DisplayManager.h"
+#include "managers/PeripheryManager.h"
+#include "managers/SettingsManager.h"
 #include "globals.h"
 #include "platform.h"
 #include "platform/ConfigStore.h"

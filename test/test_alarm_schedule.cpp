@@ -4,7 +4,7 @@
 #include <cassert>
 #include <cstdio>
 
-#include "BGAlarmSchedule.h"
+#include "managers/BGAlarmSchedule.h"
 
 // The alerts as BGAlarmManager numbers them when all three are on.
 static const int URGENT_LOW = 0;

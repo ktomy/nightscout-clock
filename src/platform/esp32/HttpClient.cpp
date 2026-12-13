@@ -5,7 +5,7 @@
 
 #include <new>
 
-#include "Url.h"
+#include "utilities/Url.h"
 
 namespace {
 // Collects what HTTPClient writes. It stops taking more when memory runs out, which ends the transfer.

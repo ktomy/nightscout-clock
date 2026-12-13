@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <string>
 
-#include "BrightnessValue.h"
+#include "managers/BrightnessValue.h"
 
 static void roundTrip(const std::string& name) {
     BrightnessValue value;

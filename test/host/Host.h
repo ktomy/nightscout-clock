@@ -7,12 +7,12 @@
 #include <string>
 #include <vector>
 
-#include "Canvas.h"
-#include "Rtttl.h"
 #include "platform/Buttons.h"
 #include "platform/FirmwareSlots.h"
 #include "platform/WebServer.h"
 #include "platform/Wifi.h"
+#include "utilities/Canvas.h"
+#include "utilities/Rtttl.h"
 
 // The platform the tests run the firmware on: a clock in memory. src/platform/*.h is how the firmware
 // uses it, and this is how a test sets it up and looks at what the firmware did.

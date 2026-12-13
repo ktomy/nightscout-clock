@@ -1,9 +1,9 @@
 // The web server's routes that belong to no data source.
-#include "BGDisplayManager.h"
-#include "DisplayManager.h"
 #include "Firmware.h"
-#include "SettingsManager.h"
 #include "globals.h"
+#include "managers/BGDisplayManager.h"
+#include "managers/DisplayManager.h"
+#include "managers/SettingsManager.h"
 
 using namespace Firmware;
 

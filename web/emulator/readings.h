@@ -2,7 +2,7 @@
 #ifndef PREVIEW_READINGS_H
 #define PREVIEW_READINGS_H
 
-#include "BGSource.h"
+#include "sources/BGSource.h"
 
 extern GlucoseReadings previewReadings;
 

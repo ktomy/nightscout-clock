@@ -1,6 +1,6 @@
-#include "CareLinkText.h"
 #include "Firmware.h"
-#include "Sha.h"
+#include "sources/CareLinkText.h"
+#include "utilities/Sha.h"
 
 using namespace Firmware;
 

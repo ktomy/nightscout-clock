@@ -2,7 +2,7 @@
 
 #define Enums_h
 
-#include "GlucoseBands.h"
+#include "readings/GlucoseBands.h"
 
 enum class BG_UNIT : uint8_t {
     MGDL = 0,

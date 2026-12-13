@@ -1,6 +1,6 @@
 #include "Firmware.h"
-#include "ServerManager.h"
-#include "SettingsManager.h"
+#include "managers/ServerManager.h"
+#include "managers/SettingsManager.h"
 
 using namespace Firmware;
 

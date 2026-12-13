@@ -1,8 +1,8 @@
 // Installing firmware from the settings page, and going back.
 #include "App.h"
 #include "Firmware.h"
-#include "FirmwareUpdateManager.h"
 #include "globals.h"
+#include "managers/FirmwareUpdateManager.h"
 
 using namespace Firmware;
 

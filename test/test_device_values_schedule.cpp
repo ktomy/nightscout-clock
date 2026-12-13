@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstdio>
 
-#include "DeviceValuesSchedule.h"
+#include "sources/DeviceValuesSchedule.h"
 
 static const unsigned long long NOW = 1800000000ULL;
 static const unsigned long long INTERVAL = DeviceValuesSchedule::INTERVAL_SECONDS;

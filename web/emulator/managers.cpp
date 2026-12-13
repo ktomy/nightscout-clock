@@ -2,10 +2,10 @@
 // data sources and firmware updates.
 #include <string>
 
-#include "BGSourceManager.h"
-#include "FirmwareUpdateManager.h"
-#include "ServerManager.h"
-#include "improv_consume.h"
+#include "managers/BGSourceManager.h"
+#include "managers/FirmwareUpdateManager.h"
+#include "managers/ServerManager.h"
+#include "serial/improv_consume.h"
 #include "platform/System.h"
 #include "readings.h"
 

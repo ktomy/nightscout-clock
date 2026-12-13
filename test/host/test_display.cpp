@@ -13,14 +13,14 @@
 #include <fstream>
 #include <map>
 
-#include "BGAlarmManager.h"
-#include "BGDisplayManager.h"
-#include "BGSourceManager.h"
-#include "DisplayManager.h"
 #include "Firmware.h"
-#include "PeripheryManager.h"
-#include "SettingsManager.h"
 #include "globals.h"
+#include "managers/BGAlarmManager.h"
+#include "managers/BGDisplayManager.h"
+#include "managers/BGSourceManager.h"
+#include "managers/DisplayManager.h"
+#include "managers/PeripheryManager.h"
+#include "managers/SettingsManager.h"
 #include "platform/System.h"
 
 namespace {

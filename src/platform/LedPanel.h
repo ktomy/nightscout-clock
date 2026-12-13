@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "Canvas.h"
+#include "utilities/Canvas.h"
 
 // The display itself. It is given finished frames; how the LEDs are wired is its own business.
 namespace LedPanel {

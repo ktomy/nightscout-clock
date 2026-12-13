@@ -1,6 +1,6 @@
 // When the alarms sound, and what snoozes them.
-#include "BGDisplayManager.h"
 #include "Firmware.h"
+#include "managers/BGDisplayManager.h"
 
 using namespace Firmware;
 

@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 
-#include "CareLinkReadingsTail.h"
+#include "sources/CareLinkReadingsTail.h"
 
 static std::string pass(const std::string& in, size_t keep) {
     CareLinkReadingsTail tail(keep);

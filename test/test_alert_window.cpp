@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <vector>
 
-#include "SettingsAlertWindow.h"
+#include "settings/SettingsAlertWindow.h"
 
 enum { SUN, MON, TUE, WED, THU, FRI, SAT };
 

@@ -57,7 +57,7 @@ for test_file in "$TEST_DIR"/test_*.cpp; do
     fi
 done
 
-# The whole portable firmware on the platform in test/host/.
+# The whole portable firmware on the platform in test/host/. src/*/ does not reach src/platform/esp32/.
 build_firmware_tests() {
     local checks=(-O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined)
     if [[ $mode == --coverage || $mode == --missing ]]; then
@@ -69,7 +69,7 @@ build_firmware_tests() {
         -isystem "$arduinojson")
     mkdir "$BUILD_DIR/firmware"
     # shellcheck disable=SC2016  # expanded by the inner shell
-    printf '%s\0' "$PROJECT_DIR"/src/*.cpp "$PROJECT_DIR"/lib/Improv/*.cpp "$TEST_DIR"/host/*.cpp |
+    printf '%s\0' "$PROJECT_DIR"/src/{,*/}*.cpp "$PROJECT_DIR"/lib/Improv/*.cpp "$TEST_DIR"/host/*.cpp |
         xargs -0 -n 1 -P "$(getconf _NPROCESSORS_ONLN)" bash -c \
             'dir=$0; file=${!#}; set -- "${@:1:$#-1}"; g++ "$@" -c "$file" -o "$dir/$(basename "$(dirname "$file")")-$(basename "$file").o"' \
             "$BUILD_DIR/firmware" "${flags[@]}" &&

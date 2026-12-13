@@ -1,10 +1,10 @@
 // Setting up the WiFi from the web installer, over USB.
 #include "App.h"
 #include "Firmware.h"
-#include "ImprovPacket.h"
-#include "ServerManager.h"
 #include "globals.h"
 #include "improv.h"
+#include "managers/ServerManager.h"
+#include "serial/ImprovPacket.h"
 
 using namespace Firmware;
 

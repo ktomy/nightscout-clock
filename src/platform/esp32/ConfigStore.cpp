@@ -7,8 +7,8 @@
 #include <new>
 
 #include "EmbeddedFile.h"
-#include "SettingsOverlay.h"
 #include "globals.h"
+#include "settings/SettingsOverlay.h"
 
 DECLARE_EMBEDDED_FILE(configInitial, data_config_initial_json)
 #ifdef WOKWI

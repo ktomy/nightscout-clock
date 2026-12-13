@@ -1,8 +1,8 @@
 // Joining, keeping and leaving WiFi networks.
 #include "App.h"
 #include "Firmware.h"
-#include "ServerManager.h"
-#include "SettingsManager.h"
+#include "managers/ServerManager.h"
+#include "managers/SettingsManager.h"
 
 using namespace Firmware;
 

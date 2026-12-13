@@ -10,7 +10,6 @@
 #include <sstream>
 #include <stdexcept>
 
-#include "SettingsOverlay.h"
 #include "platform/ConfigStore.h"
 #include "platform/Console.h"
 #include "platform/EmbeddedFiles.h"
@@ -19,6 +18,7 @@
 #include "platform/Sensors.h"
 #include "platform/Speaker.h"
 #include "platform/System.h"
+#include "settings/SettingsOverlay.h"
 
 namespace Host {
 Clock hostClock;

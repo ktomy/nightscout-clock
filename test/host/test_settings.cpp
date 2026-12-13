@@ -1,7 +1,7 @@
 // Loading, saving and resetting the settings.
 #include "App.h"
 #include "Firmware.h"
-#include "SettingsManager.h"
+#include "managers/SettingsManager.h"
 
 using namespace Firmware;
 

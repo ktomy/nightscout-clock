@@ -5,7 +5,7 @@
 #include <list>
 #include <vector>
 
-#include "GlucoseReadingBuffer.h"
+#include "readings/GlucoseReadingBuffer.h"
 
 struct Reading {
     int sgv;
