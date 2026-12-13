@@ -10,6 +10,7 @@
 #include "GlucoseUnits.h"
 #include "ServerManager.h"
 #include "SettingsManager.h"
+#include "Url.h"
 
 #define MEDTRUM_LOGIN_URL "https://easyview.medtrum.eu/mobile/ajax/login"
 #define MEDTRUM_MONITOR_URL "https://easyview.medtrum.eu/mobile/ajax/monitor?flag=monitor_list"
@@ -37,8 +38,8 @@ bool BGSourceMedtrum::login() {
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");
     client->addHeader("User-Agent", "okhttp/3.5.0");
     client->addHeader("Content-Type", "application/x-www-form-urlencoded");
-    std::string body =
-        "apptype=Follow&user_name=" + email + "&password=" + password + "&platform=google&user_type=M";
+    std::string body = "apptype=Follow&user_name=" + Url::encode(email) +
+                       "&password=" + Url::encode(password) + "&platform=google&user_type=M";
 
     client->collectHeader("Set-Cookie");
 
@@ -206,8 +207,8 @@ std::list<GlucoseReading> BGSourceMedtrum::getHistory(
     char st[32], et[32];
     strftime(st, sizeof(st), "%Y-%m-%d%%20%H:%M:%S", gmtime(&from));
     strftime(et, sizeof(et), "%Y-%m-%d%%20%H:%M:%S", gmtime(&to));
-    std::string url =
-        std::string(MEDTRUM_HISTORY_URL) + "&st=" + st + "&et=" + et + "&user_name=" + username;
+    std::string url = std::string(MEDTRUM_HISTORY_URL) + "&st=" + st + "&et=" + et +
+                      "&user_name=" + Url::encode(username);
     client->begin(url);
     client->addHeader("DevInfo", "Android 12;Xiamoi vayu;Android 12");
     client->addHeader("AppTag", "v=1.2.70(112);n=eyfo;p=android");

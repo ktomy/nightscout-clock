@@ -13,6 +13,7 @@ struct Service {
     bool sessionEnded = false;
     bool historyFails = false;
     std::string loginBody;
+    std::string historyUrl;
 } service;
 
 Host::HttpAnswer server(const Host::HttpCall& call) {
@@ -40,6 +41,7 @@ Host::HttpAnswer server(const Host::HttpCall& call) {
     }
     if (path.rfind("/mobile/ajax/download?flag=sg&st=", 0) == 0) {
         service.histories++;
+        service.historyUrl = call.url;
         if (service.historyFails) {
             return json("", 500);
         }
@@ -100,4 +102,17 @@ TEST(medtrumAsksAgainForAHistoryThatFailed) {
     service.historyFails = false;
     run(200000);
     CHECK(readingsCount() >= 4);
+}
+
+TEST(medtrumEncodesWhatItSends) {
+    Host::internet.answer = server;
+    start(
+        R"({"data_source": "medtrum", "medtrum_email": "me+clock@example.com",
+            "medtrum_password": "a&b=c d%"})");
+    run(5000);
+    CHECK_EQUAL(
+        service.loginBody,
+        "apptype=Follow&user_name=me%2Bclock%40example.com&password=a%26b%3Dc%20d%25"
+        "&platform=google&user_type=M");
+    CHECK_CONTAINS(service.historyUrl, "&user_name=jane%40example.com");
 }
