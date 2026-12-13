@@ -1,8 +1,9 @@
 // Builds data/clockemu.js.gz, the settings page's clock preview and the face simulator: the firmware's
 // display code from src/ compiled to WebAssembly with Emscripten, on the platform in this folder. PlatformIO runs it before every firmware build (scripts/build_web.py); it skips the
-// compile when none of its inputs changed since the last build.
+// compile when none of its inputs changed since the last build. With --clock tc002, it builds
+// data/tc002/clockemu.js.gz with the faces for that clock's display.
 //
-//   node web/emulator/build.mjs [--json <ArduinoJson src dir>]
+//   node web/emulator/build.mjs [--clock tc002] [--json <ArduinoJson src dir>]
 //   node web/emulator/build.mjs --emsdk-version
 //
 // Needs Emscripten EMSDK_VERSION: emcc on PATH, or the emsdk folder in EMSDK or ~/emsdk. ArduinoJson
@@ -14,13 +15,17 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { chosenClock } from "../clocks.mjs";
 
 const EMSDK_VERSION = "6.0.9";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
-const OUT = path.join(ROOT, ".pio", "emulator");
-const TARGET = path.join(ROOT, "data", "clockemu.js.gz");
+const { id: CLOCK_ID, clock, outDir } = chosenClock(path.join(ROOT, "data"));
+const DISPLAY_SIZE = `${clock.width}x${clock.height}`;
+const OUT = path.join(ROOT, ".pio", CLOCK_ID === "tc001" ? "emulator" : `emulator-${CLOCK_ID}`);
+const TARGET = path.join(outDir, "clockemu.js.gz");
+const TARGET_NAME = path.relative(ROOT, TARGET);
 const WINDOWS = process.platform === "win32";
 
 /**
@@ -109,15 +114,16 @@ if (!jsonDir || !fs.existsSync(path.join(jsonDir, "ArduinoJson.h"))) {
 const src = path.join(ROOT, "src");
 const DISPLAY = ["managers/BGDisplayManager", "managers/BGAlarmManager", "managers/DisplayManager", "managers/PeripheryManager",
     "managers/SettingsManager", "utilities/Canvas", "utilities/Rtttl", "utilities/Text", "globals"];
-const units = [...["faces", "faces/32x8", "settings"].map(d => path.join(src, d)), HERE].flatMap(d => list(d, f => f.endsWith(".cpp")))
-    .concat(DISPLAY.map(f => path.join(src, `${f}.cpp`)));
+const FONTS = list(path.join(src, "fonts"), f => f.endsWith(".cpp"));
+const units = [...["faces", `faces/${DISPLAY_SIZE}`, "settings"].map(d => path.join(src, d)), HERE].flatMap(d => list(d, f => f.endsWith(".cpp")))
+    .concat(FONTS, DISPLAY.map(f => path.join(src, `${f}.cpp`)));
 const includeDirs = [src, HERE, jsonDir];
 
 // Skip the compile when the inputs and the compiler are the ones the current file was built from.
 const { emcc, emxx, env } = findEmscripten();
 const version = spawnSync(emcc, ["--version"], { env, shell: WINDOWS, encoding: "utf8" }).stdout || "";
 if (!version.includes(` ${EMSDK_VERSION} `)) fail(`Emscripten ${EMSDK_VERSION} is required; ${emcc} is a different version.`);
-const hash = crypto.createHash("sha256").update(EMSDK_VERSION);
+const hash = crypto.createHash("sha256").update(EMSDK_VERSION).update(DISPLAY_SIZE);
 const headers = includeDirs.flatMap(d => fs.readdirSync(d, { recursive: true }).map(f => path.join(d, f)))
     .filter(f => /\.(h|hpp)$/.test(f));
 for (const file of [fileURLToPath(import.meta.url), ...units, ...headers].sort()) {
@@ -126,15 +132,15 @@ for (const file of [fileURLToPath(import.meta.url), ...units, ...headers].sort()
 const stamp = hash.digest("hex");
 const stampFile = path.join(OUT, "inputs.sha256");
 if (fs.existsSync(TARGET) && fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8") === stamp) {
-    console.log("data/clockemu.js.gz is up to date");
+    console.log(`${TARGET_NAME} is up to date`);
     process.exit(0);
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-console.log("Building the clock preview (data/clockemu.js.gz)...");
-const flags = ["-std=c++17", "-Oz", "-w", ...includeDirs.map(d => `-I${d}`)];
+console.log(`Building the clock preview (${TARGET_NAME})...`);
+const flags = ["-std=c++17", "-Oz", "-w", `-DMATRIX_WIDTH=${clock.width}`, `-DMATRIX_HEIGHT=${clock.height}`, ...includeDirs.map(d => `-I${d}`)];
 const objects = units.map(f => path.join(OUT, path.basename(f).replace(/\.cpp$/, ".o")));
 try {
     await parallel(units.map((file, i) => () => run(emxx, [...flags, "-c", file, "-o", objects[i]], env)), os.cpus().length);
@@ -149,6 +155,7 @@ try {
 // Gzipped like web/build.mjs does, so every platform writes the same bytes.
 const out = zlib.gzipSync(fs.readFileSync(path.join(OUT, "clockemu.js")), { level: 9 });
 out[9] = 255;
+fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(TARGET, out);
 fs.writeFileSync(stampFile, stamp);
-console.log(`data/clockemu.js.gz ${out.length} B`);
+console.log(`${TARGET_NAME} ${out.length} B`);

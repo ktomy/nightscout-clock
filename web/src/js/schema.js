@@ -65,6 +65,8 @@
  * @property {string} defaultMelody Default RTTTL sound.
  */
 
+// The clock this page is for comes as the constant CLOCK, one of those in web/clocks.mjs.
+
 // Stable IDs must match FaceSet::create(); array order controls UI display order.
 const FACES = [
     { id: "simple", name: "Simple", about: "Value, trend arrow and age bars" },
@@ -213,8 +215,10 @@ const NO_DATA_SNOOZES = [[10, "10 minutes"], [20, "20 minutes"], [30, "30 minute
 const NO_DATA_MINUTES = [[10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 hour"]]
 const REPEATS = [[60, "1 minute"], [120, "2 minutes"], [300, "5 minutes"], [600, "10 minutes"], [900, "15 minutes"], [1200, "20 minutes"], [1800, "30 minutes"]]
 const WIFI_TYPES = [["wpa_psk", "WPA-PSK"], ["wpa_eap", "WPA-EAP"]]
-const BRIGHTNESS_MODES = [["auto_linear", "Auto: balanced", 100], ["auto_dimmed", "Auto: for darker rooms", 101],
+const BRIGHTNESS_MODES = [...(CLOCK.lightSensor ? [["auto_linear", "Auto: balanced", 100], ["auto_dimmed", "Auto: for darker rooms", 101]] : []),
     ["red", "Red", 102], ["manual", "Manual", null]]
+// The highest manual level. The knob reaches one more than the page has ever offered on clocks without it.
+const MANUAL_LEVELS = CLOCK.knob ? 11 : 10
 // Mon..Sun as the firmware numbers them (Sunday = 0).
 const DAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]]
 
@@ -647,7 +651,7 @@ const KEY_OPTIONS = {
     "faces.unicorn.mane": MANE_MODES, "faces.unicorn.speed": ANIMATION_SPEEDS, "faces.unicorn.flow": MANE_FLOWS,
     "faces.race_car.speed": ANIMATION_SPEEDS, "faces.dragon.speed": ANIMATION_SPEEDS,
     "faces.simple_dark.value_color": DARK_VALUE_COLORS, "faces.big_text_dark.value_color": DARK_VALUE_COLORS, "faces.big_text_dark.age_dots": AGE_DOTS,
-    brightness_level: [...Array.from({ length: 10 }, (_, i) => [i + 1]), ...BRIGHTNESS_MODES.filter(m => m[2] != null).map(m => [m[2]])],
+    brightness_level: [...Array.from({ length: MANUAL_LEVELS }, (_, i) => [i + 1]), ...BRIGHTNESS_MODES.filter(m => m[2] != null).map(m => [m[2]])],
     ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_snooze_interval`, a.snoozes])),
     ...Object.fromEntries(ALARMS.filter(a => a.minutes).map(a => [alarmValueKey(a), a.minutes])),
     ...Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_repeat_interval_seconds`, REPEATS])),
@@ -800,9 +804,9 @@ function firmwareOffer(current, currentIsDebug, published) {
     return { type: "ahead", version: published[kinds[0]] }
 }
 
-// Every firmware that can be installed from this page carries this text, followed by
+// Every firmware for this clock that can be installed from this page carries this text, followed by
 // "<version>:<release|debug>" (src/managers/FirmwareUpdateManager.cpp). The clock checks it too.
-const FIRMWARE_MARKER = "NSCLOCK-OTA-1:"
+const FIRMWARE_MARKER = `NSCLOCK-${CLOCK.firmwareFamily}-1:`
 
 /**
  * Find the version and kind a firmware file names, so a wrong file is refused before the clock stops.

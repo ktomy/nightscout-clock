@@ -18,9 +18,13 @@
 #endif
 
 // Every firmware that can be installed over the air carries this text, so an upload without it is not
-// one: a random file, or an NSClock version from before updates, which expects another flash layout.
+// one: a random file, one for another clock, or an NSClock version from before updates, which expects
+// another flash layout.
 // It also names the version and kind, which is how the clock knows what its other slot holds.
-#define MARKER_PREFIX "NSCLOCK-OTA-1:"
+#ifndef FIRMWARE_FAMILY
+#define FIRMWARE_FAMILY "OTA"  // the Ulanzi TC001's, from when there was no other
+#endif
+#define MARKER_PREFIX "NSCLOCK-" FIRMWARE_FAMILY "-1:"
 const char firmwareMarker[] __attribute__((used)) = MARKER_PREFIX VERSION ":" FIRMWARE_KIND;
 // The prefix as a literal only inside sizeof, so the marker is its only copy in the firmware.
 static constexpr size_t MARKER_PREFIX_LENGTH = sizeof(MARKER_PREFIX) - 1;

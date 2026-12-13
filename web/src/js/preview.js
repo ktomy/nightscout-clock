@@ -3,7 +3,7 @@
 // the preview works in setup mode and costs the clock nothing after the one download.
 
 const preview = (() => {
-    const W = 32, H = 8
+    const W = CLOCK.width, H = CLOCK.height
     // PeripheryManager's buttons, as web/emulator/emu.cpp numbers them.
     const BUTTON = { LEFT: 0, SELECT: 1, RIGHT: 2 }
     const events = emitter()
