@@ -61,9 +61,12 @@ struct Panel {
 extern Panel panel;
 
 extern bool buttonDown[3];
+// Turned and not yet noticed by the firmware; clockwise is positive.
+extern int knobSteps;
 
 struct SensorValues {
     bool works = true;
+    bool hasLight = true;
     uint8_t batteryPercent = 90;
     uint16_t light = 512;
     float temperature = 21.5f;

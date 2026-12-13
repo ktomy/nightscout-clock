@@ -22,6 +22,8 @@ bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
     return true;
 }
 
+bool Sensors::hasLightSensor() { return true; }
+
 bool Sensors::readLight(uint16_t& raw) {
     raw = analogRead(LIGHT_PIN);
     return true;

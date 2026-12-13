@@ -174,6 +174,10 @@ void PeripheryManager_::tick() {
     leftButtonEvent(leftButton.update(Buttons::isDown(Button::LEFT), System::millis()));
     rightButtonEvent(rightButton.update(Buttons::isDown(Button::RIGHT), System::millis()));
 
+    if (const int steps = Buttons::takeKnobSteps(); steps != 0) {
+        DisplayManager.turnKnob(steps);
+    }
+
     uint32_t now = System::millis();
     if (now - lastSensorReading >= SENSOR_INTERVAL_MS) {
         lastSensorReading = now;

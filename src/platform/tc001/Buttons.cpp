@@ -24,3 +24,5 @@ void Buttons::setup() {
 }
 
 bool Buttons::isDown(Button button) { return digitalRead(pinOf(button)) == LOW; }
+
+int Buttons::takeKnobSteps() { return 0; }

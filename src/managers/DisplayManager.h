@@ -59,6 +59,9 @@ public:
     void rightButtonLong();
     void selectButton();
     void selectButtonLong();
+    // Turns the display brighter by this many steps, or darker when negative. Unlike the buttons, the
+    // knob sets the brightness for good: it is saved once the knob rests.
+    void turnKnob(int steps);
     void requestBrightnessStep();
     void requestPreviousBrightnessStep();
     void requestBrightnessValue(const BrightnessValue& value);
@@ -83,6 +86,8 @@ private:
     std::string brightnessOverlayText() const;
     void applyBrightnessValue(const BrightnessValue& value);
     void selectButtonPrevious();
+    void startPowerOff();
+    void saveKnobBrightness();
     void pushFrame();
 
     FONT_TYPE currentFontType = FONT_TYPE::SMALL;
@@ -91,6 +96,8 @@ private:
     bool powerOffAfterBrightnessOverlay = false;
     uint32_t brightnessOverlayStarted = 0;
     uint32_t brightnessOverlayLastDraw = 0;
+    bool knobBrightnessUnsaved = false;
+    uint32_t knobTurnedAt = 0;
 };
 
 extern DisplayManager_& DisplayManager;

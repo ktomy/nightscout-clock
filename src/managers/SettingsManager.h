@@ -22,6 +22,8 @@ public:
     // Re-reads only the brightness settings from the persisted config file,
     // without disturbing anything else in memory.
     bool loadBrightnessFromFile();
+    // Saves the manual brightness in memory as the configured one.
+    bool saveBrightness();
     bool trySaveJsonAsSettings(JsonDocument doc);
     // The saved settings laid over the factory settings, as the settings page loads them.
     bool readConfigJson(std::string& json);

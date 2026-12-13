@@ -9,6 +9,7 @@
 #include <random>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 #include "platform/ConfigStore.h"
 #include "platform/Console.h"
@@ -26,6 +27,7 @@ std::string consoleOutput;
 std::deque<uint8_t> consoleInput;
 Panel panel;
 bool buttonDown[3] = {};
+int knobSteps = 0;
 SensorValues sensors;
 SpeakerState speaker;
 Storage storage;
@@ -148,6 +150,7 @@ std::string Panel::toText() const {
 
 void Buttons::setup() {}
 bool Buttons::isDown(Button button) { return buttonDown[static_cast<int>(button)]; }
+int Buttons::takeKnobSteps() { return std::exchange(knobSteps, 0); }
 
 void Sensors::setup() {}
 bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
@@ -158,8 +161,9 @@ bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
     raw = static_cast<uint16_t>(475 + sensors.batteryPercent * 19 / 10);
     return true;
 }
+bool Sensors::hasLightSensor() { return sensors.hasLight; }
 bool Sensors::readLight(uint16_t& raw) {
-    if (!sensors.works) {
+    if (!sensors.works || !sensors.hasLight) {
         return false;
     }
     raw = sensors.light;

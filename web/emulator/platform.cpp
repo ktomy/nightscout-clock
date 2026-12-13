@@ -64,6 +64,7 @@ void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t br
 
 void Buttons::setup() {}
 bool Buttons::isDown(Button button) { return buttonDown[static_cast<int>(button)]; }
+int Buttons::takeKnobSteps() { return 0; }
 
 void Sensors::setup() {}
 // A charged clock, so the battery face does not show an empty one.
@@ -72,6 +73,8 @@ bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
     raw = 646;
     return true;
 }
+// The TC002, the clock with the larger display, has none.
+bool Sensors::hasLightSensor() { return MATRIX_HEIGHT == 8; }
 bool Sensors::readLight(uint16_t& raw) {
     raw = static_cast<uint16_t>(std::lround(lightFraction * 1023));
     return true;
