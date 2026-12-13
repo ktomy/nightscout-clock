@@ -14,14 +14,7 @@ uint16_t BGDisplayFace::lighten(uint16_t color) {
     return ((r + 7 * 0x1F) / 8 << 11) | ((g + 7 * 0x3F) / 8 << 5) | ((b + 7 * 0x1F) / 8);
 }
 
-void BGDisplayFace::showNoData() const {
-    DisplayManager.clearMatrix();
-    // Reset the font because the previous face may have left LARGE selected,
-    // which makes "No data" too wide for the panel.
-    DisplayManager.setFont(FONT_TYPE::MEDIUM);
-    DisplayManager.setTextColor(getDataOldColor());
-    DisplayManager.printText(0, 6, "No data", TEXT_ALIGNMENT::CENTER, 0);
-}
+void BGDisplayFace::showNoData() const { DisplayManager.drawMessage("NO DATA", getDataOldColor()); }
 
 bool BGDisplayFace::needsFrequentRefresh() const { return false; }
 

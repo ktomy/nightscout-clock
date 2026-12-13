@@ -99,10 +99,7 @@ void App::setup() {
             "Nightscout clock | To configure go to http://" + ServerManager.myIP + "/");
 #endif
 
-        DisplayManager.clearMatrix();
-        DisplayManager.setTextColor(COLOR_WHITE);
-        DisplayManager.printText(0, 6, "Connect", TEXT_ALIGNMENT::CENTER, 2);
-        DisplayManager.update();
+        DisplayManager.showMessage("Connect", COLOR_WHITE);
     }
 }
 

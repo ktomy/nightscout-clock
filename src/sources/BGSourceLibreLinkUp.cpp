@@ -140,10 +140,7 @@ AuthTicket BGSourceLibreLinkUp::login() {
         closeConnection();
 
         if (stepResponseCode == HttpStatus::OK) {
-            DisplayManager.clearMatrix();
-            DisplayManager.setTextColor(COLOR_CYAN);
-            DisplayManager.printText(0, 6, "Accept", TEXT_ALIGNMENT::CENTER, 0);
-            DisplayManager.update();
+            DisplayManager.showMessage("ACCEPT", COLOR_CYAN);
             System::delay(2000);
             System::restart();
         }
@@ -164,10 +161,7 @@ AuthTicket BGSourceLibreLinkUp::login() {
         SettingsManager.saveSettingsToFile();
         DEBUG_PRINTF("Redirecting to region %s\n", region.c_str());
         doc.clear();
-        DisplayManager.clearMatrix();
-        DisplayManager.setTextColor(COLOR_CYAN);
-        DisplayManager.printText(0, 6, "Redirect", TEXT_ALIGNMENT::CENTER, 0);
-        DisplayManager.update();
+        DisplayManager.showMessage("REDIRECT", COLOR_CYAN);
         System::delay(2000);
         System::restart();
     }

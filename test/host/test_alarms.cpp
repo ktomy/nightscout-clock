@@ -132,6 +132,26 @@ TEST(alarmWithoutData) {
     CHECK_EQUAL(sounds(), 3u);
 }
 
+// The big-text faces leave their large font selected, which is too wide for the message.
+TEST(snoozingIsConfirmedInTheSmallFont) {
+    start(settings(R"(, "default_face": "big_text")"));
+    send(65);
+    run(1000);
+    static std::string shown;
+    Host::later(1000, [] { shown = Host::panel.toText(); });
+    press(Button::SELECT);
+    CHECK_EQUAL(
+        shown,
+        "................................\n"
+        ".ccc.c..c..c...c..ccc.ccc.cc....\n"
+        ".c...cc.c.c.c.c.c...c.c...c.c...\n"
+        ".ccc.c.cc.c.c.c.c..c..ccc.c.c...\n"
+        "...c.c..c.c.c.c.c.c...c...c.c...\n"
+        ".ccc.c..c..c...c..ccc.ccc.cc....\n"
+        "................................\n"
+        "................................\n");
+}
+
 TEST(alarmInIntensiveModeSoundsAllTheTime) {
     start(settings(R"(, "alarm_intensive_mode": true)"));
     send(65);

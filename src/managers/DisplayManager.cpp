@@ -329,6 +329,19 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
         pushFrame();
 }
 
+void DisplayManager_::drawMessage(const std::string& text, uint16_t color) {
+    clearMatrix();
+    // Faces may leave the large font active, which is too wide for a message.
+    setFont(FONT_TYPE::MEDIUM);
+    setTextColor(color);
+    printText(0, 6, text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
+}
+
+void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
+    drawMessage(text, color);
+    update();
+}
+
 void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
     DEBUG_PRINTF("%s: %s\n", restart ? "Fatal error" : "Error", errorMessage.c_str());
     setFont(FONT_TYPE::MEDIUM);

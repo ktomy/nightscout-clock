@@ -185,10 +185,7 @@ bool BGAlarmManager_::snoozeAlarm() {
         return false;
     }
     DEBUG_PRINTLN("Snoozing alarm");
-    DisplayManager.clearMatrix();
-    DisplayManager.setTextColor(COLOR_CYAN);
-    DisplayManager.printText(0, 6, "Snoozed", TEXT_ALIGNMENT::CENTER, 0);
-    DisplayManager.update();
+    DisplayManager.showMessage("SNOOZED", COLOR_CYAN);
     System::delay(2000);
     bgDisplayManager.maybeRrefreshScreen(true);
     return true;

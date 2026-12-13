@@ -335,11 +335,7 @@ std::string FirmwareUpdateManager_::failureText() const {
 
 void FirmwareUpdateManager_::showMessage(const char* text) {
     DisplayManager.setPower(true);
-    DisplayManager.clearMatrix();
-    DisplayManager.setFont(FONT_TYPE::MEDIUM);
-    DisplayManager.setTextColor(COLOR_WHITE);
-    DisplayManager.printText(0, 6, text, TEXT_ALIGNMENT::CENTER, 1);
-    DisplayManager.update();
+    DisplayManager.showMessage(text, COLOR_WHITE);
 }
 
 void FirmwareUpdateManager_::confirmRunningFirmware() {
