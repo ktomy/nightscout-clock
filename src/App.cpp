@@ -76,7 +76,7 @@ void App::setup() {
 
     PeripheryManager.setup();
 
-    if (PeripheryManager.isButtonSelectPressed()) {
+    if (PeripheryManager.isSelectHeldSinceStart()) {
         DEBUG_PRINTLN("Center button pressed, resetting to factory defaults...");
         DisplayManager.scrollColorfulText("Factory reset initiated...");
         DEBUG_PRINTLN("Performing factory reset...");

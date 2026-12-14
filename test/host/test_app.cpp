@@ -48,6 +48,15 @@ TEST(opensTheSetupNetworkWhenItCannotJoinOne) {
     CHECK_EQUAL(Host::get("/generate_204").status, 302);
 }
 
+TEST(aShortPressAtTheStartKeepsTheSettings) {
+    Host::storage.saved = HOME_SETTINGS;
+    bool& select = Host::buttonDown[static_cast<int>(Button::SELECT)];
+    select = true;
+    Host::later(500, [&select] { select = false; });
+    App::setup();
+    CHECK_CONTAINS(Host::storage.saved, "ns.example");
+}
+
 TEST(holdingTheMiddleButtonAtTheStartResetsTheSettings) {
     Host::storage.saved = HOME_SETTINGS;
     Host::storage.secrets["token"] = "kept";
