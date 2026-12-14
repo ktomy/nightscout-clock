@@ -6,8 +6,9 @@
 # When the settings page has a password, give it with --password or in NSCLOCK_PASSWORD.
 #
 # Usage:
-#   scripts/ota.sh [--release] [--no-build] [--url <address>] [--password <password>]
+#   scripts/ota.sh [--tc002] [--release] [--no-build] [--url <address>] [--password <password>]
 #
+#   --tc002     The clock is an Ulanzi TC002, not a TC001
 #   --release   Install the release build (ulanzi) instead of the debug build (ulanzi_debug)
 #   --no-build  Install the last build as it is
 #
@@ -17,13 +18,14 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 PROJECT_DIR=$(dirname -- "$SCRIPT_DIR")
-ENVIRONMENT=ulanzi_debug
+TC002=false
+RELEASE=false
 BUILD=true
 URL=""
 PASSWORD=${NSCLOCK_PASSWORD:-}
 
 usage() {
-    sed -n '8,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '8,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 fail() {
@@ -34,7 +36,10 @@ fail() {
 while (($#)); do
     case $1 in
         --release)
-            ENVIRONMENT=ulanzi
+            RELEASE=true
+            ;;
+        --tc002)
+            TC002=true
             ;;
         --no-build)
             BUILD=false
@@ -62,15 +67,33 @@ while (($#)); do
     shift
 done
 
+if [[ $TC002 == true ]]; then
+    ENVIRONMENT=tc002
+    FAMILY=TC002
+    FILE=nsclock-tc002.bin
+else
+    ENVIRONMENT=ulanzi
+    FAMILY=OTA
+    FILE=firmware.bin
+fi
+[[ $RELEASE == true ]] || ENVIRONMENT+=_debug
+
 if [[ $BUILD == true ]]; then
     echo "Building $ENVIRONMENT..."
-    platformio run --environment "$ENVIRONMENT" --project-dir "$PROJECT_DIR" || fail "Firmware build failed."
+    if [[ $TC002 == true ]]; then
+        arguments=()
+        [[ $RELEASE == true ]] && arguments+=(--release)
+        "$SCRIPT_DIR/tc002/build.sh" "${arguments[@]}" || fail "Firmware build failed."
+    else
+        platformio run --environment "$ENVIRONMENT" --project-dir "$PROJECT_DIR" ||
+            fail "Firmware build failed."
+    fi
 fi
 
-FIRMWARE="$PROJECT_DIR/.pio/build/$ENVIRONMENT/firmware.bin"
+FIRMWARE="$PROJECT_DIR/.pio/build/$ENVIRONMENT/$FILE"
 [[ -f $FIRMWARE ]] || fail "Missing $FIRMWARE; build it first."
 # "<version>:<release|debug>", from the marker the clock checks (src/managers/FirmwareUpdateManager.cpp).
-EXPECTED=$(grep -aoE 'NSCLOCK-OTA-1:[0-9A-Za-z.-]+:(release|debug)' "$FIRMWARE" | head -n 1 | cut -d: -f2-) || true
+EXPECTED=$(grep -aoE "NSCLOCK-$FAMILY-1:[0-9A-Za-z.-]+:(release|debug)" "$FIRMWARE" | head -n 1 | cut -d: -f2-) || true
 [[ -n $EXPECTED ]] || fail "$FIRMWARE has no update marker; it cannot be installed over WiFi."
 SIZE=$(wc -c < "$FIRMWARE" | tr -d '[:space:]')
 

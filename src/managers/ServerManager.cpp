@@ -16,6 +16,7 @@
 #include "managers/SettingsManager.h"
 #include "managers/WifiManager.h"
 #include "platform/EmbeddedFiles.h"
+#include "platform/Sensors.h"
 #include "platform/System.h"
 #include "platform/Wifi.h"
 #include "utilities/Crc32.h"
@@ -175,6 +176,12 @@ void ServerManager_::handleBrightnessPost(WebRequest& request, JsonVariant json)
             400, JSON,
             "{\"status\": \"error\", \"error\": \"value must be off, red, min, 10 to 100 in steps "
             "of 10, auto_linear or auto_dimmed\"}");
+        return;
+    }
+    if ((value.kind == BrightnessValue::AUTO_LINEAR || value.kind == BrightnessValue::AUTO_DIMMED) &&
+        !Sensors::hasLightSensor()) {
+        request.send(
+            400, JSON, "{\"status\": \"error\", \"error\": \"this clock has no light sensor\"}");
         return;
     }
     DisplayManager.requestBrightnessValue(value);

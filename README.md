@@ -22,7 +22,8 @@ _Nightscout Clock (or NSClock) is an open-source product aimed at helping caregi
 - 10 minutes setup through web browser
 - Configurable low/high limits
 - Audible alarms in case the blood sugar is too low or too high, or no new data arrives
-- Automatic brightness adjustment
+- Automatic brightness adjustment on the TC001, a brightness knob on the TC002
+- Runs on the Ulanzi TC001 and on the larger [Ulanzi TC002](docs/tc002.md)
 - Marks stale readings with a configurable color
 - Daily face and brightness schedules, or automatic cycling through your chosen faces
 - Offline configuration page with settings backup and restore
@@ -36,6 +37,8 @@ _Nightscout Clock (or NSClock) is an open-source product aimed at helping caregi
 Thanks [@CallumMcK](https://github.com/CallumMcK)
 
 ## How to install
+
+These steps are for the Ulanzi TC001. The **Ulanzi TC002** is installed over WiFi; see [Nightscout Clock on the Ulanzi TC002](docs/tc002.md).
 
 1. Buy the Ulanzi TC001 from [Ulanzi](https://www.ulanzi.de/products/ulanzi-pixel-smart-uhr-2882?aff=1191), [Amazon](https://amzn.eu/d/07zX5EUg) or [AliExpress](https://www.aliexpress.com/item/1005008894972037.html), it is about $50, so you don't have to sell a kidney
 2. Wait a few days for the delivery
@@ -68,7 +71,7 @@ If the clock does not install, connect to WiFi, show data, or keeps restarting, 
 <summary>Clock faces, configuration, alarms, features and the TODO list</summary>
 <br>
 
-Nightscout Clock is a custom firmware for Ulanzi TC001. It can also run (with minor changes) on AWTRIX-Light custom hardware, so if you need a bigger display, feel free to research.
+Nightscout Clock is a custom firmware for the Ulanzi TC001 and the [Ulanzi TC002](docs/tc002.md). It can also run (with minor changes) on AWTRIX-Light custom hardware, so if you need a bigger display, feel free to research.
 
 ### Clockfaces
 
@@ -353,6 +356,10 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 </details>
 
 ## Changes
+
+### Upcoming
+
+- Added support for the **Ulanzi TC002**, with all 19 clock faces drawn for its larger display. It installs over WiFi; see [Nightscout Clock on the Ulanzi TC002](docs/tc002.md)
 
 ### 1.5.1
 

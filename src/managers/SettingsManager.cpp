@@ -5,6 +5,7 @@
 #include "globals.h"
 #include "managers/BGAlarmSchedule.h"
 #include "platform/ConfigStore.h"
+#include "platform/Sensors.h"
 #include "platform/System.h"
 #include "settings/SettingsAlarm.h"
 #include "settings/SettingsMigration.h"
@@ -42,6 +43,27 @@ const char* brightnessModeName(BRIGHTNES_MODE mode) {
             return "red";
         default:
             return "manual";
+    }
+}
+
+// A clock without a light sensor shows automatic brightness, as from another clock's settings file, at
+// this level.
+constexpr int LEVEL_WITHOUT_LIGHT_SENSOR = 6;
+
+void replaceAutomaticBrightness(Settings& settings) {
+    if (Sensors::hasLightSensor()) {
+        return;
+    }
+    if (settings.brightness_mode == BRIGHTNES_MODE::AUTO_LINEAR ||
+        settings.brightness_mode == BRIGHTNES_MODE::AUTO_DIMMED) {
+        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+        settings.brightness_level = LEVEL_WITHOUT_LIGHT_SENSOR;
+    }
+    for (FaceScheduleEntry& entry : settings.face_schedule) {
+        if (entry.brightness == static_cast<int>(BRIGHTNES_MODE::AUTO_LINEAR) ||
+            entry.brightness == static_cast<int>(BRIGHTNES_MODE::AUTO_DIMMED)) {
+            entry.brightness = LEVEL_WITHOUT_LIGHT_SENSOR + 1;
+        }
     }
 }
 
@@ -349,6 +371,7 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.web_auth_enable = (*doc)["web_auth_enable"].as<bool>();
     settings.web_auth_password = (*doc)["web_auth_password"].as<std::string>();
 
+    replaceAutomaticBrightness(settings);
     this->settings = settings;
     return true;
 }
@@ -356,7 +379,7 @@ bool SettingsManager_::loadSettingsFromFile() {
 // Re-reads only the brightness settings from the persisted config file.
 // The web UI always reboots after saving, so the file holds exactly what was
 // configured there; the middle button's tweaks stay in memory only, and a
-// long press restores the configured values through this.
+// long press restores the configured values through this. Only the knob's brightness is saved.
 bool SettingsManager_::loadBrightnessFromFile() {
     const auto doc = readConfigJsonFile();
     if (doc == nullptr) {
@@ -366,7 +389,23 @@ bool SettingsManager_::loadBrightnessFromFile() {
         return false;
     }
     settings.brightness_level = (*doc)["brightness_level"].as<int>() - 1;
+    replaceAutomaticBrightness(settings);
     return true;
+}
+
+bool SettingsManager_::saveBrightness() {
+    const auto doc = readConfigJsonFile();
+    if (doc == nullptr) {
+        return false;
+    }
+    const char* mode = brightnessModeName(settings.brightness_mode);
+    const int level = settings.brightness_level + 1;
+    if ((*doc)["brightness_mode"] == mode && (*doc)["brightness_level"] == level) {
+        return true;
+    }
+    (*doc)["brightness_mode"] = mode;
+    (*doc)["brightness_level"] = level;
+    return trySaveJsonAsSettings(*doc);
 }
 
 bool SettingsManager_::saveSettingsToFile() {

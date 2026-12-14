@@ -9,8 +9,13 @@ VERSION_FILE = REPO_ROOT / "data" / "version.txt"
 GLOBALS_FILE = REPO_ROOT / "src" / "globals.h"
 MANIFEST_FILE = REPO_ROOT / "www" / "manifest.json"
 DEBUG_MANIFEST_FILE = REPO_ROOT / "www" / "debug" / "manifest-debug.json"
+TC002_MANIFEST_FILE = REPO_ROOT / "www" / "tc002" / "manifest.json"
+TC002_DEBUG_MANIFEST_FILE = REPO_ROOT / "www" / "tc002" / "manifest-debug.json"
 README_FILE = REPO_ROOT / "README.md"
-RELEASE_FILES = (VERSION_FILE, GLOBALS_FILE, MANIFEST_FILE, DEBUG_MANIFEST_FILE, README_FILE)
+RELEASE_FILES = (
+    VERSION_FILE, GLOBALS_FILE, MANIFEST_FILE, DEBUG_MANIFEST_FILE, TC002_MANIFEST_FILE,
+    TC002_DEBUG_MANIFEST_FILE, README_FILE,
+)
 
 
 def fail(message):
@@ -153,6 +158,8 @@ def update_release_files(version):
 
     update_manifest_version(MANIFEST_FILE, version, indent=4)
     update_manifest_version(DEBUG_MANIFEST_FILE, f"{version}-debug", indent=2)
+    update_manifest_version(TC002_MANIFEST_FILE, version, indent=4)
+    update_manifest_version(TC002_DEBUG_MANIFEST_FILE, f"{version}-debug", indent=4)
 
     replace_single_line(README_FILE, "### Current version:", f"### Current version: {version}")
 

@@ -416,7 +416,8 @@ paths:
       summary: Select the next brightness, like a press of the middle button
       description: |
         Steps through the middle button's cycle: off, red, min, 10 to 100, auto_linear, auto_dimmed,
-        and back to off. Like the button, the change is not saved; a long press of the middle
+        and back to off. A clock without a light sensor, such as the Ulanzi TC002, skips the two
+        automatic ones. Like the button, the change is not saved; a long press of the middle
         button restores the brightness configured in the settings.
       responses:
         '200':
@@ -472,7 +473,8 @@ paths:
       summary: Select a brightness
       description: |
         Selects a step of the middle button's cycle, as if the button had been pressed until it
-        came up: `off` shows OFF and then turns the display dark. The change is not saved; a long
+        came up: `off` shows OFF and then turns the display dark. A clock without a light sensor
+        answers 400 to `auto_linear` and `auto_dimmed`. The change is not saved; a long
         press of the middle button restores the brightness configured in the settings.
       requestBody:
         required: true

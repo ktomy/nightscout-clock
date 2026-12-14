@@ -45,7 +45,7 @@ void BGDisplayManager_::setup() {
 
     currentFace = faces[currentFaceIndex].instance;
     currentFace->onActivate();
-    DisplayManager.setFont(FONT_TYPE::MEDIUM);
+    DisplayManager.setFont(FONT_TYPE::SMALL);
 }
 
 // The active faces are the ones the buttons move between, and the ones cycling runs through.

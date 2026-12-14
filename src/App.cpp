@@ -34,7 +34,7 @@ void showJoinAP() {
         DisplayManager.clearMatrix();
     }
 
-    DisplayManager.HSVtext(apModeHintPosition, DisplayManager_::MESSAGE_Y, hint.c_str(), true, 1);
+    DisplayManager.HSVtext(apModeHintPosition, DisplayManager_::messageY(), hint.c_str(), true, 1);
     apModeHintPosition -= 0.18f;
 }
 
@@ -71,12 +71,12 @@ void App::setup() {
 
     DisplayManager.applySettings();
 
-    DisplayManager.HSVtext(3, DisplayManager_::MESSAGE_Y, "V " VERSION, true, 0);
+    DisplayManager.HSVtext(3, DisplayManager_::messageY(), "V " VERSION, true, 0);
     System::delay(2000);
 
     PeripheryManager.setup();
 
-    if (PeripheryManager.isButtonSelectPressed()) {
+    if (PeripheryManager.isSelectHeldSinceStart()) {
         DEBUG_PRINTLN("Center button pressed, resetting to factory defaults...");
         DisplayManager.scrollColorfulText("Factory reset initiated...");
         DEBUG_PRINTLN("Performing factory reset...");

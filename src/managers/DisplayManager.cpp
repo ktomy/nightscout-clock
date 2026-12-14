@@ -5,12 +5,12 @@
 #include <cmath>
 #include <cstring>
 
-#include "fonts/AwtrixFont.h"
-#include "fonts/MuFont.h"
+#include "faces/DisplayStyle.h"
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "managers/FirmwareUpdateManager.h"
 #include "platform/LedPanel.h"
+#include "platform/Sensors.h"
 #include "platform/System.h"
 #include "serial/improv_consume.h"
 #include "utilities/Numbers.h"
@@ -21,6 +21,9 @@ DisplayManager_& DisplayManager_::getInstance() {
     return instance;
 }
 
+// Below this, the LEDs have too few steps to show half of a pixel (see Canvas::setSoftEdges).
+static constexpr int SOFT_EDGES_FROM_BRIGHTNESS = 12;
+
 // Initialize the global shared instance
 DisplayManager_& DisplayManager = DisplayManager.getInstance();
 
@@ -28,14 +31,37 @@ bool UPPERCASE_LETTERS = true;
 
 void DisplayManager_::setFont(FONT_TYPE fontType) {
     currentFontType = fontType;
-    canvas.setFont(fontType == FONT_TYPE::LARGE ? muHeavy8ptBold : AwtrixFont);
+    canvas.setFont(DisplayStyle::font(fontType));
 }
+
+void DisplayManager_::setFont(const ClockFont& font) { canvas.setFont(font); }
 
 void DisplayManager_::setup() {
     LedPanel::setup();
     ledBrightness = 70;
     setFont(currentFontType);
 }
+
+namespace {
+// The LEDs' brightness for a manual level, 0 to 10.
+int brightnessOf(int level) {
+    // make brightness grow logarithmically
+    float t = std::clamp(level / 10.0f, 0.0f, 1.0f);
+    const float gamma = 2.2f;       // raise to 2.4–2.6 for darker lows
+    float curved = powf(t, gamma);  // 0..1, biased toward 0
+
+    return (int)lroundf(MIN_BRIGHTNESS + curved * (MAX_BRIGHTNESS - MIN_BRIGHTNESS));
+}
+
+// The highest level that is not brighter than this.
+int levelOf(int brightness) {
+    int level = 10;
+    while (level > 0 && brightnessOf(level) > brightness) {
+        level--;
+    }
+    return level;
+}
+}  // namespace
 
 void DisplayManager_::applySettings() {
     if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::RED) {
@@ -47,12 +73,7 @@ void DisplayManager_::applySettings() {
         return;
     }
 
-    // make brightness grow logarithmically
-    float t = std::clamp(SettingsManager.settings.brightness_level / 10.0f, 0.0f, 1.0f);
-    const float gamma = 2.2f;       // raise to 2.4–2.6 for darker lows
-    float curved = powf(t, gamma);  // 0..1, biased toward 0
-
-    int displayBrightness = (int)lroundf(MIN_BRIGHTNESS + curved * (MAX_BRIGHTNESS - MIN_BRIGHTNESS));
+    const int displayBrightness = brightnessOf(SettingsManager.settings.brightness_level);
 
 #ifdef DEBUG_BRIGHTNESS
     DEBUG_PRINTLN(
@@ -122,26 +143,11 @@ void DisplayManager_::showBrightnessOverlay() {
     }
 
     const uint16_t color = ((intensity >> 3) << 11) | ((intensity >> 2) << 5) | (intensity >> 3);
-    const uint8_t brightnessIcon[7][7] = {
-        {0, 0, 0, 1, 0, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 1, 1, 1, 0, 0}, {1, 1, 1, 1, 1, 1, 1},
-        {0, 0, 1, 1, 1, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 0, 1, 0, 0, 0},
-    };
-
     clearMatrix();
-    for (uint8_t row = 0; row < 7; row++) {
-        for (uint8_t column = 0; column < 7; column++) {
-            if (brightnessIcon[row][column] != 0) {
-                drawPixel(1 + column, row, color);
-            }
-        }
-    }
-
-    setTextColor(color);
-    // Faces may leave the large font active, which does not fit beside the icon. x = 9 leaves just
-    // enough room for the widest text, AUTO-1.
     const FONT_TYPE selectedFont = currentFontType;
-    setFont(FONT_TYPE::MEDIUM);
-    printText(9, 6, brightnessOverlayText().c_str(), TEXT_ALIGNMENT::LEFT, 0);
+    const BrightnessValue shown = getBrightnessValue();
+    DisplayStyle::drawBrightness(
+        brightnessOverlayText(), shown.kind == BrightnessValue::MANUAL ? shown.level : -1, color);
     setFont(selectedFont);
     update();
 }
@@ -175,8 +181,7 @@ BrightnessValue DisplayManager_::getBrightnessValue() const {
 void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
     if (value.kind == BrightnessValue::OFF) {
         if (!MATRIX_OFF && !powerOffAfterBrightnessOverlay) {
-            powerOffAfterBrightnessOverlay = true;
-            setBrightness(MIN_BRIGHTNESS);
+            startPowerOff();
             startBrightnessOverlay();
         }
         return;
@@ -221,6 +226,7 @@ void DisplayManager_::tick() {
     if (brightnessOverlayActive) {
         showBrightnessOverlay();
     }
+    saveKnobBrightness();
 }
 
 bool DisplayManager_::isBrightnessOverlayActive() const { return brightnessOverlayActive; }
@@ -237,6 +243,15 @@ float DisplayManager_::getTextWidth(const char* text, uint8_t textCase) {
     return width;
 }
 void DisplayManager_::setTextColor(uint16_t color) { canvas.setTextColor(color); }
+
+void DisplayManager_::setTextColors(std::function<uint16_t(int x)> colorAt) {
+    canvas.setTextColors(std::move(colorAt));
+}
+
+int16_t DisplayManager_::messageY() {
+    const int height = DisplayStyle::font(FONT_TYPE::SMALL).capitalHeight;
+    return static_cast<int16_t>((MATRIX_HEIGHT - height) / 2 + height);
+}
 
 void DisplayManager_::clearMatrix(bool updateMatrix) {
     canvas.clear();
@@ -298,7 +313,7 @@ void DisplayManager_::scrollColorfulText(std::string message) {
     float x = MATRIX_WIDTH;
     while (x >= finalPosition) {
         checckForImprovWifiConnection();
-        DisplayManager.HSVtext(x, MESSAGE_Y, (message).c_str(), true, 0);
+        DisplayManager.HSVtext(x, messageY(), (message).c_str(), true, 0);
         x -= 0.18;
     }
 }
@@ -331,10 +346,10 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
 
 void DisplayManager_::drawMessage(const std::string& text, uint16_t color) {
     clearMatrix();
-    // Faces may leave the large font active, which is too wide for a message.
-    setFont(FONT_TYPE::MEDIUM);
+    // Faces may leave a font active that is too wide for a message.
+    setFont(FONT_TYPE::SMALL);
     setTextColor(color);
-    printText(0, MESSAGE_Y, text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
+    printText(0, messageY(), text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
 }
 
 void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
@@ -344,7 +359,7 @@ void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
 
 void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
     DEBUG_PRINTF("%s: %s\n", restart ? "Fatal error" : "Error", errorMessage.c_str());
-    setFont(FONT_TYPE::MEDIUM);
+    setFont(FONT_TYPE::SMALL);
     setTextColor(COLOR_WHITE);
 
     auto startMills = System::millis();
@@ -358,7 +373,7 @@ void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
         float position = MATRIX_WIDTH;
         while (position > finalPosition) {
             canvas.clear();
-            printText(position, MESSAGE_Y, errorMessage.c_str(), TEXT_ALIGNMENT::LEFT, 1);
+            printText(position, messageY(), errorMessage.c_str(), TEXT_ALIGNMENT::LEFT, 1);
             update();
             position -= 0.18;
             checckForImprovWifiConnection();
@@ -380,6 +395,10 @@ void DisplayManager_::drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updat
     }
 }
 
+void DisplayManager_::blendPixel(int x, int y, uint16_t color, int coverage) {
+    canvas.blendPixel(x, y, color, coverage);
+}
+
 void DisplayManager_::setBrightness(int bri) {
     if (MATRIX_OFF) {
         ledBrightness = 0;
@@ -388,6 +407,7 @@ void DisplayManager_::setBrightness(int bri) {
     } else {
         ledBrightness = static_cast<uint8_t>(bri);
         currentBrightness = bri;
+        canvas.setSoftEdges(bri >= SOFT_EDGES_FROM_BRIGHTNESS);
     }
 
     pushFrame();
@@ -457,30 +477,44 @@ void DisplayManager_::selectButton() {
             case BRIGHTNES_MODE::MANUAL:
                 if (settings.brightness_level < 10) {
                     settings.brightness_level++;
-                } else {
+                } else if (Sensors::hasLightSensor()) {
                     settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
+                } else {
+                    startPowerOff();
                 }
                 break;
             case BRIGHTNES_MODE::AUTO_LINEAR:
                 settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
                 break;
             case BRIGHTNES_MODE::AUTO_DIMMED:
-                // Show "OFF" at the lowest brightness, then go dark when the overlay ends.
-                powerOffAfterBrightnessOverlay = true;
-                setBrightness(MIN_BRIGHTNESS);
+                startPowerOff();
                 break;
         }
     }
 
-    applySettings();
+    // The overlay says "OFF" at the lowest brightness.
+    if (!powerOffAfterBrightnessOverlay) {
+        applySettings();
+    }
     startBrightnessOverlay();
+}
+
+// Shows "OFF" at the lowest brightness; the display goes dark when the overlay ends.
+void DisplayManager_::startPowerOff() {
+    powerOffAfterBrightnessOverlay = true;
+    setBrightness(MIN_BRIGHTNESS);
 }
 
 void DisplayManager_::selectButtonPrevious() {
     Settings& settings = SettingsManager.settings;
 
     if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+        if (Sensors::hasLightSensor()) {
+            settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+        } else {
+            settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+            settings.brightness_level = 10;
+        }
         if (MATRIX_OFF) {
             setPower(true);
         } else {
@@ -489,8 +523,7 @@ void DisplayManager_::selectButtonPrevious() {
     } else {
         switch (settings.brightness_mode) {
             case BRIGHTNES_MODE::RED:
-                powerOffAfterBrightnessOverlay = true;
-                setBrightness(MIN_BRIGHTNESS);
+                startPowerOff();
                 break;
             case BRIGHTNES_MODE::MANUAL:
                 if (settings.brightness_level > 0) {
@@ -509,8 +542,47 @@ void DisplayManager_::selectButtonPrevious() {
         }
     }
 
-    applySettings();
+    if (!powerOffAfterBrightnessOverlay) {
+        applySettings();
+    }
     startBrightnessOverlay();
+}
+
+void DisplayManager_::turnKnob(int steps) {
+    Settings& settings = SettingsManager.settings;
+    const BrightnessValue now = getBrightnessValue();
+    int level = settings.brightness_level + steps;
+    if (now.kind == BrightnessValue::OFF) {
+        if (steps < 0) {
+            return;
+        }
+        // Back to the brightness the display had.
+        level = settings.brightness_mode == BRIGHTNES_MODE::MANUAL ? settings.brightness_level : 0;
+    } else if (now.kind == BrightnessValue::RED) {
+        if (steps < 0) {
+            startBrightnessOverlay();
+            return;
+        }
+        level = steps - 1;
+    } else if (now.kind != BrightnessValue::MANUAL) {
+        level = levelOf(currentBrightness) + steps;
+    }
+    applyBrightnessValue({BrightnessValue::MANUAL, std::clamp(level, 0, 10)});
+    knobBrightnessUnsaved = true;
+    knobTurnedAt = System::millis();
+}
+
+// The schedule sets the brightness again at its next time, so there the knob is for now only.
+void DisplayManager_::saveKnobBrightness() {
+    constexpr uint32_t KNOB_RESTS_MS = 2000;
+    if (!knobBrightnessUnsaved || System::millis() - knobTurnedAt < KNOB_RESTS_MS) {
+        return;
+    }
+    knobBrightnessUnsaved = false;
+    if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::MANUAL &&
+        !SettingsManager.settings.face_schedule_enabled) {
+        SettingsManager.saveBrightness();
+    }
 }
 
 void DisplayManager_::selectButtonLong() {

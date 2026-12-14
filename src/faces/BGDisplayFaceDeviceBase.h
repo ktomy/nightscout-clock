@@ -14,16 +14,11 @@ public:
     bool showsDeviceValues() const override { return true; }
 
 protected:
-    static const int ICON_WIDTH = 7;
     // The colors of an icon's pixels: 1 white, 2 green, 3 cyan, 4 yellow.
     static const uint16_t ICON_PALETTE[];
 
     // `old` is true once the data source has not answered for as long as makes a reading old.
     virtual void showValues(const DeviceValues& values, bool old) const = 0;
-    // An icon ICON_WIDTH wide, the age beside it, and the battery as a bar in the bottom row.
-    void showDevice(
-        const uint8_t icon[], int iconHeight, const DeviceAge& age, const DeviceBattery& battery,
-        bool old) const;
     // The customer's low and urgent low glucose colors, as on the battery and uptime face.
     uint16_t getValueColor(DeviceLevel level, uint16_t okColor, bool old) const;
 

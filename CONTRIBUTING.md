@@ -64,7 +64,8 @@ My computer is running linux, but you can use Windows or MacOS as well, there ar
 ### Adding a clock face
 
 Register the face instance, label, and a unique, stable snake_case ID (for example,
-`big_text`) together in `FaceSet::create()` in `src/faces/FaceSet32x8.cpp`. Add the same ID to `FACES` in
+`big_text`) together in `FaceSet::create()` in `src/faces/32x8/FaceSet.cpp`, and its version for the
+Ulanzi TC002's display in `src/faces/52x16/FaceSet.cpp`. Add the same ID to `FACES` in
 `web/src/js/schema.js`, and use it in `FACE_DRAWERS` if the face has settings. Keep
 both lists in the intended navigation/display order. IDs do not depend on that
 order; no numeric ID allocation or face-count update is needed. Configuration
@@ -96,7 +97,8 @@ and skip the compile when nothing it uses has changed. To build it without build
 
 The README's clock face pictures are rendered by that preview, not photographed. After adding or
 changing a face, build the preview and run `node scripts/render_faces.mjs`: it saves every face as
-`docs/images/faces/<face id>.png`, each showing the same sample reading and time, and stops if the
+`docs/images/faces/<face id>.png` (with `--clock tc002`, after building that preview with the same
+option, as `docs/images/faces-tc002/<face id>.png`), each showing the same sample reading and time, and stops if the
 firmware's faces and `FACES` in `web/src/js/schema.js` differ. `--face <id>` renders one face only.
 A new face also needs a section, with its picture, under "Clockfaces" in the README.
 

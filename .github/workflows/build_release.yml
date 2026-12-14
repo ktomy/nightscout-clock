@@ -108,13 +108,28 @@ jobs:
           cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin artifacts-debug/
           cp .pio/build/ulanzi_debug/firmware.bin artifacts-debug/
 
-      # The release assets that deploy_site.yml unpacks into the site.
+      # The Ulanzi TC002. The compiler and Mbed TLS, which its build downloads, are cached.
+      - uses: actions/cache@v6
+        with:
+          path: .pio/tc002
+          key: ${{ runner.os }}-tc002-${{ hashFiles('scripts/tc002/build.sh') }}
+      - name: Build for the Ulanzi TC002
+        run: |
+          sudo apt-get install --yes --no-install-recommends squashfs-tools
+          scripts/tc002/build.sh --release
+          scripts/tc002/build.sh --no-web
+
+      # The release assets. deploy_site.yml puts them on the site, except for the TC002's installer, which
+      # is downloaded from the release.
       - name: Package the release files
         run: |
           mkdir dist
           (cd artifacts && zip -q ../dist/nightscout-clock-firmware.zip *.bin)
           (cd artifacts-debug && zip -q ../dist/nightscout-clock-debug-firmware.zip *.bin)
           (cd simulator && zip -q ../dist/nightscout-clock-simulator.zip *)
+          cp .pio/build/tc002/nsclock-tc002-install.zip dist/nightscout-clock-tc002-install.zip
+          cp .pio/build/tc002/nsclock-tc002.bin dist/nightscout-clock-tc002.bin
+          cp .pio/build/tc002_debug/nsclock-tc002.bin dist/nightscout-clock-tc002-debug.bin
       - name: Archive artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -147,11 +162,11 @@ jobs:
           version=${TAG#v-}
           # The README's changelog for this version: the lines under its heading, up to the next heading.
           awk -v heading="### $version" '$0 == heading { on = 1; next } on && /^##/ { exit } on' README.md > notes.md
-          printf '\nUpdate from the Firmware card in the clock'"'"'s settings page, or install it from https://nsclock.app/ with Chrome or Edge on a computer.\n' >> notes.md
+          printf '\nUpdate from the Firmware card in the clock'"'"'s settings page, or install it from https://nsclock.app/ with Chrome or Edge on a computer. For the Ulanzi TC002, see https://github.com/ktomy/nightscout-clock/blob/main/docs/tc002.md\n' >> notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.zip --clobber
+            gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/*.zip --verify-tag --title "Nightscout Clock $version" --notes-file notes.md
+            gh release create "$TAG" dist/* --verify-tag --title "Nightscout Clock $version" --notes-file notes.md
           fi
 
   site:

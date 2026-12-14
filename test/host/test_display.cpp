@@ -1,6 +1,6 @@
-// What the display shows, compared with the pictures in test/golden/display.txt: every face with many
-// readings and options, as they age, at times of the day, and what the buttons, the light, cycling, the
-// schedule, surprise mode and an alarm do to it.
+// What the display shows, compared with the pictures in test/golden/display-<width>x<height>.txt: every
+// face with many readings and options, as they age, at times of the day, and what the buttons, the
+// light, cycling, the schedule, surprise mode and an alarm do to it.
 //
 // The file has one line for each start of the clock, with 4 hex digits for each picture. After a
 // deliberate change of the display, write it again with UPDATE_GOLDEN=1 test/run_tests.sh, and look at
@@ -24,7 +24,9 @@
 #include "platform/System.h"
 
 namespace {
-const char* GOLDEN_FILE = PROJECT_DIR "/test/golden/display.txt";
+const std::string GOLDEN_FILE = std::string(PROJECT_DIR) + "/test/golden/display-" +
+                                std::to_string(MATRIX_WIDTH) + "x" + std::to_string(MATRIX_HEIGHT) +
+                                ".txt";
 constexpr time_t T = Host::START_TIME;
 
 const std::vector<std::string> FACES = {
@@ -51,7 +53,25 @@ std::string pictures;
 std::string expected;
 int differences = 0;
 
+// SAVE_PICTURES names a directory for what the LEDs show at each check, at full brightness.
+void savePicture(std::string label) {
+    const char* directory = getenv("SAVE_PICTURES");
+    if (directory == nullptr) {
+        return;
+    }
+    std::replace(label.begin(), label.end(), '/', '_');
+    std::ofstream file(
+        std::string(directory) + "/" + std::to_string(MATRIX_WIDTH) + "x" +
+            std::to_string(MATRIX_HEIGHT) + "_" + label + ".ppm",
+        std::ios::binary);
+    file << "P6 " << MATRIX_WIDTH << ' ' << MATRIX_HEIGHT << " 255\n";
+    for (const Rgb& pixel : Host::panel.frame) {
+        file << pixel.r << pixel.g << pixel.b;
+    }
+}
+
 void check(const std::string& label) {
+    savePicture(label);
     // FNV-1a over what the LEDs emit, and what the managers say about it.
     uint64_t hash = 0xcbf29ce484222325;
     const auto add = [&hash](uint8_t byte) { hash = (hash ^ byte) * 0x100000001b3; };
