@@ -93,6 +93,22 @@ else
         fi
     done
 fi
+# The parts of src/platform/tc002/ that need only Linux, not the clock.
+build_tc002_tests() {
+    local platform=$PROJECT_DIR/src/platform/tc002
+    g++ -std=c++17 -g -O1 -Wall -Wextra -Wno-unused-parameter -Wno-maybe-uninitialized -fsanitize=address,undefined -pthread \
+        -DDATA_DIRECTORY="\"$BUILD_DIR/data\"" -DMATRIX_WIDTH=52 -DMATRIX_HEIGHT=16 -I "$PROJECT_DIR/src" \
+        -I "$TEST_DIR/host" -isystem "$arduinojson" -o "$BUILD_DIR/tc002_tests" "$TEST_DIR"/tc002/*.cpp \
+        "$TEST_DIR/host/Test.cpp" "$platform"/{Dhcp,Files,FirmwareSlots,HttpClient,Multipart}.cpp \
+        "$platform"/{Processes,Slots,Socket,Supplicant,System,SystemNetwork,WebServer}.cpp \
+        "$PROJECT_DIR"/src/utilities/{Sha,Text,Url}.cpp
+}
+if [[ -z $mode && -d $arduinojson && $(uname) == Linux ]]; then
+    echo "The platform of the TC002:"
+    if ! build_tc002_tests || ! "$BUILD_DIR/tc002_tests"; then
+        failures=$((failures + 1))
+    fi
+fi
 case $mode in
     --coverage) "$TEST_DIR/coverage.py" "$BUILD_DIR"/firmware-32x8 "$BUILD_DIR"/firmware-52x16 ;;
     --missing) "$TEST_DIR/coverage.py" --missing "$BUILD_DIR"/firmware-32x8 "$BUILD_DIR"/firmware-52x16 ;;

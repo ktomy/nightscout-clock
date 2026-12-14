@@ -1,0 +1,84 @@
+#include "platform/Buttons.h"
+
+#include <dirent.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+
+// The buttons and the knob are two of the system's input devices. The codes are the ones their driver
+// happens to use.
+namespace {
+int keys = -1;
+int knob = -1;
+int lastKnobValue = 0;
+
+int openInput(const char* wanted) {
+    DIR* directory = opendir("/dev/input");
+    int found = -1;
+    while (const dirent* entry = directory != nullptr ? readdir(directory) : nullptr) {
+        const std::string path = std::string("/dev/input/") + entry->d_name;
+        const int device =
+            entry->d_name[0] == '.' ? -1 : open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        char name[64] = {};
+        if (device < 0) {
+            continue;
+        }
+        if (found < 0 && ioctl(device, EVIOCGNAME(sizeof(name) - 1), name) >= 0 &&
+            strstr(name, wanted) != nullptr) {
+            found = device;
+        } else {
+            close(device);
+        }
+    }
+    if (directory != nullptr) {
+        closedir(directory);
+    }
+    return found;
+}
+}  // namespace
+
+void Buttons::setup() {
+    keys = openInput("gpio_keys");
+    knob = openInput("knob");
+}
+
+bool Buttons::isDown(Button button) {
+    uint8_t down[KEY_MAX / 8 + 1] = {};
+    if (keys < 0 || ioctl(keys, EVIOCGKEY(sizeof(down)), down) < 0) {
+        return false;
+    }
+    const auto isKeyDown = [&down](int key) { return (down[key / 8] >> (key % 8) & 1) != 0; };
+    switch (button) {
+        case Button::LEFT:
+            return isKeyDown(KEY_DOWN);
+        case Button::RIGHT:
+            return isKeyDown(KEY_RIGHT);
+        case Button::SELECT:
+            return isKeyDown(KEY_LEFT) || isKeyDown(KEY_UP);  // The middle button, or the knob.
+    }
+    return false;
+}
+
+// The knob reports the levels of its two contacts as it turns. These are the last two of one step in
+// each direction.
+int Buttons::takeKnobSteps() {
+    int steps = 0;
+    input_event event;
+    while (knob >= 0 && read(knob, &event, sizeof(event)) == sizeof(event)) {
+        if (event.type != EV_ABS) {
+            continue;
+        }
+        if (lastKnobValue == 8 && event.value == 1) {
+            steps++;
+        } else if (lastKnobValue == 13 && event.value == 11) {
+            steps--;
+        }
+        lastKnobValue = event.value;
+    }
+    return steps;
+}

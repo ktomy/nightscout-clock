@@ -94,7 +94,10 @@ const NOT_DOCUMENTED = new Set([
 
 test("openapi.yaml documents every route the firmware registers, and no other", () => {
   const routes = new Set();
-  for (const file of fs.readdirSync(path.join(ROOT, "src"), { recursive: true }).filter((f) => f.endsWith(".cpp"))) {
+  // The platforms serve the routes but register none.
+  const sources = fs.readdirSync(path.join(ROOT, "src"), { recursive: true })
+    .filter((f) => f.endsWith(".cpp") && !f.startsWith("platform"));
+  for (const file of sources) {
     // A path passed to a call, as route registrations do; the paths of outgoing requests are
     // concatenated instead.
     for (const [, route] of read(`src/${file}`).matchAll(/"(\/[\w./-]*)"\s*[,)]/g)) {
