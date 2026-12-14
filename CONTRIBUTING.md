@@ -97,7 +97,8 @@ and skip the compile when nothing it uses has changed. To build it without build
 
 The README's clock face pictures are rendered by that preview, not photographed. After adding or
 changing a face, build the preview and run `node scripts/render_faces.mjs`: it saves every face as
-`docs/images/faces/<face id>.png`, each showing the same sample reading and time, and stops if the
+`docs/images/faces/<face id>.png` (with `--clock tc002`, after building that preview with the same
+option, as `docs/images/faces-tc002/<face id>.png`), each showing the same sample reading and time, and stops if the
 firmware's faces and `FACES` in `web/src/js/schema.js` differ. `--face <id>` renders one face only.
 A new face also needs a section, with its picture, under "Clockfaces" in the README.
 
