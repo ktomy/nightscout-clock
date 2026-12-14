@@ -44,6 +44,7 @@ unsigned long startTime;
 
 const int LDRReadings = 1000;
 int TotalLDRReadings[LDRReadings];
+int LDRReadingsTaken = 0;
 float sampleSum = 0.0;
 float sampleAverage = 0.0;
 float brightnessPercent = 0.0;
@@ -161,11 +162,16 @@ void PeripheryManager_::tick() {
         TotalLDRReadings[sampleIndex] = analogRead(LDR_PIN);
 
         sampleIndex = (sampleIndex + 1) % LDRReadings;
+        // Until the buffer has filled once, average only the readings taken: the empty slots are not
+        // darkness, and counting them kept the display at its dimmest for minutes after starting.
+        if (LDRReadingsTaken < LDRReadings) {
+            LDRReadingsTaken++;
+        }
         sampleSum = 0.0;
-        for (int i = 0; i < LDRReadings; i++) {
+        for (int i = 0; i < LDRReadingsTaken; i++) {
             sampleSum += TotalLDRReadings[i];
         }
-        sampleAverage = sampleSum / (float)LDRReadings;
+        sampleAverage = sampleSum / (float)LDRReadingsTaken;
         LDR_RAW = sampleAverage;
         CURRENT_LUX = (roundf(photocell.getSmoothedLux() * 1000) / 1000);
 

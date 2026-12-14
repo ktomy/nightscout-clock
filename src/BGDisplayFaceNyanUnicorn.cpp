@@ -112,7 +112,7 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
     for (uint8_t i = 0; i < textLength; i++) {
         char buf[2] = {valStr[i], '\0'};
         const uint8_t hue = map(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;
-        uint16_t col = dataIsOld ? getDataOldColor() : getRainbowColor(hue);
+        uint16_t col = dataIsOld ? getDataOldColor() : DisplayManager.rainbowColor(hue);
         DisplayManager.setTextColor(col);
         DisplayManager.printText(curX, 6, buf, TEXT_ALIGNMENT::LEFT, 2);
         curX += DisplayManager.getTextWidth(buf, 2);

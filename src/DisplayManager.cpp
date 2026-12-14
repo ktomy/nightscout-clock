@@ -292,6 +292,19 @@ uint16_t DisplayManager_::hsvToRgb(uint8_t h, uint8_t s, uint8_t v) {
     return ((uint16_t)(rgb.r & 0xF8) << 8) | ((uint16_t)(rgb.g & 0xFC) << 3) | (rgb.b >> 3);
 }
 
+uint16_t DisplayManager_::rainbowColor(uint8_t hue) {
+    static const uint16_t DIM_COLORS[6] = {
+        static_cast<uint16_t>(DISPLAY_COLOR::RED),   static_cast<uint16_t>(DISPLAY_COLOR::YELLOW),
+        static_cast<uint16_t>(DISPLAY_COLOR::GREEN), static_cast<uint16_t>(DISPLAY_COLOR::CYAN),
+        static_cast<uint16_t>(DISPLAY_COLOR::BLUE),  static_cast<uint16_t>(DISPLAY_COLOR::MAGENTA),
+    };
+    const int rich = MIN_BRIGHTNESS + (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 8;
+    if (getBrightness() < rich) {
+        return DIM_COLORS[hue * 6 / 256];
+    }
+    return hsvToRgb(hue, 255, 255);
+}
+
 float DisplayManager_::getTextWidth(const char* text, byte textCase) {
     float width = 0;
     for (const char* c = text; *c != '\0'; ++c) {
@@ -392,8 +405,7 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
     const size_t len = strlen(text);
     for (size_t i = 0; i < len; i++) {
         uint8_t hue = map(i, 0, len, 0, 255) + hueOffset;
-        uint16_t textColor = hsvToRgb(hue, 255, 255);
-        matrix->setTextColor(textColor);
+        matrix->setTextColor(rainbowColor(hue));
 
         matrix->setCursor(xpos + x, y);
         if ((UPPERCASE_LETTERS && textCase == 0) || textCase == 1) {
