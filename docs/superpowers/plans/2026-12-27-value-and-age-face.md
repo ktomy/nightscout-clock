@@ -13,19 +13,25 @@ share. The age text lives in an Arduino-free header with host tests. No new sett
 
 | Age of the reading | Age text | Color of the age and the bars | Value and arrow |
 |---|---|---|---|
-| Under 6 minutes | `0M` to `5M` | White, bars green | Glucose color, arrow |
-| 6 to 15 minutes | `6M` to `15M` | Yellow | Glucose color, arrow |
-| Over 15 minutes | `15M` to `59M`, `1H`, `1D` | Old-data color | Old-data color, X |
+| Under 6 minutes | `0'` to `5'` | White, bars green | Glucose color, arrow |
+| 6 to 15 minutes | `6'` to `15'` | Yellow | Glucose color, arrow |
+| Over 15 minutes | `15'` to `59'`, `1h`, `1d` | Old-data color | Old-data color, X |
 
 - The age counts from the sensor's measurement, not from the clock's last request.
-- It rounds down. A reading up to 5 minutes ahead of the clock is `0M`; further ahead, the clock does not know
+- It rounds down. A reading up to 5 minutes ahead of the clock is `0'`; further ahead, the clock does not know
   the time and shows `?`.
 - The face redraws every second, because the minute changes at the reading's own second, not at :00.
 
 ## Layout
 
-32 x 8 LEDs, medium font: value in columns 0 to 12, arrow in 13 to 17, age right-aligned in 19 to 31, bars on
-the bottom row. The widest cases, `10.7`, `HIGH` or `LOW` with a two-digit age, fit.
+32 x 8 LEDs. The value is the largest thing on the panel:
+
+- Value: digits of 4 x 7 LEDs, right-aligned in columns 0 to 15. The large font's three digits take 23
+  columns, too many beside an arrow and an age, so `src/TallText.h` has its own digits.
+- Arrow: columns 17 to 21.
+- Age: medium font, digits of 3 x 5 LEDs, right-aligned in columns 23 to 31. The minute sign `'` takes one
+  column where an `M` takes five. From 10 hours the age needs the arrow's place, and the X gives way.
+- Bars: the bottom row of columns 17 to 31, clear of the value.
 
 ## Decisions
 
@@ -49,6 +55,7 @@ the bottom row. The widest cases, `10.7`, `HIGH` or `LOW` with a two-digit age, 
 ### Task 2: Add the face
 
 - [x] `src/ReadingAgeText.h`, `test/test_reading_age_text.cpp`: the age text and its tests.
+- [x] `src/TallText.h`, `test/test_tall_text.cpp`: the value's digits, and that every reading fits.
 - [x] `src/BGDisplayFaceWithAge.{h,cpp}`: `getAgeColor()`, shared by the bars and the number.
 - [x] `src/BGDisplayFaceValueAndAge.{h,cpp}`: the face.
 - [x] `src/BGDisplayManager.{h,cpp}`, `web/src/js/schema.js`, `data/config_initial.json`: register it.
