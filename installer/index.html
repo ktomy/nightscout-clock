@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Instalador do Nightscout Clock (versão EDusik)</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #101214; color: #e8eaed; font: 17px/1.55 system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 12px; }
+h2 { font-size: 21px; margin: 0 0 8px; }
+p { margin: 0 0 14px; }
+a { color: #7fc4ff; }
+code { background: #24282d; padding: 1px 6px; border-radius: 4px; }
+ol { padding-left: 22px; margin: 0 0 16px; }
+li { margin-bottom: 8px; }
+img { display: block; width: 100%; height: auto; border-radius: 8px; margin: 24px 0; }
+section { border-top: 1px solid #33383e; padding-top: 26px; margin-top: 30px; }
+.muted { color: #a8afb7; font-size: 15px; }
+.warning { border: 1px solid #b58a2b; background: #2a2314; border-radius: 8px; padding: 14px 16px; }
+.button { display: inline-block; border: 0; border-radius: 8px; padding: 13px 22px; background: #35c759; color: #06210d;
+    font: 600 17px system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.button:focus-visible, a:focus-visible { outline: 3px solid #7fc4ff; outline-offset: 3px; }
+esp-web-install-button { display: block; margin: 18px 0; }
+esp-web-install-button:not(:defined) [slot="unsupported"],
+esp-web-install-button:not(:defined) [slot="not-allowed"] { display: none; }
+</style>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
+</head>
+<body>
+<main>
+    <h1>Instalador do Nightscout Clock, versão EDusik</h1>
+    <p>Firmware para o relógio Ulanzi TC001 com a tela <b>Value and age</b>, que mostra a glicose, a tendência e há
+        quantos minutos o sensor mediu.</p>
+    <img src="value_and_age.png" width="768" height="192" alt="Tela Value and age: 118, seta para a direita, 1 minuto">
+    <p class="muted">Versão <span id="version">atual</span>. Esta é uma versão não oficial, feita a partir do
+        <a href="https://github.com/ktomy/nightscout-clock">Nightscout Clock</a>. O instalador oficial fica em
+        <a href="https://nsclock.app/">nsclock.app</a>.</p>
+    <p class="warning"><b>Versão de teste.</b> Compare o valor e os minutos com o app do sensor antes de confiar no
+        relógio, e não dependa dele para alertas de hipoglicemia nem para decidir doses.</p>
+
+    <section>
+        <h2>Primeira instalação, pelo cabo USB</h2>
+        <p>Para relógios com o firmware da Ulanzi, ou com o Nightscout Clock 1.3.5 ou anterior. Substitui o firmware e
+            apaga as configurações do relógio.</p>
+        <ol>
+            <li>Ligue o relógio: segure <code>&lt;</code> e <code>&gt;</code> por três segundos.</li>
+            <li>Conecte-o ao computador com um cabo USB-C que transmita dados.</li>
+            <li>Clique em <b>Conectar e instalar</b>, escolha a porta do relógio e siga as instruções.</li>
+        </ol>
+        <esp-web-install-button manifest="manifest.json">
+            <button slot="activate" class="button" type="button">Conectar e instalar</button>
+            <span slot="unsupported" class="warning">Este navegador não acessa o relógio pelo USB. Abra esta página no
+                Chrome ou no Edge, em um computador.</span>
+            <span slot="not-allowed" class="warning">O instalador só funciona em uma página https.</span>
+        </esp-web-install-button>
+        <p>Depois, no celular, entre na rede <code>nsclock</code>, abra <code>http://192.168.4.1</code> e configure o WiFi,
+            a fonte dos dados e os limites.</p>
+    </section>
+
+    <section>
+        <h2>Atualização por WiFi</h2>
+        <p>Para relógios com o Nightscout Clock mais novo que a 1.3.5. Mantém as configurações.</p>
+        <ol>
+            <li><a href="firmware/firmware.bin" download="nightscout-clock-edusik.bin">Baixe o arquivo do firmware</a>.</li>
+            <li>Na página do relógio, abra a aba <b>WiFi &amp; system</b>.</li>
+            <li>No cartão <b>Firmware</b>, instale o arquivo que você baixou.</li>
+        </ol>
+        <p class="muted">Esse cartão também oferece as versões oficiais. Instalar uma delas remove a tela
+            Value and age.</p>
+    </section>
+
+    <section>
+        <h2>Ativar a tela</h2>
+        <p>Ela vem desligada. Na página do relógio, em <b>Clock faces</b>, ative <b>Value and age</b>, escolha-a como tela
+            padrão e selecione <b>Save and restart</b>.</p>
+    </section>
+</main>
+<script>
+fetch("manifest.json").then(r => r.json()).then(m => {
+    document.getElementById("version").textContent = m.version
+}).catch(() => {})
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+name: Fork installer
+
+# Builds the firmware on main and publishes it with installer/ to this fork's GitHub Pages, without a tag or a
+# release. Pages must be on: Settings > Pages > Source: GitHub Actions. Pull requests only build.
+# deploy_site.yml publishes to the same Pages site, but only once this fork has a release.
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "lib/**"
+      - "data/**"
+      - "web/**"
+      - "installer/**"
+      - "platformio.ini"
+      - "partitions.csv"
+      - "scripts/build_web.py"
+      - ".github/workflows/fork_installer.yml"
+  pull_request:
+    paths:
+      - "installer/**"
+      - ".github/workflows/fork_installer.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build the installer
+    if: github.repository != 'ktomy/nightscout-clock'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.node-version'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO Core
+        run: pip install --upgrade platformio
+      # Firmware builds compile the clock preview (web/emulator/build.mjs) with Emscripten.
+      - name: Read the Emscripten version
+        id: emsdk
+        run: echo "version=$(node web/emulator/build.mjs --emsdk-version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: ${{ runner.os }}-emsdk-${{ steps.emsdk.outputs.version }}
+      - name: Install Emscripten
+        run: |
+          [ -d ~/emsdk ] || git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
+          ~/emsdk/emsdk install ${{ steps.emsdk.outputs.version }}
+          ~/emsdk/emsdk activate ${{ steps.emsdk.outputs.version }}
+      - name: Build the firmware
+        run: pio run --environment ulanzi
+
+      - name: Put the site together
+        run: |
+          cp -r installer site
+          cp docs/images/faces/value_and_age.png site/
+          mkdir site/firmware
+          cp .pio/build/ulanzi/{bootloader,partitions,firmware}.bin site/firmware/
+          cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin site/firmware/
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          site = Path("site")
+          manifest = json.loads((site / "manifest.json").read_text())
+          version = Path("data/version.txt").read_text().strip()
+          manifest["version"] = f"{version}-edusik.{os.environ['GITHUB_SHA'][:7]}"
+          (site / "manifest.json").write_text(json.dumps(manifest, indent=4) + "\n")
+
+          # Every part must exist and end before the next one starts; the firmware must fit its slot.
+          parts = manifest["builds"][0]["parts"]
+          ends = [part["offset"] for part in parts[1:]] + [0x200000]
+          for part, end in zip(parts, ends):
+              size = (site / part["path"]).stat().st_size
+              print(f"{part['path']}: {size} bytes at {part['offset']:#x}")
+              if size == 0 or part["offset"] + size > end:
+                  raise SystemExit(f"{part['path']} is empty or reaches past {end:#x}")
+          PY
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Publish the installer
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
