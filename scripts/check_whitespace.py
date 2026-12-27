@@ -119,6 +119,27 @@ def check_diff(start, end):
     finish_hunk()
 
 
+def list_commits(base):
+    """The commits from base to HEAD, oldest first, along the line of history that the changes were made on.
+
+    That is the first parents, except at a merge that could have been a fast-forward: there the merged
+    branch holds all the changes, and its commits may include ignored ones.
+    """
+    commits = []
+    tip = "HEAD"
+    while tip:
+        line = git("rev-list", "--first-parent", "--parents", f"{base}..{tip}").stdout.splitlines()
+        tip = None
+        for commit, *parents in map(str.split, line):
+            commits.append(commit)
+            if len(parents) == 2:
+                merged = git("rev-list", "--first-parent", parents[1]).stdout.split()
+                if parents[0] in merged:
+                    tip = parents[1]
+                    break
+    return commits[::-1]
+
+
 def check_changes(base):
     ignore_file = ROOT / IGNORE_REVS_FILE
     ignored = set()
@@ -131,9 +152,8 @@ def check_changes(base):
                     ignored.add(resolved.stdout.strip())
 
     # The changes are checked in stretches between the ignored commits.
-    commits = git("rev-list", "--first-parent", "--reverse", f"{base}..HEAD").stdout.split()
     start = base
-    for commit in commits:
+    for commit in list_commits(base):
         if commit in ignored:
             check_diff(start, f"{commit}^")
             start = commit
