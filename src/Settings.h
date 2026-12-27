@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "AlarmVolume.h"
 #include "SettingsAlarm.h"
 #include "SettingsSchedule.h"
 #include "enums.h"
@@ -119,6 +120,11 @@ public:
     int alarm_no_data_repeat_seconds = 600;
     std::vector<AlertWindow> alarm_no_data_alert_windows;
     String alarm_no_data_melody;
+    // Volume levels, see AlarmVolume.h.
+    int alarm_high_volume = ALARM_VOLUME_MAX;
+    int alarm_low_volume = ALARM_VOLUME_MAX;
+    int alarm_urgent_low_volume = ALARM_VOLUME_MAX;
+    int alarm_no_data_volume = ALARM_VOLUME_MAX;
     bool additional_wifi_enable;
     String additional_wifi_type;
     String additional_wifi_ssid;

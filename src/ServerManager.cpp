@@ -620,7 +620,8 @@ void ServerManager_::setupWebServer(IPAddress ip) {
                 return;
             }
 
-            PeripheryManager.playRTTTLString(melody);
+            // Without a volume, or with an unknown one, the melody plays at the maximum.
+            PeripheryManager.playRTTTLString(melody, data["volume"].as<int>());
             request->send(200, "application/json", "{\"status\": \"ok\"}");
         }));
 

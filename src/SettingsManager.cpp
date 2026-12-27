@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+#include "AlarmVolume.h"
 #include "BGAlarmSchedule.h"
 #include "ConfigStore.h"
 #include "SettingsAlarm.h"
@@ -287,6 +288,10 @@ bool SettingsManager_::loadSettingsFromFile() {
         readAlarmRepeatInterval((*doc)["alarm_no_data_repeat_interval_seconds"]);
     settings.alarm_no_data_alert_windows = readAlertWindows((*doc)["alarm_no_data_alert_windows"]);
     settings.alarm_no_data_melody = (*doc)["alarm_no_data_melody"].as<String>();
+    settings.alarm_high_volume = alarmVolumeOrMax((*doc)["alarm_high_volume"].as<int>());
+    settings.alarm_low_volume = alarmVolumeOrMax((*doc)["alarm_low_volume"].as<int>());
+    settings.alarm_urgent_low_volume = alarmVolumeOrMax((*doc)["alarm_urgent_low_volume"].as<int>());
+    settings.alarm_no_data_volume = alarmVolumeOrMax((*doc)["alarm_no_data_volume"].as<int>());
     settings.alarm_intensive_mode = (*doc)["alarm_intensive_mode"].as<bool>();
 
     // Additional WiFi
@@ -498,6 +503,10 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["alarm_no_data_repeat_interval_seconds"] = settings.alarm_no_data_repeat_seconds;
     writeAlertWindows(*doc, "alarm_no_data_alert_windows", settings.alarm_no_data_alert_windows);
     (*doc)["alarm_no_data_melody"] = settings.alarm_no_data_melody;
+    (*doc)["alarm_high_volume"] = settings.alarm_high_volume;
+    (*doc)["alarm_low_volume"] = settings.alarm_low_volume;
+    (*doc)["alarm_urgent_low_volume"] = settings.alarm_urgent_low_volume;
+    (*doc)["alarm_no_data_volume"] = settings.alarm_no_data_volume;
     (*doc)["alarm_intensive_mode"] = settings.alarm_intensive_mode;
 
     // Additional WiFi

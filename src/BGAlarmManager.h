@@ -1,6 +1,7 @@
 #ifndef BGAlarmManager_h
 #define BGAlarmManager_h
 
+#include <AlarmVolume.h>
 #include <Arduino.h>
 #include <BGAlarmSchedule.h>
 #include <SettingsAlarm.h>
@@ -14,6 +15,7 @@ struct AlarmData {
     BGAlarmTiming timing;
     std::vector<AlertWindow> alertWindows;
     String alarmSound;
+    int volume;
 };
 
 class BGAlarmManager_ {
@@ -26,6 +28,7 @@ private:
     BGAlarmTiming noDataTiming = {0, 0};
     std::vector<AlertWindow> noDataAlertWindows;
     String noDataSound;
+    int noDataVolume = ALARM_VOLUME_MAX;
     // The glucose alert whose range holds `value`, a shown value, or NO_ALARM.
     int glucoseAlarmFor(int value) const;
     BGAlarmSchedule schedule;

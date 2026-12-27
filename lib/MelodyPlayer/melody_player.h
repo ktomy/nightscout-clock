@@ -99,12 +99,12 @@ public:
     void changeTempo(int newTempo);
 
     /**
-     * Set the volume (0-255 value) of the player (only works on ESP32 platform)
-     * The volume is changed by adjusting the duty-cycle of the pwm signal sent to the piezo
-     * A value of 0 will produce no sound while a value of 255 will set the duty cycle to 50%,
+     * Set the volume of the player, from its next note on (only works on ESP32 platform)
+     * The volume is changed by adjusting the duty-cycle of the pwm signal sent to the piezo, in 1/1024.
+     * A value of 0 will produce no sound while a value of 511 will set the duty cycle to 50%,
      * wich will produce the highest possible volume for the piezo.
      */
-    void setVolume(byte volume);
+    void setDuty(unsigned short newDuty);
 
     /**
      * Move the current melody and player's state to the given destination Player.
@@ -122,7 +122,7 @@ public:
 
 private:
     unsigned char pin;
-    byte volume = 125;
+    unsigned short duty = 511;
     bool loop = false;
     bool muted = false;
     void (*stopCallback)(void) = NULL;
@@ -271,6 +271,13 @@ private:
      * Configure pin to emit PWM.
      */
     void turnOn();
+
+#ifdef ESP32
+    /**
+     * Sound a frequency at the current volume, or nothing for a rest (frequency 0).
+     */
+    void writeTone(unsigned short frequency);
+#endif
 
     /**
      * Disable PWM and put the buzzer is low-power state.

@@ -6,6 +6,7 @@
 #include <melody_player.h>
 
 #include "Adafruit_SHT31.h"
+#include "AlarmVolume.h"
 #include "DisplayManager.h"
 #include "LowBatteryAlert.h"
 #include "SettingsManager.h"
@@ -146,6 +147,7 @@ void PeripheryManager_::tick() {
                 BATTERY_PERCENT, SettingsManager.settings.low_battery_alert_enable, player.isPlaying(),
                 currentMillis_BatTempHum)) {
             Melody melody = MelodyFactory.loadRtttlString(LOW_BATTERY_BEEP);
+            player.setDuty(alarmVolumeDuty(ALARM_VOLUME_MAX));
             player.playAsync(melody);
         }
         if (SENSOR_READING) {
@@ -260,8 +262,9 @@ const char* PeripheryManager_::readUptime() {
     return uptime;
 }
 
-const void PeripheryManager_::playRTTTLString(String rtttl) {
+const void PeripheryManager_::playRTTTLString(String rtttl, int volume) {
     static char melodyName[64];
     Melody melody = MelodyFactory.loadRtttlString(rtttl.c_str());
+    player.setDuty(alarmVolumeDuty(volume));
     player.playAsync(melody);
 }

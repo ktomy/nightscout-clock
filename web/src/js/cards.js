@@ -1034,7 +1034,7 @@ function alarmsTab() {
     return el("div.panel-stack",
         el("div.notice.info", icon("info"), el("div",
             el("b", "How alarms work. "),
-            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), or plays a rising three-note run 3 times (no data), then pauses for its repeat time; intensive mode keeps the high and low alerts beeping without a pause, while the no data alert keeps its repeat time. This continues until glucose is back in range, or for the no data alert until a new reading arrives, or until you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
+            "Even the maximum volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), or plays a rising three-note run 3 times (no data), then pauses for its repeat time; intensive mode keeps the high and low alerts beeping without a pause, while the no data alert keeps its repeat time. This continues until glucose is back in range, or for the no data alert until a new reading arrives, or until you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
         ...ALARMS.map(alarmCard),
         card("Repeat", null, el("div.stack",
             toggleRow("alarm_intensive_mode", "Intensive mode", "The high, low and urgent low alerts sound continuously until snoozed, instead of at their repeat time. The no data alert is not affected and keeps its own repeat time.")),
@@ -1108,7 +1108,7 @@ function alarmCard(a) {
         const tryIt = el("button.btn.sm", { type: "button", dataset: { alwaysOn: "1" }, onclick: async () => {
             if (!isValidRtttl(melody.value)) return toast("Please enter a valid RTTTL melody before testing.", "warn")
             try {
-                const r = await api.tryAlarm(melody.value.trim())
+                const r = await api.tryAlarm(melody.value.trim(), form.get(key("volume")))
                 const ok = r.ok && r.data && r.data.status === "ok"
                 toast(ok ? "You should hear the alert playing." : "Could not play the alert.", ok ? "ok" : "bad")
             } catch (e) { toast(e.message, "bad") }
@@ -1122,6 +1122,8 @@ function alarmCard(a) {
                 field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), a.snoozes, { numeric: true }),
                     "At least the repeat time, so snoozing never brings the alert back sooner.")),
             field(key("melody"), "Alert sound", el("div.stack", el("div.row", preset, tryIt), melody), "Choose a sound or enter a custom RTTTL melody."),
+            field(key("volume"), "Volume", selectInput(key("volume"), ALARM_VOLUMES, { numeric: true }),
+                "Some sounds change more than others. Check with Try on clock, from where you need to hear it, before relying on a lower volume."),
             alertWindows(a))
     })
     fs.append(body)

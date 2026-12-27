@@ -51,7 +51,7 @@ void MelodyPlayer::play() {
             delay(0.3f * computedNote.duration);
         } else {
 #ifdef ESP32
-            ledcWriteTone(pwmChannel, computedNote.frequency);
+            writeTone(computedNote.frequency);
 #else
             tone(pin, computedNote.frequency);
 #endif
@@ -109,9 +109,7 @@ void changeTone(MelodyPlayer* player) {
         } else {
             if (!player->muted) {
 #ifdef ESP32
-                ledcWriteTone(player->pwmChannel, computedNote.frequency);
-                if (false)
-                    ledcWrite(player->pwmChannel, player->volume);
+                player->writeTone(computedNote.frequency);
 #else
                 tone(player->pin, computedNote.frequency);
 #endif
@@ -244,18 +242,22 @@ void MelodyPlayer::turnOn() {
     // 2000 is a frequency, it will be changed at the first play
     ledcSetup(pwmChannel, 2000, resolution);
     ledcAttachPin(pin, pwmChannel);
-    ledcWrite(pwmChannel, volume);
+    // The duty is in 10 bits, as ledcWriteTone() sets the channel up.
+    ledcWrite(pwmChannel, duty / 4);
 #endif
 }
 
-void MelodyPlayer::setVolume(byte newVolume) {
-    volume = newVolume / 2;
 #ifdef ESP32
-    if (state == State::PLAY) {
-        ledcWrite(pwmChannel, volume);
+void MelodyPlayer::writeTone(unsigned short frequency) {
+    // Always sets the duty cycle to 50%, or to 0 for a rest, which has no frequency and must stay silent.
+    ledcWriteTone(pwmChannel, frequency);
+    if (frequency != 0) {
+        ledcWrite(pwmChannel, duty);
     }
-#endif
 }
+#endif
+
+void MelodyPlayer::setDuty(unsigned short newDuty) { duty = newDuty; }
 
 void MelodyPlayer::turnOff() {
 #ifdef ESP32
