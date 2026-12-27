@@ -308,10 +308,12 @@ bool SettingsManager_::loadSettingsFromFile() {
     if (settings.custom_nodatatimer_enable == true && settings.custom_nodatatimer > 5 &&
         settings.custom_nodatatimer <= 60) {
         settings.bg_data_too_old_threshold_minutes = settings.custom_nodatatimer;
+        settings.glucose_alarm_max_age_minutes = settings.custom_nodatatimer;
     } else {
-        settings.bg_data_too_old_threshold_minutes = 20;  // default value
+        settings.bg_data_too_old_threshold_minutes = 15;  // default value
+        settings.glucose_alarm_max_age_minutes = 20;      // default value
         if (settings.custom_nodatatimer_enable == true) {
-            DEBUG_PRINTLN("Custom No Data Timer value is invalid, using default value of 20 minutes.");
+            DEBUG_PRINTLN("Custom No Data Timer value is invalid, using the default values.");
         }
     }
 

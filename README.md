@@ -82,8 +82,8 @@ Horizontal bars in the bottom of the display<br />
 indicate the time since the last reading<br />
 No bars: less than one minute<br />
 1..5 green bars: 1..5 minutes<br />
-5 yellow bars: 6..19 minutes<br />
-value and bars use the configured old-data color from 20 minutes (default threshold)<br />
+5 yellow bars: 6..14 minutes<br />
+value and bars use the configured old-data color from 15 minutes (default threshold)<br />
 and the trend arrow is replaced by an X in the same color
 
 ##### Full glucose graph
@@ -279,7 +279,7 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
 - Choose one or more alert windows by weekday and start/end time. With no windows, an enabled alarm can sound at any time. Windows use the clock's configured timezone; an overnight window starts on the selected weekday and continues into the next morning. If the clock has not obtained the time yet, it allows alarms regardless of their windows.
 - Set how often each alarm repeats until snoozed: every 1, 2, 5 (default; 10 for the no-data alarm), 10, 15, 20, or 30 minutes. The snooze must be at least as long as the repeat interval, so snoozing never brings the alarm back sooner. Intensive mode overrides the repeat intervals of the high, low and urgent-low alarms and repeats them every 2 seconds; the no-data alarm keeps its own repeat interval.
 - When glucose moves from one alarm's range into another's, for example from low to urgent low or back, the new alarm sounds at once with its own repeat interval and snooze, even if the previous one was snoozed.
-- The optional **No data** alarm, off by default, sounds when no new reading has arrived for 10, 15, 20 (default), 30, 45 or 60 minutes, for example when the phone or uploader loses its connection or the clock loses WiFi, and stops when a new reading arrives. Until the clock shows the last reading as old (20 minutes, or **Show data as old after** on the Display tab), a high or low alarm for that reading sounds instead. Nothing sounds before the clock's first reading after it starts, so a clock that cannot reach its data source after a restart stays quiet. Its snooze lasts 10, 20 (default), 30, 60 or 120 minutes, or until data returns.
+- The optional **No data** alarm, off by default, sounds when no new reading has arrived for 10, 15, 20 (default), 30, 45 or 60 minutes, for example when the phone or uploader loses its connection or the clock loses WiFi, and stops when a new reading arrives. Until the last reading is 20 minutes old, or as old as **Show data as old after** on the Display tab says, a high or low alarm for that reading sounds instead. Nothing sounds before the clock's first reading after it starts, so a clock that cannot reach its data source after a restart stays quiet. Its snooze lasts 10, 20 (default), 30, 60 or 120 minutes, or until data returns.
 - Choose the default sound, one of six sound presets, or a custom RTTTL melody. The **Try** button plays the current melody on the clock without saving, even if that alarm is disabled.
 
 - The clock's buzzer is small and its volume cannot be changed, but some notes sound much louder on it than others. If an alarm is too quiet, try other presets or melodies with **Try** and keep the loudest.

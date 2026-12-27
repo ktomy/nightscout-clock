@@ -646,7 +646,7 @@ function oldDataCard() {
         field("data_old_color", "Color", swatches("data_old_color", OLD_DATA_COLORS, { label: "Color when data is old", fallback: "gray" }),
             "Also used for the \"no data\" screen. Gray is not visible at the lowest brightness, so if you run the clock dim, choose one of the others to keep stale readings readable."),
         el("hr.divider"),
-        toggleRow("custom_nodatatimer_enable", "Show data as old after", "Minutes without a reading before the clock shows data as old. Otherwise 20 minutes."),
+        toggleRow("custom_nodatatimer_enable", "Show data as old after", "Minutes without a reading before the clock shows data as old and stops its high or low alarm. Otherwise 15 minutes, and 20 for the alarm."),
         reactive(["custom_nodatatimer_enable"], () => form.get("custom_nodatatimer_enable")
             ? el("div.grid", field("custom_nodatatimer", "Minutes (6 to 60)", numberInput("custom_nodatatimer")))
             : el("span", { hidden: true }))),

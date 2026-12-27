@@ -97,7 +97,7 @@
     "custom_hostname": "",
     "clock_name": "",
     "custom_nodatatimer_enable": false,
-    "custom_nodatatimer": 20,
+    "custom_nodatatimer": 15,
     "low_battery_alert_enable": false,
     "data_old_color": "gray",
     "web_auth_enable": false,

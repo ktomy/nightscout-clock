@@ -373,8 +373,8 @@ const inOptions = (v, options) => options.some(o => String(o[0]) === String(v))
 // Whether a snooze, in minutes with 0 for until the next trigger, lasts at least as long as an alert's repeat interval in seconds:
 // a shorter snooze would bring the sound back sooner than not snoozing. The firmware stretches such a snooze to the interval.
 const snoozeCoversRepeat = (snoozeMinutes, repeatSeconds) => Number(snoozeMinutes) === 0 || Number(snoozeMinutes) * 60 >= Number(repeatSeconds)
-// The firmware's no-data time: the custom timer when it is on and 6-60, otherwise 20 minutes.
-const noDataMinutes = c => (c.custom_nodatatimer_enable && isInt(c.custom_nodatatimer) && c.custom_nodatatimer > 5 && c.custom_nodatatimer <= 60 ? c.custom_nodatatimer : 20)
+// The firmware's no-data time: the custom timer when it is on and 6-60, otherwise 15 minutes.
+const noDataMinutes = c => (c.custom_nodatatimer_enable && isInt(c.custom_nodatatimer) && c.custom_nodatatimer > 5 && c.custom_nodatatimer <= 60 ? c.custom_nodatatimer : 15)
 // A glucose value as typed in the selected units.
 /**
  * Require integer mg/dl storage and check that its displayed value fits the selected units' input range.
@@ -506,7 +506,7 @@ function validateConfig(c, ctx) {
     // Big text's late color has to start before data counts as old, which the no data timer sets, and look
     // different from old data.
     const bigText = getPath(c, "faces.big_text") || {}
-    const oldMinutes = c.custom_nodatatimer_enable && c.custom_nodatatimer > 5 && c.custom_nodatatimer <= 60 ? c.custom_nodatatimer : 20
+    const oldMinutes = noDataMinutes(c)
     const oldColor = c.data_old_color || "gray"
     if (active.includes("big_text") && (bigText.early_stale_color || "off") !== "off") {
         need("faces.big_text.early_stale_color", bigText.early_stale_color !== oldColor,

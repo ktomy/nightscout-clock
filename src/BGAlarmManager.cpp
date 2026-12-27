@@ -128,7 +128,7 @@ void BGAlarmManager_::tick() {
     }
 
     const long ageSeconds = glucoseReading->getSecondsAgo();
-    const long oldAfterSeconds = 60L * SettingsManager.settings.bg_data_too_old_threshold_minutes;
+    const long oldAfterSeconds = 60L * SettingsManager.settings.glucose_alarm_max_age_minutes;
     const int glucoseAlarm = ageSeconds <= oldAfterSeconds
                                  ? glucoseAlarmFor(toDisplayTenths(glucoseReading->sgv, mmol))
                                  : NO_ALARM;

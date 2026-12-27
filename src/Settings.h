@@ -129,7 +129,10 @@ public:
     bool custom_nodatatimer_enable;
     int custom_nodatatimer;
     bool low_battery_alert_enable = false;
-    int bg_data_too_old_threshold_minutes = 20;
+    // When the display marks a reading as old, and when its high or low alarm stops. The custom timer
+    // sets both. Without it alarms keep going longer, so a low is not silenced as soon as it looks old.
+    int bg_data_too_old_threshold_minutes = 15;
+    int glucose_alarm_max_age_minutes = 20;
     DISPLAY_COLOR data_old_color = DISPLAY_COLOR::GRAY;
     BigTextFaceSettings face_big_text;
     UnicornFaceSettings face_unicorn;
