@@ -3,8 +3,8 @@
 
 #include <cstdint>
 
-// Characters 7 rows high for a reading that shares the panel with other values: taller than the medium
-// font, and narrower than the large one, whose three digits leave no room for an arrow and an age.
+// Characters 7 rows high for a reading that shares the panel with its age: as bold as the large font and
+// a column narrower, so that three digits leave room for the age beside them.
 // This header stays free of Arduino dependencies so that test/ can compile it on the host.
 
 constexpr int TALL_TEXT_HEIGHT = 7;
@@ -18,16 +18,16 @@ struct TallGlyph {
 // The glyph for a digit or a decimal point; nullptr for anything else.
 inline const TallGlyph* tallGlyph(char character) {
     static const TallGlyph GLYPHS[] = {
-        {'0', 4, {0b0110, 0b1001, 0b1001, 0b1001, 0b1001, 0b1001, 0b0110}},
-        {'1', 3, {0b010, 0b110, 0b010, 0b010, 0b010, 0b010, 0b111}},
-        {'2', 4, {0b0110, 0b1001, 0b0001, 0b0010, 0b0100, 0b1000, 0b1111}},
-        {'3', 4, {0b1110, 0b0001, 0b0001, 0b0110, 0b0001, 0b0001, 0b1110}},
-        {'4', 4, {0b1001, 0b1001, 0b1001, 0b1111, 0b0001, 0b0001, 0b0001}},
-        {'5', 4, {0b1111, 0b1000, 0b1000, 0b1110, 0b0001, 0b0001, 0b1110}},
-        {'6', 4, {0b0110, 0b1000, 0b1000, 0b1110, 0b1001, 0b1001, 0b0110}},
-        {'7', 4, {0b1111, 0b0001, 0b0001, 0b0010, 0b0010, 0b0100, 0b0100}},
-        {'8', 4, {0b0110, 0b1001, 0b1001, 0b0110, 0b1001, 0b1001, 0b0110}},
-        {'9', 4, {0b0110, 0b1001, 0b1001, 0b0111, 0b0001, 0b0001, 0b0110}},
+        {'0', 6, {0b011110, 0b110011, 0b110011, 0b110011, 0b110011, 0b110011, 0b011110}},
+        {'1', 4, {0b0110, 0b1110, 0b0110, 0b0110, 0b0110, 0b0110, 0b1111}},
+        {'2', 6, {0b011110, 0b110011, 0b000011, 0b001110, 0b011000, 0b110000, 0b111111}},
+        {'3', 6, {0b011110, 0b110011, 0b000011, 0b001110, 0b000011, 0b110011, 0b011110}},
+        {'4', 6, {0b110011, 0b110011, 0b110011, 0b111111, 0b000011, 0b000011, 0b000011}},
+        {'5', 6, {0b111111, 0b110000, 0b111110, 0b000011, 0b000011, 0b110011, 0b011110}},
+        {'6', 6, {0b011110, 0b110000, 0b110000, 0b111110, 0b110011, 0b110011, 0b011110}},
+        {'7', 6, {0b111111, 0b000011, 0b000110, 0b001100, 0b001100, 0b011000, 0b011000}},
+        {'8', 6, {0b011110, 0b110011, 0b110011, 0b011110, 0b110011, 0b110011, 0b011110}},
+        {'9', 6, {0b011110, 0b110011, 0b110011, 0b011111, 0b000011, 0b000011, 0b011110}},
         {'.', 1, {0, 0, 0, 0, 0, 0, 1}},
     };
     for (const TallGlyph& glyph : GLYPHS) {

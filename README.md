@@ -220,7 +220,7 @@ Active insulin in units, beside the drop, and active carbs in grams, beside the 
 
 <img width="768" alt="Value and age" src="docs/images/faces/value_and_age.png" />
 
-The value in tall digits, the trend arrow, and in smaller digits how long ago the sensor measured it: minutes (`3'`), then hours (`2h`) and days. The age is white, turns yellow from 6 minutes, and takes the old-data color with the value once data is old. Bars as on the "Simple" face, below the arrow and the age. At the sensor's limits it shows the number, such as 39 or 401, instead of LOW or HIGH. Off by default.
+The value in wide digits, in smaller digits how long ago the sensor measured it: minutes (`3'`), then hours (`2h`) and days. The age is white, turns yellow from 6 minutes, and takes the old-data color with the value once data is old. The dots below it count the minutes like the bars on the "Simple" face, and the dots at the right edge show the trend as on "Glucose graph and value"; old data shows no trend. At the sensor's limits it shows the number, such as 39 or 401, instead of LOW or HIGH. Off by default.
 
 ##### Values from Nightscout
 
@@ -336,7 +336,7 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
   - Rainbow mood: a smiley whose expression follows the glucose range, beside the value in rainbow digits
   - Battery and uptime: battery level and time since start, off by default
   - Sensor age and uploader battery, pump age and battery, and IoB and CoB: three faces with values from Nightscout, off by default
-  - Value and age: value, trend and how many minutes ago it was measured, off by default
+  - Value and age: wide value, trend dots and how many minutes ago it was measured, off by default
 - 100/5.6 surprise mode: when a new reading shows exactly 100 mg/dl or 5.6 mmol/l, a Nyan unicorn runs across the screen once, then the selected face returns. It is on by default in new configurations; turn it off on the Display tab of the Web UI
 - Configurable color for old readings and no-data screens: gray (default), cyan, magenta, or blue. Choose it on the Display tab of the Web UI; the alternatives help keep stale readings visible at low brightness
 - Smart data and screen update timings: read data once it appears, refresh screen when needed

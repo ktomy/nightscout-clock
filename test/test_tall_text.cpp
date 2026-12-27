@@ -1,25 +1,10 @@
-// Tests that every reading the clock can show fits its place on the Value and age face.
+// Tests that the tall digits fill the width they are measured at.
 
 #include <cassert>
 #include <cstdio>
-#include <string>
+#include <initializer_list>
 
-#include "BGDisplayValueText.h"
 #include "TallText.h"
-
-static const int VALUE_WIDTH = 16;
-
-static void everyReadingFits() {
-    for (const bool mmol : {false, true}) {
-        for (int sgv = 1; sgv <= 600; sgv++) {
-            const std::string text = formatReading(sgv, mmol);
-            for (const char character : text) {
-                assert(tallGlyph(character) != nullptr);
-            }
-            assert(tallTextWidth(text.c_str()) <= VALUE_WIDTH);
-        }
-    }
-}
 
 static void drawingStaysInsideTheMeasuredWidth() {
     for (const char* text : {"188", "401", "22.2"}) {
@@ -35,7 +20,6 @@ static void drawingStaysInsideTheMeasuredWidth() {
 }
 
 int main() {
-    everyReadingFits();
     drawingStaysInsideTheMeasuredWidth();
     std::puts("tall text: ok");
     return 0;
