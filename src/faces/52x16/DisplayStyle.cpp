@@ -1,16 +1,16 @@
 #include "faces/DisplayStyle.h"
 
-#include "fonts/SmoothFonts.h"
+#include "fonts/PixelFonts.h"
 #include "managers/DisplayManager.h"
 
 const ClockFont& DisplayStyle::font(FONT_TYPE type) {
     switch (type) {
         case FONT_TYPE::LARGE:
-            return smoothLarge;
+            return largeFont;
         case FONT_TYPE::MEDIUM:
-            return smoothMedium;
+            return mediumFont;
         default:
-            return smoothSmall;
+            return textFont;
     }
 }
 
@@ -18,13 +18,9 @@ const ClockFont& DisplayStyle::font(FONT_TYPE type) {
 void DisplayStyle::drawBrightness(const std::string& text, int level, uint16_t color) {
     constexpr int SUN = 9;
     constexpr int GAP = 3;
-    // 15 is a lit pixel and 7 half of one.
-    static const uint8_t ICON[SUN][SUN] = {
-        {0, 0, 0, 0, 15, 0, 0, 0, 0},       {0, 15, 0, 0, 0, 0, 0, 15, 0},
-        {0, 0, 0, 7, 15, 7, 0, 0, 0},       {0, 0, 7, 15, 15, 15, 7, 0, 0},
-        {15, 0, 15, 15, 15, 15, 15, 0, 15}, {0, 0, 7, 15, 15, 15, 7, 0, 0},
-        {0, 0, 0, 7, 15, 7, 0, 0, 0},       {0, 15, 0, 0, 0, 0, 0, 15, 0},
-        {0, 0, 0, 0, 15, 0, 0, 0, 0},
+    static const char* const ICON[SUN] = {
+        "....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#",
+        "..#####..", "...###...", ".#.....#.", "....#....",
     };
     const bool bar = level >= 0;
     DisplayManager.setFont(FONT_TYPE::SMALL);
@@ -33,7 +29,9 @@ void DisplayStyle::drawBrightness(const std::string& text, int level, uint16_t c
     const int y = bar ? 1 : 3;
     for (int row = 0; row < SUN; row++) {
         for (int column = 0; column < SUN; column++) {
-            DisplayManager.blendPixel(x + column, y + row, color, ICON[row][column]);
+            if (ICON[row][column] == '#') {
+                DisplayManager.drawPixel(x + column, y + row, color);
+            }
         }
     }
     DisplayManager.setTextColor(color);
@@ -45,10 +43,9 @@ void DisplayStyle::drawBrightness(const std::string& text, int level, uint16_t c
     constexpr int STEP_WIDTH = 4;
     const int left = (MATRIX_WIDTH - STEPS * (STEP_WIDTH + 1) + 1) / 2;
     for (int step = 0; step < STEPS; step++) {
-        for (int i = 0; i < STEP_WIDTH * 2; i++) {
+        for (int i = 0; i < STEP_WIDTH; i++) {
             DisplayManager.blendPixel(
-                left + step * (STEP_WIDTH + 1) + i % STEP_WIDTH, 13 + i / STEP_WIDTH, color,
-                step < level ? 15 : 2);
+                left + step * (STEP_WIDTH + 1) + i, 14, color, step < level ? 15 : 2);
         }
     }
 }

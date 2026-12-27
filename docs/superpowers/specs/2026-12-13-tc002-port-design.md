@@ -7,7 +7,8 @@ The Ulanzi TC002 has a larger display than the TC001, a knob and a speaker, and 
 
 ## Goals
 
-- All 19 faces, drawn for 52x16 LEDs rather than scaled, with soft edges.
+- All 19 faces, designed for 52x16 LEDs rather than scaled: in fonts made for this resolution, with lines
+  one pixel thin.
 - The knob changes the brightness; the left and right buttons change the face.
 - The same settings page, showing what this clock has, and WiFi set up through it.
 - An installation that customers can do, updates from the settings page, and a way back to Ulanzi's firmware.
@@ -40,9 +41,18 @@ For the installation:
 
 - `src/faces/52x16/` has its own `FaceSet`, as `FaceSet.h` intends. IDs, settings and behavior are those of
   the TC001, so a settings file moves between the clocks.
-- Fonts and pictures are drawn with shades: `scripts/make_smooth_fonts.py` and `make_smooth_sprites.py` make
-  them, and the tests check that they are current. Edges that would be too dark to see at a low brightness
-  are left out there, so the digits stay sharp.
+- Every pixel is lit or dark, as LEDs show it. The fonts were made for screens of this resolution: Terminus
+  Font bold in 10, 12 and 15 rows for values, and Nicety, a ZX Spectrum font, in 7 rows for text, changes
+  and times. Smoothed outlines were tried first: at this size they look blurred and scaled. The arrows,
+  icons, smileys and pictures are drawn for this display. All of them are text files in
+  `scripts/pixel_art/`; `scripts/make_pixel_art.py` makes the code from them, and the tests check that it
+  is current.
+- What matters most is largest: the reading, then the change or the time, then the trend arrow, and the
+  age dots least, as one row of dots at the bottom edge. A reading takes the largest font it fits in, and
+  the arrow the size made for that font, so both have the same middle.
+- The graphs give in range five eighths of their height, and the ranges above and below the rest, so the
+  line, one pixel thin, has room where it usually is. Graph and BG has two rows: the reading, arrow and
+  change, and the graph under them.
 - Where the TC001 cannot fit a value, this display has room. Where it is still short, as with hours, minutes
   and seconds, the seconds are small.
 

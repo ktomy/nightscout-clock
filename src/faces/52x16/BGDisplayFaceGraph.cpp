@@ -2,32 +2,35 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
-#include "fonts/SmoothFonts.h"
+#include "fonts/PixelFonts.h"
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
+#include "managers/ServerManager.h"
 #include "platform/System.h"
+#include "readings/BGDisplayValueText.h"
 
 namespace {
-constexpr int MINUTES_PER_COLUMN = 5;
+constexpr int GRAPH_MINUTES = 180;
 // A longer gap between two readings stays empty.
 constexpr long LONGEST_GAP_SECONDS = 16 * 60;
-constexpr float LINE_WIDTH = 1.8f;
 
 // The sensor's limits, the ends of the scale.
 constexpr int LOWEST = 40;
 constexpr int HIGHEST = 400;
 
-// The height of a value, as the share of the graph above it. In range gets half of the graph, and the
-// other ranges share what is left, so each has its place whatever the limits are.
+// How far down a value is, as the share of the graph above it. In range gets five eighths of the
+// height, the high ranges a quarter and the low ones an eighth, so each has its place whatever the
+// limits are.
 float depthOf(float value, const GlucoseBands& bands) {
     const float STEPS[][2] = {
-        {HIGHEST, 0.04f},
-        {static_cast<float>(bands.urgentHigh), 0.15f},
-        {static_cast<float>(bands.high), 0.28f},
-        {static_cast<float>(bands.low), 0.75f},
-        {static_cast<float>(bands.urgentLow), 0.86f},
-        {LOWEST, 0.96f}};
+        {HIGHEST, 0.0f},
+        {static_cast<float>(bands.urgentHigh), 0.125f},
+        {static_cast<float>(bands.high), 0.25f},
+        {static_cast<float>(bands.low), 0.875f},
+        {static_cast<float>(bands.urgentLow), 0.9375f},
+        {LOWEST, 1.0f}};
     if (value >= STEPS[0][0]) {
         return STEPS[0][1];
     }
@@ -39,6 +42,10 @@ float depthOf(float value, const GlucoseBands& bands) {
         }
     }
     return STEPS[5][1];
+}
+
+int rowOf(float value, const GlucoseBands& bands, int height) {
+    return std::clamp(static_cast<int>(depthOf(value, bands) * height), 0, height - 1);
 }
 
 // The glucose at a time between two readings; below zero where there is none.
@@ -63,7 +70,7 @@ float valueAt(double epoch, const GlucoseReadings& readings) {
 }  // namespace
 
 void BGDisplayFaceGraph::drawGraph(
-    int x, int width, int minutes, int height, const GlucoseReadings& readings) const {
+    int x, int y, int width, int height, int minutes, const GlucoseReadings& readings) const {
     const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
     const double secondsPerColumn = minutes * 60.0 / width;
     // The right end is the newest reading's time, or now when that is long ago.
@@ -72,70 +79,77 @@ void BGDisplayFaceGraph::drawGraph(
     const double end = age >= 0 && age < LONGEST_GAP_SECONDS ? now - age : now;
 
     for (const int limit : {bands.low, bands.high}) {
-        const int row = static_cast<int>(depthOf(static_cast<float>(limit), bands) * height);
+        const int row = rowOf(static_cast<float>(limit), bands, height);
         for (int column = (width - 1) % 4; column < width; column += 4) {
-            DisplayManager.blendPixel(x + column, row, COLOR_GRAY, 5);
+            DisplayManager.blendPixel(x + column, y + row, COLOR_GRAY, 5);
         }
     }
 
-    const auto draw = [&](int column, float value, float top, float bottom) {
-        const uint16_t color = getBandColor(bands.level(static_cast<int>(std::lround(value))));
-        top = std::max(0.0f, top - LINE_WIDTH / 2);
-        bottom = std::min(static_cast<float>(height), bottom + LINE_WIDTH / 2);
-        for (int row = static_cast<int>(top); row < bottom; row++) {
-            const float covered = std::min(bottom, row + 1.0f) - std::max(top, static_cast<float>(row));
-            DisplayManager.blendPixel(
-                x + column, row, color, static_cast<int>(std::lround(15 * covered)));
-        }
-    };
-
+    // One pixel in each column; where the line jumps, the column fills the rows between, half of them
+    // on each side of the jump.
+    int previous = -1;
     for (int column = 0; column < width; column++) {
-        // Each column covers the line from its left to its right edge.
-        const double right = end - (width - 1 - column) * secondsPerColumn;
-        const float values[] = {
-            valueAt(right - secondsPerColumn, readings), valueAt(right - secondsPerColumn / 2, readings),
-            valueAt(right, readings)};
-        float top = static_cast<float>(height), bottom = 0, shown = -1;
-        for (const float value : values) {
-            if (value >= 0) {
-                const float y = depthOf(value, bands) * height;
-                top = std::min(top, y);
-                bottom = std::max(bottom, y);
-                shown = shown < 0 || value == values[1] ? value : shown;
-            }
+        const double middle = end - (width - 1 - column + 0.5) * secondsPerColumn;
+        float value = valueAt(middle, readings);
+        if (value < 0 && column == width - 1 && !readings.empty() &&
+            static_cast<double>(readings.back().epoch) > middle) {
+            value = static_cast<float>(readings.back().sgv);
         }
         // A reading alone, without a line to it, is a dot.
         for (const GlucoseReading& reading : readings) {
             const double epoch = static_cast<double>(reading.epoch);
-            if (shown < 0 && epoch > right - secondsPerColumn && epoch <= right) {
-                shown = static_cast<float>(reading.sgv);
-                top = bottom = depthOf(shown, bands) * height;
+            if (value < 0 && epoch > middle - secondsPerColumn / 2 &&
+                epoch <= middle + secondsPerColumn / 2) {
+                value = static_cast<float>(reading.sgv);
             }
         }
-        if (shown >= 0) {
-            draw(column, shown, top, bottom);
+        if (value < 0) {
+            previous = -1;
+            continue;
         }
+        const int row = rowOf(value, bands, height);
+        const uint16_t color = getBandColor(bands.level(static_cast<int>(std::lround(value))));
+        int from = row;
+        if (previous >= 0 && std::abs(row - previous) > 1) {
+            from = row > previous ? previous + 1 + (row - previous) / 2
+                                  : previous - 1 - (previous - row) / 2;
+            // The previous column's half.
+            const int step = row > previous ? 1 : -1;
+            for (int fill = previous + step; fill != from; fill += step) {
+                DisplayManager.drawPixel(x + column - 1, y + fill, color);
+            }
+        }
+        for (int fill = std::min(from, row); fill <= std::max(from, row); fill++) {
+            DisplayManager.drawPixel(x + column, y + fill, color);
+        }
+        previous = row;
     }
 }
 
 void BGDisplayFaceGraph::showReadings(const GlucoseReadings& readings, bool /*dataIsOld*/) const {
-    drawGraph(0, MATRIX_WIDTH, 180, MATRIX_HEIGHT, readings);
+    drawGraph(0, 0, MATRIX_WIDTH, MATRIX_HEIGHT, GRAPH_MINUTES, readings);
 }
 
 RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) const {
     return BGDisplayFace::getRenderDecision(ctx);
 }
 
+// The reading at the left, the change at the right and the arrow between them, in the text font, and
+// the age dots in the row between the text and the graph, under the change.
 void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+    constexpr int ROW = MATRIX_HEIGHT / 2;
     const GlucoseReading& reading = readings.back();
     const std::string text = textOf(reading);
-    constexpr int ARROW_X = MATRIX_WIDTH - 7;
-    const int textX = ARROW_X - 1 - widthOf(text, smoothMedium);
-    const int graphWidth = textX - 2;
-    drawGraph(0, graphWidth, graphWidth * MINUTES_PER_COLUMN, MATRIX_HEIGHT, readings);
-    drawText(text, textX, 0, smoothMedium, colorOf(reading, dataIsOld));
-    drawArrow(reading, ARROW_X, 2, trendArrows7, dataIsOld);
-    drawTimerBlocks(reading, MATRIX_WIDTH - textX, textX, MATRIX_HEIGHT - 2, 2);
+    const std::string diff = formatDiff(
+        readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
+    drawGraph(0, ROW, MATRIX_WIDTH, MATRIX_HEIGHT - ROW, GRAPH_MINUTES, readings);
+    const int textWidth = widthOf(text, textFont);
+    const int diffX = MATRIX_WIDTH - widthOf(diff, textFont);
+    drawText(text, 0, 0, textFont, colorOf(reading, dataIsOld));
+    drawArrow(
+        reading, centered(trendArrows7.capitalHeight, textWidth, diffX), 0, trendArrows7, dataIsOld);
+    drawText(diff, diffX, 0, textFont, dataIsOld ? getDataOldColor() : COLOR_WHITE);
+    drawTimerBlocks(reading, 9, MATRIX_WIDTH - 9, ROW - 1, 1);
 }
 
 RenderDecision BGDisplayFaceGraphAndBG::getRenderDecision(const RenderContext& ctx) const {

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <functional>
 
-// A picture for the 52x16 display, drawn by scripts/make_smooth_sprites.py. Each pixel belongs to one
+// A picture for the 52x16 display, made by scripts/make_pixel_art.py. Each pixel belongs to one
 // named part, such as a horn, and the face that shows the picture gives the parts their colors.
 struct Sprite {
     const uint8_t*

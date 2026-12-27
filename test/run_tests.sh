@@ -115,9 +115,7 @@ case $mode in
 esac
 
 if [[ -z $mode ]]; then
-    for script in make_smooth_fonts make_smooth_sprites; do
-        python3 "$PROJECT_DIR/scripts/$script.py" --check || failures=$((failures + 1))
-    done
+    python3 "$PROJECT_DIR/scripts/make_pixel_art.py" --check || failures=$((failures + 1))
 fi
 
 if [[ -z $mode ]] && ! node --test "$TEST_DIR"/test_*.mjs; then

@@ -1,6 +1,8 @@
 #include "faces/52x16/BGDisplayFaceText.h"
 
-#include "fonts/SmoothFonts.h"
+#include <algorithm>
+
+#include "fonts/PixelFonts.h"
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "managers/ServerManager.h"
@@ -8,13 +10,26 @@
 #include "readings/BGDisplayValueText.h"
 
 namespace {
-constexpr int SMALL_ARROW = 7;
-constexpr int MEDIUM_ARROW = 9;
-constexpr int BIG_ARROW = 11;
 constexpr unsigned long RAINBOW_STEP_MS = 60;
 
 bool showsMmol() { return SettingsManager.settings.bg_units != BG_UNIT::MGDL; }
+
+void drawCharacters(const std::string& text, int x, int y, const TextStyle& style) {
+    DisplayManager.setFont(*style.font);
+    for (const char character : text) {
+        const char one[] = {character, '\0'};
+        DisplayManager.printText(x, y + style.font->capitalHeight, one, TEXT_ALIGNMENT::LEFT, 2);
+        x += style.font->widthOf(character) + style.tracking;
+    }
+}
 }  // namespace
+
+// Only the fonts with two columns between their characters are drawn closer, so that they still keep
+// one.
+const std::vector<TextStyle> BGDisplayFaceText::FROM_HUGE = {
+    {&hugeFont}, {&hugeFont, -1}, {&largeFont}, {&largeFont, -1}, {&mediumFont}, {&textFont}};
+const std::vector<TextStyle> BGDisplayFaceText::FROM_LARGE = {
+    {&largeFont}, {&largeFont, -1}, {&mediumFont}, {&textFont}};
 
 std::string BGDisplayFaceText::textOf(const GlucoseReading& reading) {
     return formatShownReading(reading.sgv, showsMmol(), false);
@@ -28,47 +43,95 @@ uint16_t BGDisplayFaceText::colorOf(const GlucoseReading& reading, bool dataIsOl
     return dataIsOld ? getDataOldColor() : colorOf(reading);
 }
 
-int BGDisplayFaceText::widthOf(const std::string& text, const ClockFont& font) {
-    int width = -1;
-    for (const char character : text) {
-        width += font.widthOf(character);
+int BGDisplayFaceText::widthOf(const std::string& text, const TextStyle& style) {
+    if (text.empty()) {
+        return 0;
     }
-    return width;
+    int width = 0;
+    for (size_t i = 0; i + 1 < text.size(); i++) {
+        width += style.font->widthOf(text[i]) + style.tracking;
+    }
+    const FontGlyph* last = style.font->glyphOf(text.back());
+    return width + (last != nullptr ? last->width : 0);
 }
 
 void BGDisplayFaceText::drawText(
-    const std::string& text, int x, int y, const ClockFont& font, uint16_t color) {
-    DisplayManager.setFont(font);
+    const std::string& text, int x, int y, const TextStyle& style, uint16_t color) {
     DisplayManager.setTextColor(color);
-    DisplayManager.printText(x, y + font.capitalHeight, text.c_str(), TEXT_ALIGNMENT::LEFT, 2);
+    drawCharacters(text, x, y, style);
 }
 
-void BGDisplayFaceText::drawRainbowText(const std::string& text, int x, int y, const ClockFont& font) {
+void BGDisplayFaceText::drawRainbowText(const std::string& text, int x, int y, const TextStyle& style) {
     const int moved = static_cast<int>(System::millis() / 20 % 256);
-    DisplayManager.setFont(font);
     DisplayManager.setTextColors([moved](int column) {
         return getRainbowColor(static_cast<uint8_t>(moved + column * 255 / MATRIX_WIDTH));
     });
-    DisplayManager.printText(x, y + font.capitalHeight, text.c_str(), TEXT_ALIGNMENT::LEFT, 2);
+    drawCharacters(text, x, y, style);
     DisplayManager.setTextColor(COLOR_WHITE);
 }
 
+TextStyle BGDisplayFaceText::fitting(
+    const std::string& text, int width, const std::vector<TextStyle>& styles) {
+    for (const TextStyle& style : styles) {
+        if (widthOf(text, style) <= width) {
+            return style;
+        }
+    }
+    return styles.back();
+}
+
+const ClockFont& BGDisplayFaceText::arrowsFor(const ClockFont& font) {
+    if (font.capitalHeight >= trendArrows11.capitalHeight + 4) {
+        return trendArrows11;
+    }
+    return font.capitalHeight >= trendArrows10.capitalHeight ? trendArrows10 : trendArrows7;
+}
+
 void BGDisplayFaceText::drawArrow(
-    const GlucoseReading& reading, int x, int y, const ClockFont& font, bool dataIsOld,
+    const GlucoseReading& reading, int x, int y, const ClockFont& arrows, bool dataIsOld,
     uint16_t freshColor) const {
     const char trend = dataIsOld ? 'X' : static_cast<char>('0' + static_cast<int>(reading.trend));
-    drawText(std::string(1, trend), x, y, font, dataIsOld ? getDataOldColor() : freshColor);
+    drawText(std::string(1, trend), x, y, arrows, dataIsOld ? getDataOldColor() : freshColor);
+}
+
+void BGDisplayFaceText::drawAgeDots(const GlucoseReading& reading, int x) const {
+    drawTimerBlocks(reading, 9, x, MATRIX_HEIGHT - 1, 1);
+}
+
+BGDisplayFaceText::ValueWithArrow BGDisplayFaceText::placeWithArrow(
+    const std::string& text, int from, int to, const std::vector<TextStyle>& styles) {
+    ValueWithArrow place{};
+    int width = 0;
+    for (const TextStyle& style : styles) {
+        place.style = style;
+        place.arrows = &arrowsFor(*style.font);
+        width = widthOf(text, style) + ARROW_GAP + place.arrows->capitalHeight;
+        if (width <= to - from) {
+            break;
+        }
+    }
+    const int height = place.style.font->capitalHeight;
+    place.x = centered(width, from, to);
+    place.y = (MATRIX_HEIGHT - height) / 2;
+    place.arrowX = place.x + widthOf(text, place.style) + ARROW_GAP;
+    place.arrowY = place.y + (height - place.arrows->capitalHeight) / 2;
+    return place;
+}
+
+void BGDisplayFaceText::drawValueWithArrow(
+    const GlucoseReading& reading, const ValueWithArrow& place, uint16_t color, bool dataIsOld,
+    bool ageDots, uint16_t arrowColor) const {
+    drawText(textOf(reading), place.x, place.y, place.style, color);
+    drawArrow(reading, place.arrowX, place.arrowY, *place.arrows, dataIsOld, arrowColor);
+    if (ageDots) {
+        drawAgeDots(reading, place.arrowX + (place.arrows->capitalHeight - 9) / 2);
+    }
 }
 
 void BGDisplayFaceSimple::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
-    constexpr int ARROW_X = MATRIX_WIDTH - MEDIUM_ARROW;
-    drawText(
-        text, centered(widthOf(text, smoothLarge), 0, ARROW_X), 0, smoothLarge,
-        colorOf(reading, dataIsOld));
-    drawArrow(reading, ARROW_X, 2, trendArrows9, dataIsOld);
-    drawTimerBlocks(reading, MATRIX_WIDTH, 0, MATRIX_HEIGHT - 1);
+    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_LARGE);
+    drawValueWithArrow(reading, place, colorOf(reading, dataIsOld), dataIsOld, true);
 }
 
 uint16_t BGDisplayFaceSimpleDark::darkColorOf(
@@ -79,12 +142,11 @@ uint16_t BGDisplayFaceSimpleDark::darkColorOf(
 
 void BGDisplayFaceSimpleDark::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
-    constexpr int ARROW_X = MATRIX_WIDTH - MEDIUM_ARROW;
-    drawText(
-        text, centered(widthOf(text, smoothLarge), 0, ARROW_X), 1, smoothLarge,
-        darkColorOf(reading, dataIsOld, SettingsManager.settings.face_simple_dark.value_color));
-    drawArrow(reading, ARROW_X, 3, trendArrows9, dataIsOld, colorOf(reading));
+    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_LARGE);
+    drawValueWithArrow(
+        reading, place,
+        darkColorOf(reading, dataIsOld, SettingsManager.settings.face_simple_dark.value_color),
+        dataIsOld, false, colorOf(reading));
 }
 
 RenderDecision BGDisplayFaceSimpleDark::getRenderDecision(const RenderContext& ctx) const {
@@ -94,16 +156,12 @@ RenderDecision BGDisplayFaceSimpleDark::getRenderDecision(const RenderContext& c
 void BGDisplayFaceBigText::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const auto& settings = SettingsManager.settings.face_big_text;
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
-    constexpr int ARROW_X = MATRIX_WIDTH - BIG_ARROW;
-    drawText(
-        text, centered(widthOf(text, smoothHuge), 0, ARROW_X - 1), 0, smoothHuge,
+    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
+    drawValueWithArrow(
+        reading, place,
         isEarlyStale(reading, dataIsOld) ? static_cast<uint16_t>(settings.early_stale_color)
-                                         : colorOf(reading, dataIsOld));
-    drawArrow(reading, ARROW_X, settings.age_dots ? 0 : 2, trendArrows11, dataIsOld);
-    if (settings.age_dots) {
-        drawTimerBlocks(reading, BIG_ARROW, ARROW_X, MATRIX_HEIGHT - 2, 2);
-    }
+                                         : colorOf(reading, dataIsOld),
+        dataIsOld, settings.age_dots);
 }
 
 // Age dots change every minute; without them, a reading becomes early stale as time passes, so every
@@ -130,15 +188,10 @@ bool BGDisplayFaceBigText::isEarlyStale(const GlucoseReading& reading, bool data
 void BGDisplayFaceBigTextDark::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const auto& settings = SettingsManager.settings.face_big_text_dark;
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
-    constexpr int ARROW_X = MATRIX_WIDTH - BIG_ARROW;
-    drawText(
-        text, centered(widthOf(text, smoothHuge), 0, ARROW_X - 1), 0, smoothHuge,
-        darkColorOf(reading, dataIsOld, settings.value_color));
-    drawArrow(reading, ARROW_X, settings.age_dots ? 0 : 2, trendArrows11, dataIsOld, colorOf(reading));
-    if (settings.age_dots) {
-        drawTimerBlocks(reading, BIG_ARROW, ARROW_X, MATRIX_HEIGHT - 2, 2);
-    }
+    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
+    drawValueWithArrow(
+        reading, place, darkColorOf(reading, dataIsOld, settings.value_color), dataIsOld,
+        settings.age_dots, colorOf(reading));
 }
 
 RenderDecision BGDisplayFaceBigTextDark::getRenderDecision(const RenderContext& ctx) const {
@@ -152,11 +205,9 @@ void BGDisplayFaceBigTextRainbow::showReadings(const GlucoseReadings& readings, 
     if (!dataIsOld) {
         return;
     }
-    const std::string text = textOf(readings.back());
-    constexpr int ARROW_X = MATRIX_WIDTH - BIG_ARROW;
-    drawText(
-        text, centered(widthOf(text, smoothHuge), 0, ARROW_X - 1), 0, smoothHuge, getDataOldColor());
-    drawArrow(readings.back(), ARROW_X, 2, trendArrows11, true);
+    const GlucoseReading& reading = readings.back();
+    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
+    drawValueWithArrow(reading, place, getDataOldColor(), true, false);
 }
 
 RenderDecision BGDisplayFaceBigTextRainbow::getRenderDecision(const RenderContext& ctx) const {
@@ -169,25 +220,28 @@ void BGDisplayFaceBigTextRainbow::showAnimationFrame(
     const GlucoseReadings& readings, unsigned long /*frame*/) const {
     const GlucoseReading& reading = readings.back();
     const std::string text = textOf(reading);
-    constexpr int ARROW_X = MATRIX_WIDTH - BIG_ARROW;
+    const ValueWithArrow place = placeWithArrow(text, 0, MATRIX_WIDTH, FROM_HUGE);
     DisplayManager.clearMatrix();
-    drawRainbowText(text, centered(widthOf(text, smoothHuge), 0, ARROW_X - 1), 0, smoothHuge);
-    drawArrow(reading, ARROW_X, 2, trendArrows11, false, colorOf(reading));
+    drawRainbowText(text, place.x, place.y, place.style);
+    drawArrow(reading, place.arrowX, place.arrowY, *place.arrows, false, colorOf(reading));
 }
 
+// The change is second after the reading, so it is at the top right, over the arrow; the age dots are
+// under the reading.
 void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
     const std::string text = textOf(reading);
     const std::string diff = formatDiff(readings, showsMmol(), ServerManager.getUtcEpoch());
-    // +9.9 is the widest change, as wide as this column.
-    constexpr int SIDE_WIDTH = 17;
-    constexpr int SIDE_X = MATRIX_WIDTH - SIDE_WIDTH;
-    drawText(
-        text, centered(widthOf(text, smoothLarge), 0, SIDE_X - 1), 0, smoothLarge,
-        colorOf(reading, dataIsOld));
-    drawArrow(reading, SIDE_X + (SIDE_WIDTH - SMALL_ARROW) / 2, 0, trendArrows7, dataIsOld);
-    drawText(
-        diff, centered(widthOf(diff, smoothSmall), SIDE_X, MATRIX_WIDTH), 9, smoothSmall,
-        dataIsOld ? getDataOldColor() : COLOR_WHITE);
-    drawTimerBlocks(reading, SIDE_X - 1, 0, MATRIX_HEIGHT - 1);
+    const int sideWidth = std::max<int>(widthOf(diff, textFont), trendArrows7.capitalHeight);
+    const int sideX = MATRIX_WIDTH - sideWidth;
+    const TextStyle style = fitting(text, sideX - ARROW_GAP, FROM_LARGE);
+    const int height = style.font->capitalHeight;
+    const int x = centered(widthOf(text, style), 0, sideX - ARROW_GAP);
+    const int y = (MATRIX_HEIGHT - 1 - height) / 2;
+    drawText(text, x, y, style, colorOf(reading, dataIsOld));
+    drawText(diff, sideX, 0, textFont, dataIsOld ? getDataOldColor() : COLOR_WHITE);
+    drawArrow(
+        reading, sideX + (sideWidth - trendArrows7.capitalHeight) / 2, MATRIX_HEIGHT - 7, trendArrows7,
+        dataIsOld);
+    drawAgeDots(reading, centered(9, x, x + widthOf(text, style)));
 }

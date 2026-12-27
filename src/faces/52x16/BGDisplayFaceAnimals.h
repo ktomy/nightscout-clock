@@ -10,7 +10,7 @@ public:
     void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const override;
 
 protected:
-    static constexpr int PICTURE_WIDTH = 25;
+    static constexpr int PICTURE_WIDTH = 22;
     // Draws the picture for a step on the empty left part, or once the data is old its still,
     // pale version.
     virtual void drawPicture(

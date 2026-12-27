@@ -1,12 +1,25 @@
 #ifndef BGDISPLAYFACETEXT_H
 #define BGDISPLAYFACETEXT_H
 
+#include <string>
+#include <vector>
+
 #include "faces/BGDisplayFace.h"
 #include "faces/BGDisplayFaceWithAge.h"
 #include "fonts/ClockFont.h"
 
+// A font, and how many columns to add to or take from the gap between its characters.
+struct TextStyle {
+    const ClockFont* font;
+    int tracking = 0;
+};
+
 // Base of the 52x16 faces that show the reading as text. Positions are the top left corner of what is
 // drawn, in pixels.
+//
+// What matters most is the largest: the reading, then the change or the time, then the trend arrow, and
+// the age dots least, at the bottom edge. A reading takes the largest font it fits in, and its arrow the
+// size made for that font, so that both have the same middle.
 class BGDisplayFaceText : public BGDisplayFaceWithAge {
 protected:
     // The reading as shown: LOW or HIGH at the sensor's limits, its value otherwise.
@@ -15,19 +28,48 @@ protected:
     // The reading's range color, or the old-data color.
     uint16_t colorOf(const GlucoseReading& reading, bool dataIsOld) const;
     // The lit width, without the gap after the last character.
-    static int widthOf(const std::string& text, const ClockFont& font);
-    static void drawText(const std::string& text, int x, int y, const ClockFont& font, uint16_t color);
+    static int widthOf(const std::string& text, const TextStyle& style);
+    static int widthOf(const std::string& text, const ClockFont& font) { return widthOf(text, {&font}); }
+    static void drawText(const std::string& text, int x, int y, const TextStyle& style, uint16_t color);
+    static void drawText(const std::string& text, int x, int y, const ClockFont& font, uint16_t color) {
+        drawText(text, x, y, {&font}, color);
+    }
     // In a rainbow that runs across the display and moves.
-    static void drawRainbowText(const std::string& text, int x, int y, const ClockFont& font);
+    static void drawRainbowText(const std::string& text, int x, int y, const TextStyle& style);
+    // The first style in which the text is at most `width` wide, or the last one.
+    static TextStyle fitting(const std::string& text, int width, const std::vector<TextStyle>& styles);
     // In the middle between two columns, the second one excluded.
     static int centered(int width, int from, int to) { return from + (to - from - width) / 2; }
+    // The trend arrows as high as the font's characters, or the nearest smaller ones.
+    static const ClockFont& arrowsFor(const ClockFont& font);
     // The trend in an arrow font, or a cross once the data is old.
     void drawArrow(
-        const GlucoseReading& reading, int x, int y, const ClockFont& font, bool dataIsOld,
+        const GlucoseReading& reading, int x, int y, const ClockFont& arrows, bool dataIsOld,
         uint16_t freshColor = 0xFFFF) const;
+    // Five dots, one for each minute since the reading, along the bottom edge from x; 9 wide.
+    void drawAgeDots(const GlucoseReading& reading, int x) const;
+
+    // The reading and its arrow side by side, centered together, in the largest of the styles that fits.
+    struct ValueWithArrow {
+        TextStyle style;
+        const ClockFont* arrows;
+        int x, y;  // the reading's
+        int arrowX, arrowY;
+    };
+    static ValueWithArrow placeWithArrow(
+        const std::string& text, int from, int to, const std::vector<TextStyle>& styles);
+    // Draws the reading with its arrow, and the age dots under the arrow when `ageDots`.
+    void drawValueWithArrow(
+        const GlucoseReading& reading, const ValueWithArrow& place, uint16_t color, bool dataIsOld,
+        bool ageDots, uint16_t arrowColor = 0xFFFF) const;
+
+    static constexpr int ARROW_GAP = 3;
+    // The styles of a reading, largest first: from the huge font, or from the large one.
+    static const std::vector<TextStyle> FROM_HUGE;
+    static const std::vector<TextStyle> FROM_LARGE;
 };
 
-// The reading between two markers of its trend and age: the simplest face.
+// The reading beside its trend arrow, with the age dots under the arrow: the simplest face.
 class BGDisplayFaceSimple : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
@@ -71,7 +113,7 @@ public:
     void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const override;
 };
 
-// The reading, and at its right the trend over the change since the reading before.
+// The reading, and at its right the change since the reading before over the trend arrow.
 class BGDisplayFaceValueAndDiff : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;

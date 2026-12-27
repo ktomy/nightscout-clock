@@ -59,6 +59,7 @@ Use the IDE's PlatformIO actions or the helper scripts in `scripts/`; avoid call
 - `scripts/clock_address.py`: resolves the clock's address for scripts that call its API: `--url` first, then the git-ignored `.local_clock_ip` file in the repository root. New scripts that call the clock should use it.
 - `scripts/tc002/build.sh [--release] [--install [address]]`: builds the firmware for the Ulanzi TC002, without PlatformIO, and installs it over WiFi on a clock with any firmware. `scripts/ota.sh --tc002` installs it as an update.
 - `scripts/tc002/screen.py [--png file]`: shows what a TC002 with the debug firmware displays.
+- `scripts/make_pixel_art.py`: makes the fonts and pictures of the 52x16 display from the pixel art in `scripts/pixel_art/`; the tests check that its output is current.
 - `scripts/merge_bins.sh`: merges the build outputs into a single distributable binary, but this is not part of the active day-to-day workflow.
 
 ### Release workflow
