@@ -48,6 +48,7 @@ void BGDisplayManager_::setup() {
         {"sensor", "Sensor age and uploader battery", new BGDisplayFaceSensor()},
         {"pump", "Pump age and battery", new BGDisplayFacePump()},
         {"iob_cob", "IoB and CoB", new BGDisplayFaceIobCob()},
+        {"value_and_age", "Value and age", new BGDisplayFaceValueAndAge()},
     };
 
     configureActiveFaces();

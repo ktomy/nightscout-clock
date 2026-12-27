@@ -16,7 +16,7 @@ _Nightscout Clock (or NSClock) is an open-source product aimed at helping caregi
 
 ## Here is what it can do
 
-- 19 clock faces, including animated characters, rainbow faces, dark-room layouts, and a time-only face
+- 20 clock faces, including animated characters, rainbow faces, dark-room layouts, and a time-only face
 - Can get glucose data from **Dexcom Share**, **Medtronic CareLink**, Nightscout, **LibreLink Up** or **Medtrum EasyFollow**
 - Supports mg/dl and mmol/l
 - 10 minutes setup through web browser
@@ -216,6 +216,12 @@ The age of the cannula, or of the insulin if no cannula change is logged, and be
 
 Active insulin in units, beside the drop, and active carbs in grams, beside the fork. Needs [values from Nightscout](#values-from-nightscout), with the `iob` and `cob` plugins. Off by default.
 
+##### Value and age
+
+<img width="768" alt="Value and age" src="docs/images/faces/value_and_age.png" />
+
+Value, trend arrow, and how long ago the sensor measured it: minutes (`3M`), then hours (`2H`) and days. The age is white, turns yellow from 6 minutes, and takes the old-data color with the value once data is old. Bars as on the "Simple" face. Off by default.
+
 ##### Values from Nightscout
 
 The sensor, pump, and IoB and CoB faces show values that Nightscout calculates, so they need Nightscout as the data source. Add the plugins named above to the `ENABLE` setting of your Nightscout site. The clock asks for the values every 5 minutes while one of these faces is active, and a dash means that Nightscout does not have the value.
@@ -330,6 +336,7 @@ High, low, and urgent-low alarms each have their own threshold, repeat interval,
   - Rainbow mood: a smiley whose expression follows the glucose range, beside the value in rainbow digits
   - Battery and uptime: battery level and time since start, off by default
   - Sensor age and uploader battery, pump age and battery, and IoB and CoB: three faces with values from Nightscout, off by default
+  - Value and age: value, trend and how many minutes ago it was measured, off by default
 - 100/5.6 surprise mode: when a new reading shows exactly 100 mg/dl or 5.6 mmol/l, a Nyan unicorn runs across the screen once, then the selected face returns. It is on by default in new configurations; turn it off on the Display tab of the Web UI
 - Configurable color for old readings and no-data screens: gray (default), cyan, magenta, or blue. Choose it on the Display tab of the Web UI; the alternatives help keep stale readings visible at low brightness
 - Smart data and screen update timings: read data once it appears, refresh screen when needed

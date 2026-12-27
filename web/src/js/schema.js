@@ -86,6 +86,7 @@ const FACES = [
     { id: "sensor", name: "Sensor age and uploader battery", about: "Sensor age and the phone's battery, from Nightscout" },
     { id: "pump", name: "Pump age and battery", about: "Cannula or insulin age and the pump's battery, from Nightscout" },
     { id: "iob_cob", name: "IoB and CoB", about: "Active insulin and carbs, from Nightscout" },
+    { id: "value_and_age", name: "Value and age", about: "Value, trend and how many minutes ago the sensor measured it" },
 ]
 
 // The version of the settings format, and the faces version 0 knew. Must match SettingsMigration.h.
