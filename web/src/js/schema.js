@@ -12,6 +12,8 @@
  * @property {string} time Start time as HH:MM; may be empty while editing.
  * @property {string} face Registered clock-face ID.
  * @property {number} brightness Manual level 1–10, automatic mode 100/101, or red mode 102.
+ * @property {number} [brightness_warning] Brightness for a low or high reading; `brightness` when missing.
+ * @property {number} [brightness_urgent] Brightness for an urgent reading; `brightness` when missing.
  */
 /**
  * A recurring alarm window; an end earlier than its start crosses midnight.
@@ -659,6 +661,8 @@ const KEY_ITEMS = Object.fromEntries(ALARMS.map(a => [`alarm_${a.t}_alert_window
 KEY_ITEMS.face_schedule = row => isBlock(row) && isTime(row.time) && typeof row.face === "string"
     && inOptions(row.face, KEY_OPTIONS.default_face) && isInt(row.brightness)
     && inOptions(row.brightness, KEY_OPTIONS.brightness_level)
+    && [row.brightness_warning, row.brightness_urgent].every(value => value === undefined
+        || (isInt(value) && inOptions(value, KEY_OPTIONS.brightness_level)))
 
 // Whether a value from a file has the shape of the clock's own value and, for a list, is one of its options.
 // A block's settings take their options from "<key>.<setting>".

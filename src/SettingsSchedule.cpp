@@ -6,6 +6,12 @@
 #include "SettingsTime.h"
 #include "globals.h"
 
+// The brightness of a glucose band; 0, meaning the row's own brightness, when it is missing or unknown.
+static int readBandBrightness(JsonVariantConst value) {
+    const int brightness = value | 0;
+    return ScheduleBrightness::isKnown(brightness) ? brightness : 0;
+}
+
 String readFaceId(JsonVariantConst value) {
     if (value.is<int>()) {
         const char* id = numberedFaceId(value.as<int>());
@@ -34,11 +40,11 @@ std::vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
         FaceScheduleEntry entry;
         entry.startMinutes = parseTimeOfDayMinutes(item["time"].as<String>());
         entry.face = readFaceId(item["face"]);
-        entry.brightness = item["brightness"] | 0;
+        entry.brightness.inRange = item["brightness"] | 0;
+        entry.brightness.warning = readBandBrightness(item["brightness_warning"]);
+        entry.brightness.urgent = readBandBrightness(item["brightness_urgent"]);
 
-        const bool brightnessIsKnown = (entry.brightness >= 1 && entry.brightness <= 10) ||
-                                       (entry.brightness >= 100 && entry.brightness <= 102);
-        if (entry.startMinutes < 0 || !brightnessIsKnown) {
+        if (entry.startMinutes < 0 || !ScheduleBrightness::isKnown(entry.brightness.inRange)) {
             DEBUG_PRINTLN("Ignoring a schedule row that cannot be applied");
             continue;
         }
@@ -58,6 +64,12 @@ void writeFaceSchedule(
         JsonObject item = configured.add<JsonObject>();
         item["time"] = minutesAsTimeOfDay(entry.startMinutes);
         item["face"] = entry.face;
-        item["brightness"] = entry.brightness;
+        item["brightness"] = entry.brightness.inRange;
+        if (entry.brightness.warning != 0) {
+            item["brightness_warning"] = entry.brightness.warning;
+        }
+        if (entry.brightness.urgent != 0) {
+            item["brightness_urgent"] = entry.brightness.urgent;
+        }
     }
 }

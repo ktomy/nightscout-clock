@@ -182,6 +182,22 @@ test("a settings file takes red brightness, also in the schedule, and keeps the 
     assert.deepEqual(rejected.kept, ["brightness_level", "face_schedule"])
 })
 
+test("a schedule row can set the brightness for low or high and for urgent readings", () => {
+    const clock = validConfig()
+    const row = bands => ({ time: "22:00", face: clock.default_face, brightness: 2, ...bands })
+    const merge = rows => mergeSettingsFile({ face_schedule: rows }, clock, { network: false, tzNames: TZ_NAMES })
+
+    const rows = [row({ brightness_warning: 5, brightness_urgent: 8 }), { ...row({ brightness_urgent: 102 }), time: "23:00" }]
+    const merged = merge(rows)
+    assert.deepEqual(merged.kept, [])
+    assert.deepEqual(buildSaveJson(merged.config).face_schedule, rows)
+
+    for (const bad of [0, 11, 103, "5", null]) {
+        assert.deepEqual(merge([row({ brightness_warning: bad })]).kept, ["face_schedule"])
+        assert.deepEqual(merge([row({ brightness_urgent: bad })]).kept, ["face_schedule"])
+    }
+})
+
 const ALERTS = ["high", "low", "urgent_low"]
 const OFFERED_REPEATS = [60, 120, 300, 600, 900, 1200, 1800]
 const allAlertsOn = { alarm_high_enabled: true, alarm_low_enabled: true, alarm_urgent_low_enabled: true }

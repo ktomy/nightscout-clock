@@ -236,7 +236,7 @@ While cycling is enabled, the left and right buttons restart the interval withou
 
 #### Face and brightness schedule
 
-The **Daily schedule** card on the **Display** tab can change the clock's face and brightness at up to eight times each day. Each row gives a time, an active face, and a manual brightness level, an automatic mode, or red. That selection lasts until the next row, including overnight. For example, use Big text in the morning and Simple at brightness 1 in the evening. The buttons still change the face between rows. Scheduling and automatic cycling cannot both be on; until the clock knows the time, it stays on its default face.
+The **Daily schedule** card on the **Display** tab can change the clock's face and brightness at up to eight times each day. Each row gives a time, an active face, and a manual brightness level, an automatic mode, or red. That selection lasts until the next row, including overnight. For example, use Big text in the morning and Simple at brightness 1 in the evening. A row can also set a different brightness for low or high readings and for urgent ones, for example 2 in range, 5 when low or high and 8 when urgent, so that a clock kept dim at night brightens when glucose leaves the range. A reading that is too old uses the in-range brightness. The buttons still change the face and brightness; a changed brightness lasts until the next row, or until glucose moves to a range with a different one. Scheduling and automatic cycling cannot both be on; until the clock knows the time, it stays on its default face.
 
 ### Configuration web interface
 

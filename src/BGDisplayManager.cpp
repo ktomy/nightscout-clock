@@ -306,7 +306,9 @@ void BGDisplayManager_::configureFaceSchedule() {
 }
 
 // The row in force is the latest one passed today, else the last row; each row re-applies daily
-// at its time, even a single row. No known time means no row applies.
+// at its time, even a single row. No known time means no row applies. Within a row, the brightness is
+// applied again when the glucose band calls for another one, so a change made with the buttons lasts
+// until then.
 void BGDisplayManager_::updateFaceSchedule() {
     if (!faceScheduleActive) {
         return;
@@ -340,25 +342,53 @@ void BGDisplayManager_::updateFaceSchedule() {
         minuteOfDay == faceSchedule[current].startMinutes && minuteOfDay != lastScheduleMinuteOfDay;
     lastScheduleMinuteOfDay = minuteOfDay;
 
-    if (current == appliedScheduleEntry && !reachedRowTime) {
+    if (current != appliedScheduleEntry || reachedRowTime) {
+        appliedScheduleEntry = current;
+        applyScheduleEntry(faceSchedule[current]);
         return;
     }
-    appliedScheduleEntry = current;
-    applyScheduleEntry(faceSchedule[current]);
+
+    // A display that is off keeps its brightness for when it is turned on; the band's follows then.
+    const int brightness = faceSchedule[current].brightness.forLevel(getDisplayedLevel());
+    if (brightness != appliedScheduleBrightness && !MATRIX_OFF) {
+        applyScheduleBrightness(brightness);
+        // The faces choose some colors by brightness, and red mode changes the drawn frame.
+        maybeRrefreshScreen(true);
+    }
 }
 
 // Applied the way the Web UI or the buttons would: the brightness settings change in memory,
 // so the automatic modes carry on from there, and the face is switched.
 void BGDisplayManager_::applyScheduleEntry(const FaceScheduleEntry& entry) {
-    DEBUG_PRINTF("Schedule: face %s, brightness %d\n", entry.face.c_str(), entry.brightness);
-    if (entry.brightness >= 100) {
-        SettingsManager.settings.brightness_mode = static_cast<BRIGHTNES_MODE>(entry.brightness);
+    DEBUG_PRINTF("Schedule: face %s\n", entry.face.c_str());
+    applyScheduleBrightness(entry.brightness.forLevel(getDisplayedLevel()));
+    setFace(entry.face);
+}
+
+void BGDisplayManager_::applyScheduleBrightness(int brightness) {
+    DEBUG_PRINTF("Schedule: brightness %d\n", brightness);
+    appliedScheduleBrightness = brightness;
+    if (brightness >= 100) {
+        SettingsManager.settings.brightness_mode = static_cast<BRIGHTNES_MODE>(brightness);
     } else {
         SettingsManager.settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-        SettingsManager.settings.brightness_level = entry.brightness - 1;
+        SettingsManager.settings.brightness_level = brightness - 1;
     }
     DisplayManager.applySettings();
-    setFace(entry.face);
+}
+
+bool BGDisplayManager_::isDisplayedDataOld() const {
+    return displayedReadings.size() > 0 &&
+           displayedReadings.back().getSecondsAgo() >
+               60 * SettingsManager.settings.bg_data_too_old_threshold_minutes;
+}
+
+// The band of the reading on the display; INVALID without one, or when it is too old.
+BG_LEVEL BGDisplayManager_::getDisplayedLevel() const {
+    if (displayedReadings.size() == 0 || isDisplayedDataOld()) {
+        return BG_LEVEL::INVALID;
+    }
+    return glucoseBands.level(displayedReadings.back().sgv);
 }
 
 void BGDisplayManager_::commitRenderedState(bool dataIsOld) {
@@ -367,9 +397,7 @@ void BGDisplayManager_::commitRenderedState(bool dataIsOld) {
 }
 
 void BGDisplayManager_::runRenderCycle(RenderReason reason, const tm& timeInfo) {
-    bool dataIsOld = displayedReadings.size() > 0 &&
-                     displayedReadings.back().getSecondsAgo() >
-                         60 * SettingsManager.settings.bg_data_too_old_threshold_minutes;
+    bool dataIsOld = isDisplayedDataOld();
     RenderContext ctx{reason, timeInfo, dataIsOld, lastRenderedDataWasOld, displayedReadings};
 
     switch (currentFace->getRenderDecision(ctx)) {

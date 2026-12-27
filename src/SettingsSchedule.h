@@ -6,12 +6,13 @@
 
 #include <vector>
 
-// From this time of day, show this face at this brightness. The brightness is the Web UI's
-// value: 1-10 for a manual level, 100 and 101 for the two automatic modes, 102 for red.
+#include "ScheduleBrightness.h"
+
+// From this time of day, show this face at this brightness, which can differ between glucose bands.
 struct FaceScheduleEntry {
     int startMinutes = 0;  // minutes since midnight, 0-1439
     String face;
-    int brightness = 100;
+    ScheduleBrightness brightness;
 };
 
 #define FACE_SCHEDULE_MAX_ENTRIES 8
