@@ -15,7 +15,7 @@ struct TallGlyph {
     uint8_t rows[TALL_TEXT_HEIGHT];  // bit width - 1 is the leftmost pixel
 };
 
-// The glyph for a digit, a decimal point, or a letter of LOW and HIGH; nullptr for anything else.
+// The glyph for a digit or a decimal point; nullptr for anything else.
 inline const TallGlyph* tallGlyph(char character) {
     static const TallGlyph GLYPHS[] = {
         {'0', 4, {0b0110, 0b1001, 0b1001, 0b1001, 0b1001, 0b1001, 0b0110}},
@@ -29,12 +29,6 @@ inline const TallGlyph* tallGlyph(char character) {
         {'8', 4, {0b0110, 0b1001, 0b1001, 0b0110, 0b1001, 0b1001, 0b0110}},
         {'9', 4, {0b0110, 0b1001, 0b1001, 0b0111, 0b0001, 0b0001, 0b0110}},
         {'.', 1, {0, 0, 0, 0, 0, 0, 1}},
-        {'L', 4, {0b1000, 0b1000, 0b1000, 0b1000, 0b1000, 0b1000, 0b1111}},
-        {'O', 4, {0b0110, 0b1001, 0b1001, 0b1001, 0b1001, 0b1001, 0b0110}},
-        {'W', 5, {0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001}},
-        {'H', 4, {0b1001, 0b1001, 0b1001, 0b1111, 0b1001, 0b1001, 0b1001}},
-        {'I', 1, {1, 1, 1, 1, 1, 1, 1}},
-        {'G', 4, {0b0110, 0b1001, 0b1000, 0b1011, 0b1001, 0b1001, 0b0110}},
     };
     for (const TallGlyph& glyph : GLYPHS) {
         if (glyph.character == character) {

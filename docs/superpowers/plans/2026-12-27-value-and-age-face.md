@@ -37,6 +37,8 @@ share. The age text lives in an Arduino-free header with host tests. No new sett
 
 - **A new face, not a change to Value and delta,** so the delta stays available with the arrow buttons.
 - **Off in the factory settings,** as `CONTRIBUTING.md` asks of new faces. Turn it on in the Clock faces card.
+- **Always a number.** At the sensor's limits the other faces show LOW and HIGH; this one shows the reading as
+  received, such as 39 or 401, in its urgent color.
 - **15 minutes is the default for every face.** The **Show data as old after** setting still overrides it.
 - **High and low alarms keep their 20 minutes.** They used the same limit, so lowering it would have silenced
   a low alarm 5 minutes sooner when the signal drops. The custom setting still applies to both, as before.

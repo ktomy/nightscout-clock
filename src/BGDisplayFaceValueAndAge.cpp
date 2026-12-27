@@ -15,8 +15,9 @@ constexpr int AGE_X = 23;
 void BGDisplayFaceValueAndAge::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& lastReading = readings.back();
 
+    // Always the number, also at the sensor's limits, where the other faces show LOW and HIGH.
     const std::string value =
-        formatShownReading(lastReading.sgv, SettingsManager.settings.bg_units == BG_UNIT::MMOLL, false);
+        formatReading(lastReading.sgv, SettingsManager.settings.bg_units == BG_UNIT::MMOLL);
     const uint16_t valueColor = dataIsOld ? getDataOldColor() : getColorByBGValue(lastReading);
     drawTallText(
         value.c_str(), VALUE_RIGHT - tallTextWidth(value.c_str()), 0,
