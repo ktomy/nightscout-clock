@@ -6,7 +6,7 @@
 #include "globals.h"
 
 int getAverageValueForPeriod(
-    uint16_t fromSecondsAgo, uint16_t toSecondsAgo, std::list<GlucoseReading> readings) {
+    uint16_t fromSecondsAgo, uint16_t toSecondsAgo, const GlucoseReadings& readings) {
     unsigned long long fromEpoch = time(NULL) - fromSecondsAgo;
     unsigned long long toEpoch = time(NULL) - toSecondsAgo;
     // note, toEpoch is older than fromEpoch
@@ -36,23 +36,23 @@ int getAverageValueForPeriod(
     return average;
 }
 
-int getNormalIntervalYPosition(int value, GlucoseInterval interval) {
+int getNormalIntervalYPosition(int value, const GlucoseBands& bands) {
     int yForHighestValue = 2;
     int yForLowestValue = 5;
 
     int out_max = yForLowestValue + 1 - yForHighestValue;
-    int relative_y_inverted = map(value, interval.low_boundary, interval.high_boundary, 0, out_max);
+    int relative_y_inverted =
+        map(bands.shown(value), bands.shown(bands.low), bands.shown(bands.high), 0, out_max);
     int y = yForLowestValue - relative_y_inverted;
 
     return y;
 }
 
 void BGDisplayFaceGraphBase::showGraph(
-    uint8_t x_position, uint8_t length, uint16_t forMinutes,
-    const std::list<GlucoseReading>& readings) const {
+    uint8_t x_position, uint8_t length, uint16_t forMinutes, const GlucoseReadings& readings) const {
     auto pixelSizeSeconds = (forMinutes * 60) / length;
 
-    auto intervals = bgDisplayManager.getGlucoseIntervals();
+    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
 
 #ifdef DEBUG_DISPLAY
     String pixels = "Graph pixels (right to left): ";
@@ -64,21 +64,10 @@ void BGDisplayFaceGraphBase::showGraph(
     }
 
     DEBUG_PRINTLN(readingsDebug);
-    DEBUG_PRINTLN(intervals.toString());
+    DEBUG_PRINTF(
+        "Glucose bands: urgent low %d, low %d, high %d, urgent high %d\n", bands.urgentLow, bands.low,
+        bands.high, bands.urgentHigh);
 #endif
-
-    GlucoseInterval normalInterval = GlucoseInterval();
-
-    for (const GlucoseInterval& interval : intervals.intervals) {
-        if (interval.intarval_type == BG_LEVEL::NORMAL) {
-            normalInterval = interval;
-            break;
-        }
-    }
-
-    if (normalInterval.intarval_type == BG_LEVEL::INVALID) {
-        DisplayManager.showFatalError("No normal interval present, please set up");
-    }
 
     for (int i = 0; i < length; i++) {
         auto average =
@@ -97,7 +86,7 @@ void BGDisplayFaceGraphBase::showGraph(
         int y = -1;
         uint16_t color;
 
-        switch (intervals.getBGLevel(average)) {
+        switch (bands.level(average)) {
             case BG_LEVEL::URGENT_HIGH:
                 y = 0;
                 color = getBandColor(BG_LEVEL::URGENT_HIGH);
@@ -107,7 +96,7 @@ void BGDisplayFaceGraphBase::showGraph(
                 color = getBandColor(BG_LEVEL::WARNING_HIGH);
                 break;
             case BG_LEVEL::NORMAL:
-                y = getNormalIntervalYPosition(average, normalInterval);
+                y = getNormalIntervalYPosition(average, bands);
                 color = getBandColor(BG_LEVEL::NORMAL);
                 break;
             case BG_LEVEL::WARNING_LOW:

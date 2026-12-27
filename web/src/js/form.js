@@ -7,6 +7,7 @@
  * @property {Set<string> | null} tzNames Known timezone names, or null before loading them.
  * @property {string} [status] Last source name announced to dependent controls.
  * @property {number} [patients] Patient count used to notify the patient picker of newly loaded data.
+ * @property {number} [carelink] When the clock's CareLink sign-in last changed, to redraw the sign-in panel.
  */
 
 // Keep the saved configuration, editable draft, validation errors, and subscriptions private.
@@ -72,19 +73,19 @@ const form = (() => {
         get loaded() { return !!draft },
         /**
          * Read a setting from the draft, returning undefined before configuration has loaded.
-         * @param {string} key - Setting key to read from the draft.
+         * @param {string} key - Setting key, or dotted path, to read from the draft.
          * @returns {JsonValue | undefined}
          */
-        get(key) { return draft ? draft[key] : undefined },
+        get(key) { return draft ? getPath(draft, key) : undefined },
         /**
          * Update a draft setting only when its value changes, then validate and announce the changed key.
-         * @param {string} key - Setting key to update.
+         * @param {string} key - Setting key, or dotted path, to update.
          * @param {JsonValue} value - Replacement draft value.
          * @returns {void}
          */
         set(key, value) {
-            if (sameJson(draft[key], value)) return
-            draft[key] = value
+            if (sameJson(getPath(draft, key), value)) return
+            setPath(draft, key, value)
             revalidate()
             events.emit("change", key)
         },

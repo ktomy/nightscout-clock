@@ -1,3 +1,5 @@
+// Page start-up, the header, login, and Save.
+
 // Start the settings page and connect API responses, form changes, and DOM updates.
 // Own the header, authentication screens, save/restart flow, and firmware update check.
 
@@ -38,6 +40,7 @@ function wireName() {
     input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); done() } })
 }
 
+// ---------- header ----------
 /**
  * ---------- header ----------
  * Update a header status badge by changing its dot class and displayed value.
@@ -53,23 +56,44 @@ function pill(id, dot, value) {
 }
 
 /**
+ * Show the WiFi signal strength as bars in the WiFi badge, or remove them when there is none to show.
+ * @param {?number} rssi - Signal strength in dBm, or null when the clock is not on a network.
+ * @returns {void}
+ */
+function renderSignal(rssi) {
+    const p = $("#pill_wifi")
+    $(".signal-bars", p)?.remove()
+    if (rssi === null) { p.title = ""; return }
+    const level = signalLevel(rssi)
+    p.append(signalBars(level))
+    p.title = `Connected, ${SIGNAL_WORDS[level - 1].toLowerCase()} signal (${rssi} dBm)`
+}
+
+/**
  * Store the latest clock status and refresh connection, source, and glucose badges.
- * Notify dependent controls when the clock first reports LibreLinkUp as its active source.
+ * Notify dependent controls when the clock first reports LibreLinkUp or Medtronic CareLink as its active source.
  * @param {ClockStatus} s - Latest status response from the clock.
  * @returns {void}
  */
 function renderStatus(s) {
-    const wasLlu = ui.status && ui.status.bgSource === "LIBRELINKUP"
+    const was = ui.status && ui.status.bgSource
     ui.status = s
-    pill("pill_wifi", s.isInAPMode ? "warn" : s.isConnected ? "ok" : "bad", s.isInAPMode ? "Initial mode" : s.isConnected ? "Connected" : "Not connected")
+    const rssi = s.isConnected && !s.isInAPMode && s.rssi < 0 ? s.rssi : null
+    const wifi = s.isInAPMode ? "Setup mode" : rssi !== null ? SIGNAL_WORDS[signalLevel(rssi) - 1] : s.isConnected ? "Connected" : "Not connected"
+    pill("pill_wifi", s.isInAPMode ? "warn" : s.isConnected ? "ok" : "bad", wifi)
+    renderSignal(rssi)
     pill("pill_internet", s.hasInternet ? "ok" : "bad", s.hasInternet ? "Yes" : "No")
     const st = s.bgSourceStatus
-    const text = st === "connected" ? "Connected" : st === "initialized" ? (s.isInAPMode ? "Initial mode" : "Connecting") : `Error: ${SOURCE_STATUS_TEXT[st] || st || "unknown"}`
+    const text = st === "connected" ? "Connected" : st === "initialized" ? (s.isInAPMode ? "Setup mode" : "Connecting") : `Error: ${SOURCE_STATUS_TEXT[st] || st || "unknown"}`
     pill("pill_source", st === "connected" ? "ok" : st === "initialized" ? "warn" : "bad", text)
+    $("#pill_source").title = st ? `Clock status: ${st}` : ""
     const units = form.get("units")
-    pill("pill_reading", s.sgv ? "info" : "", s.sgv ? `${mgdlToText(s.sgv, units)} ${unitLabel(units)}` : "–")
-    $("#clock_sub").textContent = `${ui.versions.current ? "v" + ui.versions.current + " · " : ""}${location.host}`
-    if (s.bgSource === "LIBRELINKUP" && !wasLlu) form.setCtx("status", s.bgSource)
+    // LOW and HIGH are words, not values in a unit.
+    const reading = readingText(s.sgv, units)
+    const shown = reading === "LOW" || reading === "HIGH" ? reading : `${reading} ${unitLabel(units)}`
+    pill("pill_reading", s.sgv ? "info" : "", s.sgv ? shown : "–")
+    $("#clock_sub").textContent = `${ui.versions.current ? "v" + ui.versions.current + " · " : ""}${location.host} · online`
+    if ((s.bgSource === "LIBRELINKUP" || s.bgSource === "MEDTRONIC") && was !== s.bgSource) form.setCtx("status", s.bgSource)
 }
 
 /**
@@ -78,6 +102,7 @@ function renderStatus(s) {
  */
 function renderStatusError() {
     ["pill_wifi", "pill_internet", "pill_source", "pill_reading"].forEach(id => pill(id, "", "Unknown"))
+    renderSignal(null)
     $("#clock_sub").textContent = `${location.host} · not answering`
 }
 
@@ -89,7 +114,7 @@ function renderStatusError() {
 function renderDirty() {
     const changes = form.changes()
     const n = changes.length
-    $("#dirty_text").textContent = n ? `${n} unsaved change${n > 1 ? "s" : ""}` : "No unsaved changes"
+    $("#dirty_text").textContent = n ? `${n} unsaved change${n > 1 ? "s" : ""} · the clock will restart` : "No unsaved changes"
     $("#discard").hidden = !n
     $$("[data-tab]").forEach(b => {
         const dirty = changes.some(k => tabOfKey(k) === b.dataset.tab)
@@ -124,9 +149,10 @@ async function save() {
     if (keys.length) {
         const first = keys[0]
         showTab(tabOfKey(first))
+        await nextFrame()
         const box = $(`#tab_${tabOfKey(first)} [data-field="${first}"]`)
         if (box) {
-            box.scrollIntoView({ block: "center" })
+            box.scrollIntoView({ block: "center", behavior: "smooth" })
             const control = $("input,select,button", box)
             if (control) control.focus({ preventScroll: true })
         }
@@ -135,7 +161,7 @@ async function save() {
     }
     const phases = {
         saving: ["Saving", "Sending the settings to the clock…"],
-        restarting: ["Restarting", "The clock is restarting to apply the changes."],
+        restarting: ["Restarting", "The clock is restarting to use the new settings."],
     }
     const result = await api.saveSettings(form.saveJson(), {
         setupMode: !!(ui.status && ui.status.isInAPMode),
@@ -171,7 +197,11 @@ async function reloadAfterSave() {
     if (!(r && r.ok)) return toast("Saved and restarted, but the settings couldn't be read back. Reload the page.", "warn", 8000)
     form.load(r.data)
     ui.patients = null
+    // The saved source's controls, such as the CareLink sign-in, follow the status: read it now rather than at the next poll.
+    const st = await api.status().catch(() => null)
+    if (st && st.ok && st.data) renderStatus(st.data)
     renderAll()
+    preview.setConfig(form.saveJson())
     toast("Saved. The clock restarted with the new settings.")
 }
 
@@ -186,8 +216,9 @@ function showLock(message) {
     for (const id of ["#app", "#savebar", "#loading_screen", "#rename"]) $(id).hidden = true
     editName(false)
     $("#lock_screen").hidden = false
-    $("#lock_message").textContent = message || "Authentication is enabled. Log in to change settings."
+    $("#lock_message").textContent = message || "Settings are locked. Enter the web password to change them."
     $("#lock_password").value = ""
+    $("#lock_password").focus()
 }
 
 /**
@@ -199,7 +230,7 @@ function showLock(message) {
 async function unlock(e) {
     e.preventDefault()
     const pw = $("#lock_password").value
-    if (!pw) { $("#lock_message").textContent = "Password is required to unlock."; return }
+    if (!pw) { $("#lock_message").textContent = "Enter the web password."; return }
     $("#lock_submit").disabled = true
     try {
         const r = await api.login(pw)
@@ -209,7 +240,7 @@ async function unlock(e) {
             if (form.loaded) showApp()
             else await loadSettings()
         } else {
-            $("#lock_message").textContent = "Invalid credentials."
+            $("#lock_message").textContent = r.status === 401 ? "That password isn't right." : "The clock didn't accept the login."
         }
     } catch (err) {
         $("#lock_message").textContent = err.message
@@ -227,6 +258,7 @@ async function lock() {
     location.reload()
 }
 
+// ---------- start ----------
 /**
  * ---------- start ----------
  * Mark the page ready and reveal the settings and save bar while hiding loading and login screens.
@@ -263,8 +295,11 @@ async function loadSettings() {
     try { const t = sessionStorage.getItem("tab"); if (TABS[t]) ui.tab = t } catch (e) { /* private mode */ }
     showTab(ui.tab)
     showApp()
-    // Background loads, after the form is usable.
-    await loadTimezones()
+
+    // Background loads, one at a time behind the status poll.
+    preview.setConfig(form.saveJson())
+    preview.start($("#sim_canvas")).catch(e => { $("#sim_note").textContent = e.message })
+    loadTimezones()
     loadVersions()
 }
 
@@ -301,49 +336,57 @@ async function loadTimezones() {
     form.setCtx("tzNames", ui.timezoneNames)
 }
 
+// The builds nsclock.app publishes. Each manifest names its version and, relative to itself, its files.
+const RELEASE_MANIFEST = "https://nsclock.app/manifest.json"
+const DEBUG_MANIFEST = "https://nsclock.app/debug/manifest-debug.json"
+// Where the firmware goes in flash, which identifies it among a manifest's files.
+const FIRMWARE_OFFSET = 0x10000
+
 /**
- * Compare dotted numeric versions component by component, treating missing parts as zero.
- * @param {string} a - First dotted numeric version.
- * @param {string} b - Version to compare against.
- * @returns {number} Negative if a is older, zero if equal, positive if newer.
+ * Read a published build's version and firmware address, with a five-second timeout.
+ * @param {string} url - The build's manifest.
+ * @returns {Promise<{version: string, url: string} | null>} Null when it could not be read.
  */
-function compareVersions(a, b) {
-    const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number)
-    for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0)
-    return 0
+async function readManifest(url) {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 5000)
+    try {
+        const res = await fetch(url, { cache: "no-store", signal: ctrl.signal })
+        if (!res.ok) return null
+        const manifest = await res.json()
+        const part = ((manifest.builds || [])[0]?.parts || []).find(p => p.offset === FIRMWARE_OFFSET)
+        if (!part || !manifest.version) return null
+        return { version: String(manifest.version).replace(/-debug$/, ""), url: new URL(part.path, url).href }
+    } catch (e) {
+        return null
+    } finally {
+        clearTimeout(timer)
+    }
 }
 
 /**
- * Read the clock's version and fetch the latest version from GitHub with a five-second timeout.
- * Compare them and update the version labels and update link or status message.
+ * Read the clock's version and kind, the builds nsclock.app publishes, and the firmware the clock can
+ * go back to, then show what the firmware card offers.
  * @returns {Promise<void>}
  */
 async function loadVersions() {
     const v = ui.versions
     v.current = (await api.version().catch(() => "")).trim()
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 5000)
-    try {
-        const res = await fetch("https://raw.githubusercontent.com/ktomy/nightscout-clock/refs/heads/main/data/version.txt?" + Date.now(), { cache: "no-store", signal: ctrl.signal })
-        v.latest = res.ok ? (await res.text()).trim() : ""
-    } catch (e) {
-        v.latest = ""
-    } finally {
-        clearTimeout(timer)
+    const status = ui.status || await api.status().then(r => (r.ok ? r.data : null)).catch(() => null)
+    v.debug = status && typeof status.debug === "boolean" ? status.debug : null
+    const [release, debug] = await Promise.all([readManifest(RELEASE_MANIFEST), readManifest(DEBUG_MANIFEST)])
+    v.published = {}
+    v.urls = {}
+    for (const [kind, build] of [["release", release], ["debug", debug]]) {
+        if (!build) continue
+        v.published[kind] = build.version
+        v.urls[kind] = build.url
     }
-    v.update = !!(v.latest && v.current && compareVersions(v.current, v.latest) < 0)
-    v.status = !v.current ? "Could not read the current version." : !v.latest ? "Could not check for updates." : v.update ? "" : "You are using the latest version."
-    /**
-     * Update a version label if its element currently exists in the page.
-     * @param {string} id - Selector of the version label.
-     * @param {string} text - Replacement label text.
-     * @returns {void}
-     */
-    const set = (id, text) => { const n = $(id); if (n) n.textContent = text }
-    set("#fw_current", v.current || "unknown")
-    set("#fw_latest", v.latest || "unknown")
-    const status = $("#fw_status")
-    if (status) status.replaceChildren(...versionStatusNodes())
+    const prev = await api.previousFirmware().catch(() => null)
+    v.previous = prev && prev.ok && prev.data && prev.data.available ? prev.data : null
+    v.failed = prev && prev.ok && prev.data && prev.data.failed ? prev.data : null
+    v.offer = v.debug == null ? { type: "unknown" } : firmwareOffer(v.current, v.debug, v.published)
+    renderFirmware()
 }
 
 /**
@@ -352,22 +395,43 @@ async function loadVersions() {
  * @returns {Promise<void>}
  */
 async function start() {
+    // On a phone the preview sits above the settings, so a tab tap scrolls to the tab's settings; on a wide
+    // screen the preview is beside them and the page goes back to the top.
+    const narrow = window.matchMedia("(max-width: 980px)")
     $$("[data-tab]").forEach(b => b.addEventListener("click", () => {
         // Select the clicked tab and bring its first controls into view.
         showTab(b.dataset.tab)
-        window.scrollTo({ top: 0 })
+        if (narrow.matches) $("main").scrollIntoView({ block: "start" })
+        else window.scrollTo({ top: 0 })
     }))
+    // A phone opens with the preview's reading controls folded, so the settings start near the top.
+    if (narrow.matches) $(".sim-controls").open = false
+    // Arrow keys move between the top tabs.
+    $(".tabs").addEventListener("keydown", e => {
+        const tabs = $$(".tabs [role=tab]")
+        const i = tabs.indexOf(document.activeElement)
+        if (i < 0) return
+        const next = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key]
+        if (next == null) return
+        e.preventDefault()
+        tabs[next].focus()
+        showTab(tabs[next].dataset.tab)
+    })
     const lockInput = $("#lock_password")
     lockInput.parentNode.insertBefore(passwordGroup(lockInput), null)
     $$("[data-icon]").forEach(n => n.prepend(icon(n.dataset.icon)))
     wireName()
+    wirePreview(form)
     $("#save").addEventListener("click", save)
-    $("#discard").addEventListener("click", () => { form.discard(); renderAll() })
+    $("#discard").addEventListener("click", () => { form.discard(); renderAll(); preview.setConfig(form.saveJson()) })
     $("#lock_form").addEventListener("submit", unlock)
     $("#lock_btn").addEventListener("click", lock)
     $("#loading_retry").addEventListener("click", () => location.reload())
 
-    form.on("change", renderDirty)
+    form.on("change", key => {
+        renderDirty()
+        if (!key.startsWith("ctx.")) preview.setConfig(form.saveJson())
+    })
     form.on("load", renderDirty)
     form.on("load", () => { ui.fileReport = null })
     form.on("load", () => { renderName(); editName(false) })
@@ -391,5 +455,8 @@ async function start() {
     await loadSettings()
     api.startStatus()
 }
+
+// For the site tests and for poking at the page from the console.
+window.nsclock = { form, api, preview, ui }
 
 start()

@@ -7,6 +7,8 @@ Contributions are welcomed. I will look into all the pull requests and will most
 - Fork `ktomy/nightscout-clock` directly and open your pull request from that fork. Pull requests from a fork of another fork will not be accepted.
 - Keep each pull request to a single feature or fix. Pull requests that bundle several features will not be accepted, because a pull request that adds or changes multiple things is hard to review. Split the work into separate pull requests instead.
 - Test on a real clock before creating any pull request that changes the firmware, including everything else in that pull request, such as web UI changes. Pull requests with firmware changes that were not tested on hardware will not be accepted. A pull request that changes only the web UI does not need hardware testing.
+- Format C++ changes with the repository's `.clang-format`. VS Code formats C++ files on save with it. `scripts/check_format.sh` checks the files in `src/` and `test/`, and `scripts/check_format.sh --fix` formats them. The same check runs on every pull request with clang-format 21.1.8 (`pipx install clang-format==21.1.8`), so a pull request that it fails will not be merged until it is formatted.
+- Change only the lines your change needs. Do not reformat, reindent, rewrap or re-save lines you do not otherwise change, and keep LF line endings, no trailing whitespace, and one newline at the end of every file. `scripts/check_whitespace.py` checks this, and the same check runs on every pull request: it fails on any hunk that changes only whitespace or line breaks. The repository's VS Code settings and `.editorconfig` keep files this way. If your editor formats files on save, limit that to C++ files, which `.clang-format` covers.
 - State what changed, why it was needed, and how it was tested.
 - Include screenshots when the change affects the web UI or display behavior.
 
@@ -32,8 +34,12 @@ My computer is running linux, but you can use Windows or MacOS as well, there ar
 - Install PlatformIO
   - install python as a PlatformIO dependency
 - clone the project using Visual Studio Code
-- Install Node.js using the version in `.node-version` for filesystem builds and screenshots. No npm packages are required.
-- Filesystem builds also find that version under NVM (`NVM_DIR` or `~/.nvm`) when VS Code does not inherit your shell's Node.js path. For other installations, start VS Code from a terminal where `node --version` works.
+- Install Node.js using the version in `.node-version`: every firmware build builds the settings page, which is part of the firmware. No npm packages are required.
+- Firmware builds also find that version under NVM (`NVM_DIR` or `~/.nvm`) when VS Code does not inherit your shell's Node.js path. For other installations, start VS Code from a terminal where `node --version` works.
+- Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html): every firmware build compiles the web UI's clock preview from the display code, and stops without it. Use the version that `node web/emulator/build.mjs --emsdk-version` prints:
+  - `git clone https://github.com/emscripten-core/emsdk.git ~/emsdk`
+  - `cd ~/emsdk && ./emsdk install <version> && ./emsdk activate <version>` (on Windows, `emsdk.bat`)
+  - Firmware builds find it in `~/emsdk`, in the folder set in `EMSDK`, or as `emcc` on `PATH`
 - PlatformIO should detect the project
 - Configure the serial port for your machine:
   - Copy `platformio.local.ini.example` to `platformio.local.ini`
@@ -47,10 +53,10 @@ My computer is running linux, but you can use Windows or MacOS as well, there ar
   - `.local_clock_ip` is ignored by Git. Without it, these scripts stop with an error unless you pass `--url`
 - You should be able to see PlatformIO tab in the sidebar
   - Select `ulanzi_debug` -> `General` -> `Build`
-  - `ulanzi_debug` -> `Platform` -> `Build Filesystem image`
   - Connect the clock to the USB port of your computer
-  - `ulanzi_debug` -> `Platform` -> `Upload Filesystem Image`
   - `ulanzi_debug` -> `General` -> `Upload and monitor`
+  - A clock with version 1.3.5 or earlier has an older flash layout: install it once with `scripts/build.sh --all --upload`, which also writes the bootloader and partition table
+  - Later, `scripts/ota.sh` installs your build over WiFi, without the cable
 - If you are lucky enough, the clock should restart and run your local version of NSClock
 - You should be able to see the debug output in the VS Code terminal
 - If something goes wrong and you are stuck, feel free to start a [discussion](https://github.com/ktomy/nightscout-clock/discussions)
@@ -62,17 +68,34 @@ Register the face instance, label, and a unique, stable snake_case ID (for examp
 `web/src/js/schema.js`, and use it in `FACE_DRAWERS` if the face has settings. Keep
 both lists in the intended navigation/display order. IDs do not depend on that
 order; no numeric ID allocation or face-count update is needed. Configuration
-stores these IDs in `default_face`, `inactive_faces`, and schedule rows.
+stores these IDs in `default_face`, `faces`, and schedule rows.
+
+Add an entry for the face to `faces` in `data/config_initial.json`, with `active` and
+the factory values of the face's own settings. Existing clocks get this entry when they
+are updated, so `"active": false` adds the face without it appearing on anyone's clock.
+
+The browser face simulator and the settings page's preview both come from `data/clockemu.js.gz`,
+which every firmware build compiles from the faces; see below.
 
 ### Updating the web UI screenshots
 
 The web UI source is in `web/src/`, including the original icon and timezone JSON in
-`web/src/assets/`. PlatformIO generates the compressed files in `data/` before building
-LittleFS, including IDE filesystem actions, `scripts/build.sh --fs` / `--all`, and both
-GitHub Actions build workflows. Firmware-only builds do not require Node.js.
+`web/src/assets/`. PlatformIO generates the compressed files in `data/` before every firmware
+build, and the firmware embeds them.
 
 The generated `.gz` files are ignored by Git. Commit changes to their sources, not the
-compressed outputs. Run `node web/build.mjs` to generate assets without building LittleFS.
+compressed outputs. Run `node web/build.mjs` to generate assets without building the firmware.
+
+The web UI's clock preview runs the display code as `data/clockemu.js.gz`, which is also ignored
+by Git. Firmware builds compile it with Emscripten from `src/` and `lib/` before the web assets,
+and skip the compile when nothing it uses has changed. To build it without building the firmware, run
+`node web/emulator/build.mjs`; it uses the libraries PlatformIO installed for `ulanzi_debug` or `ulanzi`.
+
+The README's clock face pictures are rendered by that preview, not photographed. After adding or
+changing a face, build the preview and run `node scripts/render_faces.mjs`: it saves every face as
+`docs/images/faces/<face id>.png`, each showing the same sample reading and time, and stops if the
+firmware's faces and `FACES` in `web/src/js/schema.js` differ. `--face <id>` renders one face only.
+A new face also needs a section, with its picture, under "Clockfaces" in the README.
 
 `scripts/screenshot_web_ui.py` renders the current `data/` web UI in headless Chromium
 and saves a full-page PNG of the Display tab to `docs/images/web-ui.png`.
@@ -117,4 +140,5 @@ Use `scripts/release.py` for `patch`, `minor`, and `major` releases.
 - Run `scripts/release.py patch`, `scripts/release.py minor`, or `scripts/release.py major`.
 - The script requires `main` to track `origin/main`, permits only pending `README.md` changelog edits, and fast-forward pulls before changing release metadata.
 - The script exits on any failed Git operation and atomically pushes the release commit with only its release tag, so neither remote ref is updated if the push is rejected.
-- After the tag is pushed, monitor the tag-triggered GitHub Actions workflow `Build and deploy on Github Pages`. The release is not complete until that workflow succeeds.
+- After the tag is pushed, monitor the tag-triggered GitHub Actions workflow `Build and release`. It publishes the GitHub release with the firmware and deploys https://nsclock.app/ with it. The release is not complete until that workflow succeeds.
+- To rebuild and republish an existing release, run `Build and release` from **Actions** with its tag, for example `v-1.3.1`. Site changes on `main` deploy by themselves through `Deploy site`, with the firmware of the current release.

@@ -133,21 +133,18 @@ function toggleRow(key, title, desc) {
 /**
  * Build a row of mutually exclusive option buttons and save the selected value to the draft.
  * Use aria-pressed to show the current choice and mark changes for validation.
- * @param {string} key - Draft setting to bind.
+ * @param {string} key - Draft setting to bind, or its dotted path.
  * @param {SelectOption[]} options - Button values and labels.
- * @param {{numeric?: boolean, label?: string, prop?: string}} [settings={}] - Value conversion and accessible group label.
+ * @param {{numeric?: boolean, label?: string}} [settings={}] - Value conversion and accessible group label.
  * @returns {HTMLElement}
  */
-function segmented(key, options, { numeric = false, label, prop } = {}) {
-    const name = prop ? `${key}_${prop}` : key
-    const get = () => (prop ? (form.get(key) || {})[prop] : form.get(key))
-    const put = v => form.set(key, prop ? { ...form.get(key), [prop]: v } : v)
-    const box = el("div.seg", { role: "group", "aria-label": label, id: idFor(name) })
-    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(String(get()) === b.dataset.value)))
+function segmented(key, options, { numeric = false, label } = {}) {
+    const box = el("div.seg", { role: "group", "aria-label": label, id: idFor(key) })
+    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(String(form.get(key)) === b.dataset.value)))
     for (const [value, text] of options) {
         box.append(el("button", {
             type: "button", dataset: { value: String(value) },
-            onclick: () => { put(numeric ? Number(value) : String(value)); form.touch(name); paint() },
+            onclick: () => { form.set(key, numeric ? Number(value) : String(value)); form.touch(key); paint() },
         }, text))
     }
     paint()
@@ -156,23 +153,20 @@ function segmented(key, options, { numeric = false, label, prop } = {}) {
 
 /**
  * Build a color picker as labelled swatches, for palettes too long to read as a row of text buttons.
- * @param {string} key - Draft setting to bind.
+ * @param {string} key - Draft setting to bind, or its dotted path.
  * @param {SelectOption[]} options - Color names and labels.
- * @param {{prop?: string, label?: string, fallback?: string}} [settings={}] - Nested property, accessible group label, and the color shown while the setting is unset.
+ * @param {{label?: string, fallback?: string}} [settings={}] - Accessible group label, and the color shown while the setting is unset.
  * @returns {HTMLElement}
  */
-function swatches(key, options, { prop, label, fallback } = {}) {
-    const name = prop ? `${key}_${prop}` : key
-    const get = () => (prop ? (form.get(key) || {})[prop] : form.get(key)) || fallback
-    const put = v => form.set(key, prop ? { ...form.get(key), [prop]: v } : v)
-    const box = el("div.swatches", { role: "group", "aria-label": label, id: idFor(name) })
+function swatches(key, options, { label, fallback } = {}) {
+    const box = el("div.swatches", { role: "group", "aria-label": label, id: idFor(key) })
     /**
      * Mark the swatch matching the draft as selected.
      * @returns {void}
      */
-    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === get())))
+    const paint = () => $$("button", box).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.value === (form.get(key) || fallback))))
     for (const [value, text] of options) {
-        box.append(el("button.swatch", { type: "button", dataset: { value }, onclick: () => { put(value); form.touch(name); paint() } },
+        box.append(el("button.swatch", { type: "button", dataset: { value }, onclick: () => { form.set(key, value); form.touch(key); paint() } },
             el("i", { style: `background:${COLOR_HEX[value]}` }), text))
     }
     paint()
@@ -228,7 +222,7 @@ function reactive(deps, build) {
  */
 function card(title, subtitle, body, { aside, id } = {}) {
     return el("section.card", { id },
-        el("div.card-head", el("h2", title), aside || null, subtitle ? el("p", subtitle) : null),
+        el("div.card-head", el("div", el("h2", title), subtitle ? el("p", subtitle) : null), aside || null),
         body)
 }
 
@@ -270,7 +264,7 @@ function toast(message, kind = "ok", ms = 4500) {
  * @returns {HTMLElement}
  */
 function displayTab() {
-    return el("div.stack", facesCard(), faceSwitchCard(), faceScheduleCard(), surpriseModeCard(), brightnessCard(), oldDataCard(), timeCard())
+    return el("div.panel-stack", facesCard(), faceSwitchCard(), faceScheduleCard(), surpriseModeCard(), brightnessCard(), oldDataCard(), timeCard())
 }
 
 /**
@@ -333,34 +327,74 @@ function faceSwitchCard() {
  * @returns {HTMLElement}
  */
 function facesCard() {
-    // Rebuild face buttons when the default, cycling switch, or active faces change.
-    const faces = reactive(["default_face", "face_cycle_enabled", "inactive_faces"], () => {
+    // Rebuild the lists when the default, cycling switch, or active faces change.
+    const faces = reactive(["default_face", "face_cycle_enabled", "faces"], () => {
         const cycling = !!form.get("face_cycle_enabled")
-        const inactive = form.get("inactive_faces") || []
-        const list = el("div.faces", { role: "group", "aria-label": "Active clock faces" })
-        for (const f of FACES) {
-            const on = !inactive.includes(f.id)
-            const status = !on ? "Not active" : !cycling && form.get("default_face") === f.id ? "✓ Active, default" : "✓ Active"
-            list.append(el("button.face", {
-                type: "button", "aria-pressed": String(on), dataset: { face: f.id },
-                // Toggle this face in the sorted inactive selection.
-                onclick: () => {
-                    const next = on ? [...inactive, f.id].sort((a, b) => a - b) : inactive.filter(x => x !== f.id)
-                    const active = activeFaceIds(next)
-                    // The default face is one of the active ones, so it moves before the list it is picked from.
-                    if (active.length && !active.includes(form.get("default_face"))) form.set("default_face", active[0])
-                    form.set("inactive_faces", next)
-                    form.touch("inactive_faces")
-                },
-            }, el("span", f.name), el("span.face-status", status)))
+        const active = activeFaceIds(form.get("faces"))
+        const thumbs = []
+        const more = FACES.filter(x => !active.includes(x.id))
+        // focusId names the control to focus once the lists are rebuilt, since the tapped button is replaced.
+        const setActive = (ids, focusId) => {
+            const next = withActiveFaces(form.get("faces"), ids)
+            // The default face is one of the active ones, so it moves before the list it is picked from.
+            if (ids.length && !ids.includes(form.get("default_face"))) form.set("default_face", activeFaceIds(next)[0])
+            form.set("faces", next)
+            form.touch("faces")
+            const target = document.getElementById(focusId)
+            if (target) target.focus()
         }
-        return el("div.field", { dataset: { field: "inactive_faces" } },
-            el("p.help", "Tap the faces you use. The left and right buttons move only between these, and cycling runs through them in the order shown."),
-            list, el("p.err", { hidden: true }))
+        // After a Remove, focus moves to the face now in its place in the list, or the one before it.
+        const removeFocus = i => {
+            const rest = active.filter((_, j) => j !== i)
+            const id = rest[Math.min(i, rest.length - 1)]
+            return rest.length > 1 ? "face_remove_" + id : "face_show_" + id
+        }
+        // After an Add, focus moves to the next face in the gallery, or to the added face once the gallery is empty.
+        const addFocus = (i, added) => {
+            const rest = more.filter((_, j) => j !== i)
+            return rest.length ? "face_add_" + rest[Math.min(i, rest.length - 1)].id : "face_remove_" + added
+        }
+        // A face the clock's firmware doesn't draw keeps its place, without a picture.
+        const thumb = id => {
+            const canvas = el("canvas", { width: 192, height: 48, "aria-hidden": "true", hidden: preview.faceCount > 0 && !preview.hasFace(id) })
+            thumbs.push({ canvas, face: id })
+            return canvas
+        }
+
+        const activeList = el("ul.face-list", { "aria-label": "Active clock faces" })
+        FACES.filter(x => active.includes(x.id)).forEach((f, i) => {
+            const isDefault = !cycling && form.get("default_face") === f.id
+            activeList.append(el("li.face-row", { dataset: { face: f.id } },
+                el("button.face-show", { id: "face_show_" + f.id, type: "button", "aria-label": `Show ${f.name} in the preview`, onclick: () => preview.showFace(f.id) },
+                    thumb(f.id),
+                    el("span.face-text", el("span.face-title", f.name, isDefault ? el("span.tag", "Default") : null), el("span.help", f.about))),
+                el("button.btn.sm", {
+                    id: "face_remove_" + f.id, type: "button", "aria-label": `Remove ${f.name}`, disabled: active.length <= 1,
+                    title: active.length <= 1 ? "At least one face stays active" : null,
+                    onclick: () => setActive(active.filter(x => x !== f.id), removeFocus(i)),
+                }, "Remove")))
+        })
+
+        const gallery = el("div.faces", { role: "group", "aria-label": "More clock faces" })
+        more.forEach((f, i) => {
+            gallery.append(el("div.face", { dataset: { face: f.id } },
+                el("button.face-show", { id: "face_show_" + f.id, type: "button", "aria-label": `Show ${f.name} in the preview`, onclick: () => preview.showFace(f.id) },
+                    thumb(f.id), el("span.face-title", f.name), el("span.help", f.about)),
+                el("button.btn.sm", {
+                    id: "face_add_" + f.id, type: "button", "aria-label": `Add ${f.name}`,
+                    onclick: () => { preview.showFace(f.id); setActive([...active, f.id], addFocus(i, f.id)) },
+                }, "Add")))
+        })
+        preview.setThumbs(thumbs)
+        return el("div.field.stack", { dataset: { field: "faces" } },
+            el("p.help", "The faces you use. The left and right buttons move only between these, and cycling runs through them in this order. Tap a face to see it in the preview."),
+            activeList, el("p.err", { hidden: true }),
+            more.length ? drawer(`More faces (${more.length})`, el("div.stack",
+                el("p.help", "Tap a face to see it in the preview, and Add to use it."), gallery), "more_faces") : null)
     })
-    const defaultFace = reactive(["face_cycle_enabled", "inactive_faces"], () => {
+    const defaultFace = reactive(["face_cycle_enabled", "faces"], () => {
         if (form.get("face_cycle_enabled")) return el("span", { hidden: true })
-        const active = FACES.filter(f => activeFaceIds(form.get("inactive_faces")).includes(f.id))
+        const active = FACES.filter(f => activeFaceIds(form.get("faces")).includes(f.id))
         return field("default_face", "Face shown by default", selectInput("default_face", active.map(f => [f.id, f.name])))
     })
     // Show the cycling interval buttons only when automatic face cycling is enabled.
@@ -374,34 +408,47 @@ function facesCard() {
         $("input", row).disabled = !!form.get("face_schedule_enabled")
         return row
     })
-    return card("Clock faces", null, el("div.stack", faces, defaultFace, faceDrawers(), el("hr.divider"),
-        cyclingToggle, interval), { id: "card_faces" })
+    // How many of the faces are active, kept current as faces are added and removed.
+    const activeCount = () => `${activeFaceIds(form.get("faces")).length} of ${FACES.length} active`
+    const countTag = el("span.tag", activeCount())
+    onChangeWhileAttached(countTag, key => { if (key === "faces") countTag.textContent = activeCount() })
+    return card("Clock faces", "Pictures are drawn by the clock's own firmware code, with the settings on this page.", el("div.stack", faces, defaultFace, faceDrawers(), deviceFacesNote(), el("hr.divider"),
+        cyclingToggle, interval), { aside: countTag, id: "card_faces" })
 }
 
-// Settings that belong to a face, by face id, shown in a drawer while that face is active. Faces sharing
-// settings share one drawer, titled with the active faces it covers.
-const FACE_DRAWERS = { big_text: bigTextSettings, unicorn: unicornSettings, simple_dark: darkFaceSettings, race_car: raceCarSettings, dragon: dragonSettings, big_text_dark: darkFaceSettings }
+// Settings that belong to a face, by face id, shown in a drawer while that face is active.
+const FACE_DRAWERS = { big_text: bigTextSettings, unicorn: unicornSettings, simple_dark: simpleDarkSettings, race_car: raceCarSettings, dragon: dragonSettings, big_text_dark: bigTextDarkSettings }
 
 function faceDrawers() {
-    return reactive(["inactive_faces"], () => {
-        const active = activeFaceIds(form.get("inactive_faces"))
+    return reactive(["faces"], () => {
+        const active = activeFaceIds(form.get("faces"))
         const faces = FACES.filter(f => FACE_DRAWERS[f.id] && active.includes(f.id))
         if (!faces.length) return el("span", { hidden: true })
-        const builds = [...new Set(faces.map(f => FACE_DRAWERS[f.id]))]
-        return el("div.stack", el("hr.divider"), ...builds.map(build =>
-            drawer(faces.filter(f => FACE_DRAWERS[f.id] === build).map(f => f.name).join(" and "), build())))
+        return el("div.stack", el("hr.divider"), ...faces.map(f => drawer(f.name, FACE_DRAWERS[f.id]())))
+    })
+}
+
+// What the sensor, pump, and IoB and CoB faces need from Nightscout, shown while one of them is active.
+function deviceFacesNote() {
+    return reactive(["faces"], () => {
+        const active = activeFaceIds(form.get("faces"))
+        if (!DEVICE_FACES.some(id => active.includes(id))) return el("span", { hidden: true })
+        return el("p.help", "The sensor, pump, and IoB and CoB faces need Nightscout as the data source. Add their plugins to the ENABLE "
+            + "setting of your Nightscout site: sage for the sensor, cage or iage and pump for the pump, iob and cob. Ages and batteries "
+            + "change color at the limits set in Nightscout. Its sensor limits fit a 7-day sensor unless you change SAGE_WARN and SAGE_URGENT.")
     })
 }
 
 // Open the drawer when a setting needs attention.
-function drawer(title, body) {
-    const panel = el("div.stack", { hidden: !ui.openDrawers.has(title) }, body)
+// key keeps a drawer open across rebuilds when its title changes (a count, say); it defaults to the title.
+function drawer(title, body, key = title) {
+    const panel = el("div.stack", { hidden: !ui.openDrawers.has(key) }, body)
     const toggle = el("button.btn.sm", { type: "button" })
     const setOpen = open => {
         panel.hidden = !open
         toggle.textContent = open ? "Hide" : "Show"
         toggle.setAttribute("aria-expanded", String(open))
-        open ? ui.openDrawers.add(title) : ui.openDrawers.delete(title)
+        open ? ui.openDrawers.add(key) : ui.openDrawers.delete(key)
     }
     toggle.addEventListener("click", () => setOpen(panel.hidden))
     setOpen(!panel.hidden)
@@ -414,45 +461,50 @@ function drawer(title, body) {
 
 function bigTextSettings() {
     return el("div.stack",
-        field("face_big_text_early_stale_color", "Color when a reading is late", segmented("face_big_text", EARLY_STALE_COLORS, { prop: "early_stale_color", label: "Color when a reading is late" }),
+        field("faces.big_text.early_stale_color", "Color when a reading is late", segmented("faces.big_text.early_stale_color", EARLY_STALE_COLORS, { label: "Color when a reading is late" }),
             "Color late readings until the old-data threshold. Urgent readings keep their glucose color. Off keeps the usual glucose colors."),
-        field("face_big_text_early_stale_minutes", "Late after", segmented("face_big_text", EARLY_STALE_MINUTES, { numeric: true, prop: "early_stale_minutes", label: "Late after" })),
-        field("face_big_text_age_dots", "Age dots", segmented("face_big_text", AGE_DOTS, { prop: "age_dots", label: "Age dots" }),
+        field("faces.big_text.early_stale_minutes", "Late after", segmented("faces.big_text.early_stale_minutes", EARLY_STALE_MINUTES, { numeric: true, label: "Late after" })),
+        field("faces.big_text.age_dots", "Age dots", segmented("faces.big_text.age_dots", AGE_DOTS, { label: "Age dots" }),
             "One dot under the trend arrow for each minute since the last reading, up to five."))
 }
 
 function unicornSettings() {
-    return reactive(["face_unicorn"], () => {
-        const moving = (form.get("face_unicorn") || {}).mane === "moving"
+    return reactive(["faces.unicorn.mane"], () => {
+        const moving = form.get("faces.unicorn.mane") === "moving"
         return el("div.stack",
-            field("face_unicorn_mane", "Mane", segmented("face_unicorn", MANE_MODES, { prop: "mane", label: "Mane" }),
+            field("faces.unicorn.mane", "Mane", segmented("faces.unicorn.mane", MANE_MODES, { label: "Mane" }),
                 "A moving mane moves its colors while the reading is fresh, and stops in the old data color when data is old."),
-            moving ? field("face_unicorn_speed", "Speed", segmented("face_unicorn", ANIMATION_SPEEDS, { prop: "speed", label: "Speed" })) : null,
-            moving ? field("face_unicorn_flow", "Motion", segmented("face_unicorn", MANE_FLOWS, { prop: "flow", label: "Motion" }),
+            moving ? field("faces.unicorn.speed", "Speed", segmented("faces.unicorn.speed", ANIMATION_SPEEDS, { label: "Speed" })) : null,
+            moving ? field("faces.unicorn.flow", "Motion", segmented("faces.unicorn.flow", MANE_FLOWS, { label: "Motion" }),
                 "Top to bottom rolls the colors down the bands. Colors scroll back slides them from the head toward the tips. Light runs along the bands keeps each band's color and runs a light toward the tips.") : null)
     })
 }
 
 function dragonSettings() {
     return el("div.stack",
-        field("face_dragon_speed", "Speed", segmented("face_dragon", ANIMATION_SPEEDS, { prop: "speed", label: "Speed" }),
+        field("faces.dragon.speed", "Speed", segmented("faces.dragon.speed", ANIMATION_SPEEDS, { label: "Speed" }),
             "The flame moves while the reading is fresh, and goes out when data is old."))
 }
 
 function raceCarSettings() {
     return el("div.stack",
-        field("face_race_car_speed", "Speed", segmented("face_race_car", ANIMATION_SPEEDS, { prop: "speed", label: "Speed" }),
+        field("faces.race_car.speed", "Speed", segmented("faces.race_car.speed", ANIMATION_SPEEDS, { label: "Speed" }),
             "The speed lines show the glucose color while the reading is fresh, and the race stops in the old data color when data is old."))
 }
 
-function darkFaceSettings() {
-    const valueColor = field("face_simple_dark_value_color", "Number color",
-        swatches("face_simple_dark", DARK_VALUE_COLORS, { prop: "value_color", label: "Number color", fallback: "white" }),
-        "Both dark faces use it. Urgent readings and the trend arrow keep the glucose colors, and old data uses the old data color.")
-    // Only Big text (dark) has room for age dots under its arrow.
-    if (!activeFaceIds(form.get("inactive_faces")).includes("big_text_dark")) return valueColor
-    return el("div.stack", valueColor,
-        field("face_big_text_dark_age_dots", "Age dots on Big text (dark)", segmented("face_big_text_dark", AGE_DOTS, { prop: "age_dots", label: "Age dots on Big text (dark)" }),
+function darkNumberColor(faceId) {
+    const key = `faces.${faceId}.value_color`
+    return field(key, "Number color", swatches(key, DARK_VALUE_COLORS, { label: "Number color", fallback: "white" }),
+        "Urgent readings and the trend arrow keep the glucose colors, and old data uses the old data color.")
+}
+
+function simpleDarkSettings() {
+    return el("div.stack", darkNumberColor("simple_dark"))
+}
+
+function bigTextDarkSettings() {
+    return el("div.stack", darkNumberColor("big_text_dark"),
+        field("faces.big_text_dark.age_dots", "Age dots", segmented("faces.big_text_dark.age_dots", AGE_DOTS, { label: "Age dots" }),
             "One dot under the trend arrow for each minute since the last reading, up to five."))
 }
 
@@ -471,7 +523,7 @@ function faceScheduleCard() {
         return row
     })
     // Create the row editor when scheduling is enabled and hide it otherwise.
-    const body = reactive(["face_schedule_enabled", "inactive_faces"], () => {
+    const body = reactive(["face_schedule_enabled", "faces"], () => {
         if (!form.get("face_schedule_enabled")) return el("span", { hidden: true })
         const rows = el("div.stack")
         /**
@@ -479,7 +531,7 @@ function faceScheduleCard() {
          * @returns {FaceScheduleEntry[]}
          */
         const list = () => clone(form.get(key))
-        const brightnessOptions = [[100, "Auto: balanced"], [101, "Auto: for darker rooms"],
+        const brightnessOptions = [[100, "Auto: balanced"], [101, "Auto: for darker rooms"], [102, "Red: for dark bedrooms"],
             ...Array.from({ length: 10 }, (_, i) => [i + 1, `Manual: ${i + 1}`])]
         /**
          * Rebuild schedule rows from the draft and disable Add time at the eight-row limit.
@@ -517,7 +569,7 @@ function faceScheduleCard() {
                 return el("div.stack",
                     el("div.grid",
                         field(key + "_time", "Time", time),
-                        field(key + "_face", "Clock face", select("face", FACES.filter(f => activeFaceIds(form.get("inactive_faces")).includes(f.id)).map(f => [f.id, f.name]))),
+                        field(key + "_face", "Clock face", select("face", FACES.filter(f => activeFaceIds(form.get("faces")).includes(f.id)).map(f => [f.id, f.name]))),
                         field(key + "_brightness", "Brightness", select("brightness", brightnessOptions))),
                     // Remove the chosen row from a copied array, validate it, and rebuild row indices and controls.
                     el("button.btn.sm", { type: "button", "aria-label": `Remove scheduled time ${i + 1}`, onclick: () => {
@@ -532,7 +584,7 @@ function faceScheduleCard() {
         }
         // Append a default schedule row, validate the array, and redraw the editor.
         const add = el("button.btn.sm", { type: "button", onclick: () => {
-            form.set(key, [...list(), { time: "22:00", face: activeFaceIds(form.get("inactive_faces"))[0], brightness: 100 }])
+            form.set(key, [...list(), { time: "22:00", face: activeFaceIds(form.get("faces"))[0], brightness: 100 }])
             form.touch(key)
             draw()
         } }, icon("plus"), "Add time")
@@ -552,7 +604,7 @@ function surpriseModeCard() {
 }
 
 /**
- * Build automatic brightness choices and a manual slider, remembering the last manual level within the card.
+ * Build automatic and red brightness choices and a manual slider, remembering the last manual level within the card.
  * @returns {HTMLElement}
  */
 function brightnessCard() {
@@ -560,14 +612,16 @@ function brightnessCard() {
     // Rebuild the mode choices and optional manual slider whenever the stored brightness level changes.
     const body = reactive(["brightness_level"], () => {
         const level = form.get("brightness_level")
-        const mode = level === 100 ? "auto_linear" : level === 101 ? "auto_dimmed" : "manual"
+        const mode = brightnessMode(level)
         const seg = el("div.seg", { role: "group", "aria-label": "Brightness", id: idFor("brightness_level") },
             ...BRIGHTNESS_MODES.map(([m, text, value]) => el("button", {
-                type: "button", "aria-pressed": String(mode === m),
+                type: "button", "aria-pressed": String(mode === m), dataset: { value: m },
                 onclick: () => form.set("brightness_level", value == null ? lastManual : value),
             }, text)))
-        if (mode !== "manual") return el("div.stack", field("brightness_level", null, seg, "Follows the clock's light sensor."))
-        const range = el("input", { type: "range", min: 1, max: 10, step: 1, id: "f_brightness_manual" })
+        if (mode === "red") return el("div.stack", field("brightness_level", null, seg,
+            "The lowest brightness with only the red LEDs lit, for a dark bedroom. Every reading shows in red, so the glucose range colors are not shown."))
+        if (mode !== "manual") return el("div.stack", field("brightness_level", null, seg, "Follows the clock's light sensor. Try the room light slider in the preview."))
+        const range = el("input", { type: "range", min: 1, max: 10, step: 1, id: "f_brightness_manual", "aria-label": "Manual brightness" })
         range.value = String(level)
         const out = el("output", String(level))
         // Remember and save the slider level as a number so switching back to manual restores it.
@@ -577,7 +631,8 @@ function brightnessCard() {
             form.set("brightness_level", lastManual)
         })
         return el("div.stack", field("brightness_level", null, seg),
-            el("div.range-row", el("label.label", { for: range.id }, "Level"), range, out))
+            el("div.range-row", el("label.label", { for: range.id }, "Level"), range, out),
+            el("p.help", "1 is the dimmest. Long-pressing the clock's left or right button also changes it."))
     })
     return card("Brightness level", null, body, { id: "card_brightness" })
 }
@@ -591,7 +646,7 @@ function oldDataCard() {
         field("data_old_color", "Color", swatches("data_old_color", OLD_DATA_COLORS, { label: "Color when data is old", fallback: "gray" }),
             "Also used for the \"no data\" screen. Gray is not visible at the lowest brightness, so if you run the clock dim, choose one of the others to keep stale readings readable."),
         el("hr.divider"),
-        toggleRow("custom_nodatatimer_enable", "Custom no data timer", "Minutes without a reading before the clock shows data as old. Otherwise 20 minutes."),
+        toggleRow("custom_nodatatimer_enable", "Show data as old after", "Minutes without a reading before the clock shows data as old and stops its high or low alarm. Otherwise 15 minutes, and 20 for the alarm."),
         reactive(["custom_nodatatimer_enable"], () => form.get("custom_nodatatimer_enable")
             ? el("div.grid", field("custom_nodatatimer", "Minutes (6 to 60)", numberInput("custom_nodatatimer")))
             : el("span", { hidden: true }))),
@@ -603,8 +658,7 @@ function oldDataCard() {
  * @returns {HTMLElement}
  */
 function timeCard() {
-    // Rebuild the timezone picker after the available zone list loads or changes.
-    const tz = reactive(["ctx.tzNames"], () => {
+    const tz = reactive(["ctx.tzNames", "tz"], () => {
         const list = ui.timezones
         if (!list) return field("tz", "Clock time zone", el("select", { id: idFor("tz"), disabled: true }, el("option", form.get("tz") || "Loading time zones…")))
         const s = el("select", { id: idFor("tz"), name: "tz" })
@@ -618,7 +672,12 @@ function timeCard() {
             form.set("tz", z ? z.name : "")
             form.touch("tz")
         })
-        return field("tz", "Clock time zone", s, list.length ? null : "The time zone list could not be loaded.")
+        // One tap to put the clock in the zone this phone or computer is in.
+        const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+        const suggest = ui.timezoneNames.has(browserZone) && form.get("tz") !== browserZone
+            ? el("button.btn.sm", { type: "button", id: "use_browser_tz", onclick: () => { s.value = browserZone; s.dispatchEvent(new Event("change")) } }, `Use ${browserZone}`)
+            : null
+        return field("tz", "Clock time zone", suggest ? el("div.row", s, suggest) : s, list.length ? null : "The time zone list could not be loaded.")
     })
     return card("Time", null, el("div.grid", tz,
         field("time_format", "Time format", segmented("time_format", TIME_FORMATS, { label: "Time format" }))), { id: "card_time" })
@@ -630,7 +689,7 @@ function timeCard() {
  * @returns {HTMLElement}
  */
 function glucoseTab() {
-    return el("div.stack", sourceCard(), rangesCard())
+    return el("div.panel-stack", sourceCard(), rangesCard())
 }
 
 /**
@@ -655,9 +714,7 @@ function sourceCard() {
         if (src === "medtrum") parts.push(el("div.grid",
             field("medtrum_email", "Medtrum email", textInput("medtrum_email", { type: "email", autocomplete: "username" })),
             field("medtrum_password", "Medtrum password", textInput("medtrum_password", { type: "password", autocomplete: "current-password" }))))
-        if (src === "carelink") parts.push(el("div.notice.info",
-            "Medtronic CareLink is not configured directly on the clock. Install xDrip+ on the phone connected to the sensor, connect xDrip+ to a Nightscout site, then connect the clock to that same Nightscout site by selecting the Nightscout source here. More details: ",
-            el("a", { href: "https://github.com/ktomy/nightscout-clock/discussions/53", target: "_blank", rel: "noopener noreferrer" }, "GitHub discussion #53"), "."))
+        if (src === "medtronic") parts.push(carelinkFields())
         if (src === "api") parts.push(el("div.notice.info", "Send readings to the clock with POST ", el("code", `${location.origin}/api/v1/entries`), " (see the project documentation)."))
         return el("div.stack", ...parts)
     })
@@ -705,6 +762,132 @@ function nightscoutFields() {
             field("ns_port", "Port (optional)", port)),
         field("api_secret", "API secret", textInput("api_secret", { type: "password" }), "Only needed when viewing Nightscout data is protected."),
         toggleRow("nightscout_simplified_api", "Use simplified API", "To be used with xDrip+ Open Web Service or similar."))
+}
+
+/**
+ * CareLink's region and the clock's sign-in. CareLink signs in only in a browser, with a reCAPTCHA, so the clock
+ * keeps no password: it is signed in once, and keeps itself signed in.
+ * @returns {HTMLElement}
+ */
+function carelinkFields() {
+    return el("div.stack",
+        el("p.help", "Use a CareLink account for the clock alone: a care-partner account the patient invites in their app, or the patient's own. ",
+            "A care-partner account stays signed in in one place only, so signing in with it on a phone signs the clock out."),
+        el("div.grid", field("carelink_region", "CareLink region", selectInput("carelink_region", CARELINK_REGIONS))),
+        carelinkSignInPanel())
+}
+
+/**
+ * The clock's CareLink sign-in, once Medtronic CareLink is its active source: sign in, the patient to show, sign out.
+ * @returns {HTMLElement}
+ */
+function carelinkSignInPanel() {
+    return reactive(["ctx.status", "ctx.carelink"], () => {
+        if (!(ui.status && ui.status.bgSource === "MEDTRONIC")) {
+            return el("div.notice.info", "Save these settings first. Once the clock has restarted, sign in to CareLink here.")
+        }
+        const s = ui.carelink
+        if (!s) { loadCarelink(); return el("p.help", { id: "carelink_panel" }, "Reading the clock's CareLink sign-in…") }
+        const error = s.error ? el("div.notice.warn", s.error) : null
+        if (s.signingIn) return el("div.stack", { id: "carelink_panel" }, el("p.help", "The clock is finishing the sign-in…"))
+        if (s.signedIn) {
+            const a = s.account
+            const who = a && a.username ? `Signed in to CareLink as ${a.username}${a.role && a.role.startsWith("CARE_PARTNER") ? " (care partner)" : ""}.` : "Signed in to CareLink."
+            const pick = a && a.patients && a.patients.length > 1
+                ? field("carelink_patient_id", "Patient", selectInput("carelink_patient_id", a.patients.map(p => [p.patientId, p.name || p.patientId])), "Save to show this patient's readings.")
+                : null
+            return el("div.stack", { id: "carelink_panel" }, error, el("p", who), pick,
+                el("div.row", el("button.btn.sm", { type: "button", onclick: carelinkSignOut }, "Sign out")))
+        }
+        return el("div.stack", { id: "carelink_panel" }, error,
+            el("div.help",
+                el("p", "CareLink's sign-in is more complex than most, so the clock can't do it by itself. Choose one of two ways:"),
+                el("ul",
+                    el("li", el("b", "Sign in to CareLink"), " opens CareLink's own sign-in page in a special window. It works on a phone or a computer, but it can be slow on phones, and its picture puzzle (reCAPTCHA) can take several tries."),
+                    el("li", el("b", "On a computer"), ", you can also sign in in your own Chrome, following the steps under \"Sign in in your own browser instead\".")),
+                el("p", "Either way, the clock keeps no password, only the sign-in.")),
+            el("div.row", el("button.btn", { type: "button", id: "carelink_signin", onclick: carelinkHelperSignIn }, "Sign in to CareLink")),
+            carelinkOwnBrowser())
+    })
+}
+
+/**
+ * The sign-in in the user's own browser, for those who would rather not use the helper: the browser's developer
+ * tools show the address the sign-in ends at, which the clock takes pasted.
+ * @returns {HTMLElement}
+ */
+function carelinkOwnBrowser() {
+    const address = el("input", { id: "f_carelink_code", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "com.medtronic.carepartner:/sso?code=…" })
+    const msg = el("p.help")
+    const open = async () => {
+        const r = await api.carelinkSignIn()
+        if (!r.ok) { msg.textContent = "The clock could not start a sign-in."; return }
+        window.open(r.data.url, "_blank", "noopener")
+        msg.textContent = "In the CareLink tab, open the developer tools' Network tab before you sign in."
+    }
+    const finish = async () => {
+        const r = await api.carelinkCode(address.value.trim())
+        if (!r.ok) { msg.textContent = (r.data && r.data.error) || "The clock did not take that address."; return }
+        address.value = ""
+        msg.textContent = "The clock is finishing the sign-in…"
+        setTimeout(loadCarelink, 2000)
+    }
+    return el("details",
+        el("summary", "Sign in in your own browser instead (advanced users, needs a computer)"),
+        el("div.stack",
+            el("ol.help",
+                el("li", "Open the CareLink sign-in. In its tab, before you sign in, open the developer tools (F12) on the Network tab and tick Keep log."),
+                el("li", "Sign in. At the end the browser offers to open an app, such as xdg-open: cancel. The address it wanted to open holds the sign-in."),
+                el("li", "In the Network tab, filter for code=, right-click the address that starts with com.medtronic.carepartner:/sso, select Copy, then Copy URL. If there is no such address, the Location header of the last minimed.eu request holds it."),
+                el("li", "Paste it below and finish.")),
+            el("div.row", el("button.btn.sm", { type: "button", onclick: open }, "Open the CareLink sign-in")),
+            field("carelink_code", "Address the sign-in ended at", address),
+            el("div.row", el("button.btn.sm", { type: "button", onclick: finish }, "Finish sign-in")), msg))
+}
+
+/**
+ * Start a sign-in and open it in the sign-in helper, which sends the browser back to the clock when it is done.
+ * @returns {Promise<void>}
+ */
+async function carelinkHelperSignIn() {
+    const r = await api.carelinkSignIn()
+    if (!r.ok) { alert("The clock could not start a CareLink sign-in."); return }
+    const back = `${location.origin}/api/carelink/callback`
+    location.href = `${CARELINK_SIGN_IN_HELPER}/start?${new URLSearchParams({ auth: r.data.url, return: back })}`
+}
+
+/**
+ * Sign the clock out of CareLink, after asking.
+ * @returns {Promise<void>}
+ */
+async function carelinkSignOut() {
+    if (!confirm("Sign the clock out of CareLink? It shows no readings until it is signed in again.")) return
+    await api.carelinkSignOut()
+    // The clock forgets the patient too; so does the page, or the next save would choose it again.
+    const edits = form.saveJson()
+    form.discard()
+    const saved = form.saveJson()
+    saved.carelink_patient_id = edits.carelink_patient_id = ""
+    form.load(saved)
+    form.edit(edits)
+    setTimeout(loadCarelink, 2000)
+}
+
+/**
+ * Read the clock's CareLink sign-in, and read it again every 10 seconds while the sign-in panel is shown.
+ * @returns {Promise<void>}
+ */
+async function loadCarelink() {
+    clearTimeout(ui.carelinkTimer)
+    try {
+        const r = await api.carelinkStatus()
+        if (r.ok && r.data) {
+            const before = JSON.stringify(ui.carelink)
+            ui.carelink = r.data
+            if (JSON.stringify(r.data) !== before) form.setCtx("carelink", Date.now())
+        }
+    } catch (e) { /* tried again below */ }
+    ui.carelinkTimer = setTimeout(() => { if (document.getElementById("carelink_panel")) loadCarelink() }, 10000)
 }
 
 /**
@@ -779,7 +962,7 @@ function rangesCard() {
             seg.style.width = `${(widths[i] / sum) * 100}%`
             seg.style.background = swatch(BANDS[i].color)
         })
-        normal.textContent = `${mgdlToText(form.get("low_mgdl"), units)} – ${mgdlToText(form.get("high_mgdl"), units)}`
+        normal.textContent = inRangeText(form.get("low_mgdl"), form.get("high_mgdl"), units)
     }
     drawBar()
     onChangeWhileAttached(bar, k => { if (LIMIT_KEYS.includes(k) || colorKeys.includes(k) || k === "units") drawBar() })
@@ -827,9 +1010,12 @@ async function loadFromNightscout() {
         const data = res.ok ? await res.json() : null
         const t = data && data.settings && data.settings.thresholds
         if (!t) throw new Error(res.ok ? "no settings in the answer" : `HTTP ${res.status}`)
-        form.set("units", data.settings.units === "mmol" ? "mmol" : "mgdl")
-        const pairs = [["low_urgent_mgdl", t.bgLow], ["low_mgdl", t.bgTargetBottom], ["high_mgdl", t.bgTargetTop], ["high_urgent_mgdl", t.bgHigh]]
-        for (const [k, v] of pairs) if (isFinite(Number(v))) form.set(k, Math.round(Number(v)))
+        const units = data.settings.units === "mmol" ? "mmol" : "mgdl"
+        form.set("units", units)
+        // Nightscout keeps its limits on the milder side (a reading at the target top is in range, one at
+        // bgHigh is high, not urgent); the clock's limits start the next band, so each moves one step out.
+        const pairs = [["low_urgent_mgdl", t.bgLow, -1], ["low_mgdl", t.bgTargetBottom, -1], ["high_mgdl", t.bgTargetTop, 1], ["high_urgent_mgdl", t.bgHigh, 1]]
+        for (const [k, v, step] of pairs) if (isFinite(Number(v))) form.set(k, stepShown(Math.round(Number(v)), units, step))
         rerenderTab("glucose")
         toast("Blood glucose thresholds loaded from Nightscout. Save to keep them.")
     } catch (e) {
@@ -841,26 +1027,22 @@ async function loadFromNightscout() {
 
 /**
  * ---------- Alarms ----------
- * Assemble alarm cards and shared repeat controls, disabling repeat-interval choices in intensive mode.
+ * Assemble the alarm cards and the intensive-mode switch shared by every alert.
  * @returns {HTMLElement}
  */
 function alarmsTab() {
-    return el("div.stack",
-        el("div.notice.info", el("b", "How alarms work. "),
-            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), then pauses for the repeat interval; intensive mode keeps beeping without a pause. This continues until glucose is back in range or you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them."),
+    return el("div.panel-stack",
+        el("div.notice.info", icon("info"), el("div",
+            el("b", "How alarms work. "),
+            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), or plays a rising three-note run 3 times (no data), then pauses for its repeat time; intensive mode keeps the high and low alerts beeping without a pause, while the no data alert keeps its repeat time. This continues until glucose is back in range, or for the no data alert until a new reading arrives, or until you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
         ...ALARMS.map(alarmCard),
         card("Repeat", null, el("div.stack",
-            reactive(["alarm_intensive_mode"], () => {
-                const seg = segmented("alarm_repeat_interval_seconds", REPEATS, { numeric: true, label: "Repeat every" })
-                if (form.get("alarm_intensive_mode")) $$("button", seg).forEach(b => { b.disabled = true })
-                return field("alarm_repeat_interval_seconds", "Repeat every", seg, "Time between alarm repeats when not snoozed. Intensive mode overrides this setting.")
-            }),
-            toggleRow("alarm_intensive_mode", "Intensive mode", "The alarm sounds continuously until snoozed.")),
+            toggleRow("alarm_intensive_mode", "Intensive mode", "The high, low and urgent low alerts sound continuously until snoozed, instead of at their repeat time. The no data alert is not affected and keeps its own repeat time.")),
             { id: "card_repeat" }))
 }
 
 /**
- * Build one alarm's threshold, snooze, melody, preview, and time-window controls from its descriptor.
+ * Build one alarm's threshold, repeat, snooze, melody, preview, and time-window controls from its descriptor.
  * Disable settings when the alarm is off while keeping sound preview available.
  * @param {AlarmDescriptor} a - Alarm type and labels used to bind its settings.
  * @returns {HTMLElement}
@@ -881,6 +1063,20 @@ function alarmCard(a) {
         const off = !form.get(key("enabled"))
         fs.classList.toggle("off", off)
         $$("input,select,button", fs).forEach(x => { if (!x.dataset.alwaysOn) x.disabled = off })
+        syncTiming()
+    }
+    /**
+     * Intensive mode leaves no repeat time to choose, except for the no data alert, which it does not affect.
+     * Otherwise each list offers only the choices that keep the snooze at least as long as the repeat time, so
+     * snoozing never brings the alert back sooner.
+     * @returns {void}
+     */
+    const syncTiming = () => {
+        const intensive = followsIntensive(a, form.get("alarm_intensive_mode"))
+        const repeat = $(`#${idFor(key("repeat_interval_seconds"))}`, fs), snooze = $(`#${idFor(key("snooze_interval"))}`, fs)
+        if (intensive) repeat.disabled = true
+        for (const o of repeat.options) o.disabled = !intensive && o.value !== "" && !snoozeCoversRepeat(form.get(key("snooze_interval")), o.value)
+        for (const o of snooze.options) o.disabled = !intensive && o.value !== "" && !snoozeCoversRepeat(o.value, form.get(key("repeat_interval_seconds")))
     }
 
     // Rebuild alarm value controls when units change, using the same underlying mg/dl settings.
@@ -918,17 +1114,24 @@ function alarmCard(a) {
             } catch (e) { toast(e.message, "bad") }
         } }, icon("speaker"), "Try on clock")
 
-        return el("div.stack",
-            el("div.grid",
-                field(key("value"), a.compare, numberInput(key("value"), { units })),
-                field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), SNOOZES, { numeric: true }))),
-            field(key("melody"), "Alert sound", el("div.stack", el("div.row.melody-row", preset, tryIt), melody), "Choose a sound or enter a custom RTTTL melody."),
+        return el("div.stack.alarm-body",
+            el("div.grid.align-start",
+                a.minutes ? field(key("minutes"), a.compare, selectInput(key("minutes"), a.minutes, { numeric: true }))
+                    : field(key("value"), a.compare, numberInput(key("value"), { units })),
+                field(key("repeat_interval_seconds"), "Repeat every", selectInput(key("repeat_interval_seconds"), REPEATS, { numeric: true })),
+                field(key("snooze_interval"), "Snooze for", selectInput(key("snooze_interval"), a.snoozes, { numeric: true }),
+                    "At least the repeat time, so snoozing never brings the alert back sooner.")),
+            field(key("melody"), "Alert sound", el("div.stack", el("div.row", preset, tryIt), melody), "Choose a sound or enter a custom RTTTL melody."),
             alertWindows(a))
     })
     fs.append(body)
     sync()
-    onChangeWhileAttached(fs, k => { if (k === key("enabled") || k === "units") sync() })
-    return el("section.card.alarm", { id: `card_alarm_${a.t}` }, toggleRow(key("enabled"), `${a.name} alert`, null), fs)
+    onChangeWhileAttached(fs, k => {
+        if (k === key("enabled") || k === "units" || k === "alarm_intensive_mode") sync()
+        else if (k === key("repeat_interval_seconds") || k === key("snooze_interval")) syncTiming()
+    })
+    const about = a.minutes ? "Sounds when no new reading has arrived for this long, for example when the phone or uploader loses its connection, or the clock loses WiFi. Until the clock shows the last reading as old (When data is old, Display tab), its high or low alert sounds instead. Nothing sounds before the clock's first reading after it starts. Intensive mode does not apply: this alert always sounds at its repeat time." : null
+    return el("section.card.alarm", { id: `card_alarm_${a.t}` }, toggleRow(key("enabled"), `${a.name} alert`, about), fs)
 }
 
 /**
@@ -997,7 +1200,7 @@ function alertWindows(a) {
  * @returns {HTMLElement}
  */
 function systemTab() {
-    return el("div.stack", wifiCard(), extraWifiCard(), hostnameCard(), lowBatteryCard(), loginCard(), backupCard(), versionCard(), logsCard())
+    return el("div.panel-stack", wifiCard(), extraWifiCard(), hostnameCard(), lowBatteryCard(), loginCard(), backupCard(), versionCard(), logsCard())
 }
 
 /**
@@ -1014,23 +1217,124 @@ function wifiCard() {
      * @returns {void}
      */
     const sync = () => { $("input", pw).disabled = open.checked; $("button", pw).disabled = open.checked; warn.hidden = !open.checked }
-    // Clear the password when selecting an open network and update validation context and controls.
-    open.addEventListener("change", () => {
+    /**
+     * Clear the password when selecting an open network and update validation context and controls.
+     * @returns {void}
+     */
+    const applyOpen = () => {
         if (open.checked) { $("input", pw).value = ""; form.set("password", "") }
         form.setCtx("openNetwork", open.checked)
         sync()
-    })
+    }
+    open.addEventListener("change", applyOpen)
     sync()
+    const ssid = textInput("ssid", { maxlength: 32 })
+    const networks = el("div.networks", { hidden: true, "aria-live": "polite" })
+    const scan = el("button.btn", { type: "button" }, icon("wifi"), "Scan")
+    onChangeWhileAttached(networks, k => { if (k === "ssid") markNetwork(networks) })
+    // Fill the name from the chosen network and match the open-network switch to it.
+    scan.addEventListener("click", () => scanNetworks(scan, networks, n => {
+        ssid.value = n.ssid
+        form.set("ssid", n.ssid)
+        form.touch("ssid")
+        if (open.checked !== n.open) { open.checked = n.open; applyOpen() }
+        if (!n.open) $("input", pw).focus()
+    }))
+    // The list sits under the name, so on a phone it comes before the password: scan, choose, type.
+    const ssidField = field("ssid", "WiFi network name (SSID)", el("div.input-group", ssid, scan))
+    ssidField.append(networks)
     return card("Wireless network", null, el("div.stack",
-        el("div.grid",
-            field("ssid", "WiFi network name (SSID)", textInput("ssid", { maxlength: 32 })),
-            field("password", "WiFi password", pw)),
+        el("div.grid.align-start", ssidField, field("password", "WiFi password", pw)),
         el("label.check", open, "Open WiFi network (no password)"),
         warn,
         field("custom_mac", "Custom MAC address",
             textInput("custom_mac", { placeholder: "A4:83:E7:2B:10:9C", maxlength: 17, trim: true }),
             "If this network uses a captive portal that only lets known devices through, enter another device's MAC address here. Leave blank to use the clock's factory hardware MAC.")),
         { id: "card_wifi" })
+}
+
+/**
+ * Mark the listed network whose name is in the SSID field.
+ * @param {HTMLElement} list - Container of scanned-network buttons.
+ * @returns {void}
+ */
+function markNetwork(list) {
+    $$("button.network", list).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ssid === form.get("ssid"))))
+}
+
+/**
+ * Turn a WiFi signal strength into the number of lit signal bars.
+ * @param {number} rssi - Signal strength in dBm.
+ * @returns {number} 1 (weak) to 3 (strong).
+ */
+function signalLevel(rssi) {
+    return rssi >= -60 ? 3 : rssi >= -70 ? 2 : 1
+}
+
+/** Words for signal levels 1 to 3. */
+const SIGNAL_WORDS = ["Weak", "Good", "Strong"]
+
+/**
+ * Draw three signal bars with the first `level` filled in cyan and the rest empty in gray.
+ * @param {number} level - Lit bars, 1 to 3.
+ * @returns {SVGSVGElement}
+ */
+function signalBars(level) {
+    const svg = icon("")
+    svg.classList.add("signal-bars")
+    svg.setAttribute("stroke-width", "4")
+    svg.replaceChildren(...["M6 20v-4", "M12 20v-9", "M18 20v-14"].map((d, i) => {
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
+        path.setAttribute("d", d)
+        path.setAttribute("class", i < level ? "bar-on" : "bar-off")
+        return path
+    }))
+    return svg
+}
+
+/** Scanned networks listed before the "Show all" button. */
+const SHOWN_NETWORKS = 6
+
+/**
+ * Ask the clock for nearby networks and list them, strongest first, as buttons that call pick.
+ * The same name from several access points is listed once, with its strongest signal.
+ * @param {HTMLButtonElement} btn - Scan button, disabled while the scan runs.
+ * @param {HTMLElement} list - Container for the results.
+ * @param {(network: WifiNetwork) => void} pick - Called with the chosen network.
+ * @returns {Promise<void>}
+ */
+async function scanNetworks(btn, list, pick) {
+    btn.disabled = true
+    list.hidden = false
+    list.replaceChildren(el("p.help", "Scanning for networks…"))
+    try {
+        const best = new Map()
+        for (const n of await api.scanWifi()) if (!best.has(n.ssid) || best.get(n.ssid).rssi < n.rssi) best.set(n.ssid, n)
+        const found = [...best.values()].sort((a, b) => b.rssi - a.rssi)
+        const rows = found.map(n => {
+            const level = signalLevel(n.rssi)
+            const check = icon("check")
+            check.classList.add("network-check")
+            return el("button.network", { type: "button", dataset: { ssid: n.ssid }, onclick: () => pick(n) },
+                check,
+                el("span.network-name", { title: n.ssid }, n.ssid),
+                el("span.network-info", n.open ? [el("span.network-open", "Open"), "·"] : null,
+                    el("span", SIGNAL_WORDS[level - 1]), signalBars(level)))
+        })
+        // A crowded building can list dozens; show the strongest few and keep the rest one tap away.
+        const more = rows.length > SHOWN_NETWORKS ? el("button.btn.ghost.sm", {
+            type: "button",
+            onclick: () => { more.replaceWith(...rows.slice(SHOWN_NETWORKS)); markNetwork(list); rows[SHOWN_NETWORKS].focus() },
+        }, `Show all ${rows.length} networks`) : null
+        list.replaceChildren(...rows.slice(0, SHOWN_NETWORKS), more,
+            el("p.help", found.length ? "Choose a network, or type its name above. The clock only sees 2.4 GHz networks."
+                : "No networks found. The clock only sees 2.4 GHz networks; type the name above or scan again."))
+        markNetwork(list)
+    } catch (e) {
+        list.replaceChildren(el("p.err", { role: "alert" }, e.message))
+    } finally {
+        btn.disabled = false
+    }
 }
 
 /**
@@ -1137,17 +1441,212 @@ async function loadSettingsFile(input) {
 }
 
 /**
- * Build current/latest firmware labels and update information from the shared version state.
+ * Build the firmware card: the clock's version, what nsclock.app offers, and installing from a file or
+ * going back. app.js fills ui.versions; renderFirmware() redraws the card's body.
  * @returns {HTMLElement}
  */
 function versionCard() {
-    return card("Version", null, el("div.stack",
-        el("dl.kv", el("dt", "Current version"), el("dd", { id: "fw_current" }, ui.versions.current || "…"),
-            el("dt", "Latest version"), el("dd", { id: "fw_latest" }, ui.versions.latest || "…")),
-        el("p.help", { id: "fw_status" }, ...versionStatusNodes())), { id: "card_version" })
+    return card("Firmware", null, el("div.stack", { id: "fw_body" }, ...firmwareNodes()), { id: "card_version" })
 }
 
-const DEBUG_FIRMWARE_URL = "https://ktomy.github.io/nightscout-clock/debug/"
+const CHANGES_URL = "https://github.com/ktomy/nightscout-clock/tree/main?tab=readme-ov-file#changes"
+// The largest firmware a slot holds (partitions.csv).
+const FIRMWARE_SLOT_BYTES = 0x1F0000
+
+/**
+ * Name a firmware kind as the card shows it.
+ * @param {boolean} debug - Whether it is the debug build.
+ * @returns {string}
+ */
+const firmwareKind = debug => (debug ? "debug" : "release")
+
+/**
+ * The firmware card's contents from ui.versions.
+ * @returns {Array<Node>}
+ */
+function firmwareNodes() {
+    const v = ui.versions
+    // After an installation the card describes the firmware that ran before; it acts again after a reload.
+    const busy = !!v.busy || !!v.installed
+    const current = v.current ? `${v.current}${v.debug == null ? "" : ` (${firmwareKind(v.debug)})`}` : "…"
+    const published = v.published && (v.published.release || v.published.debug)
+    const nodes = [el("dl.kv", el("dt", "Current version"), el("dd", current),
+        el("dt", "Latest version"), el("dd", published || (v.offer ? "unknown" : "…")))]
+    const o = v.offer
+    // Installing it again stays possible: the failure may have been a power cut, or a fixed re-release.
+    const failed = (version, debug) => v.failed && v.failed.version === version && (debug == null || v.failed.debug === debug)
+    const failedNotice = () => el("div.notice.warn", `${v.failed.version} (${firmwareKind(v.failed.debug)}) failed to start on this clock, `
+        + "which then went back to the version before it. Installing it again may fail the same way.")
+    if (!o) {
+        nodes.push(el("p.help", "Checking for updates…"))
+    } else if (o.type === "update") {
+        const kind = o.kinds.includes(v.kind) ? v.kind : o.defaultKind
+        const select = el("select", { "aria-label": "Build to install", disabled: busy, onchange: e => { v.kind = e.target.value } },
+            ...o.kinds.map(k => el("option", { value: k, selected: k === kind }, k === "release" ? "Release" : "Debug (with diagnostic logging)")))
+        nodes.push(el("p.help", `Version ${o.version} is available. `,
+            el("a", { href: CHANGES_URL, target: "_blank", rel: "noopener noreferrer" }, "Changes")),
+        el("div.row", select,
+            el("button.btn.primary", { type: "button", disabled: busy, onclick: () => installPublished(select.value) }, icon("download"), `Install ${o.version}`)))
+        if (failed(o.version)) nodes.push(failedNotice())
+    } else if (o.type === "switch") {
+        // The same version as the other kind: worded and placed so it is never read as an update.
+        nodes.push(el("p.help", "You are using the latest version."),
+            el("div.row", el("button.btn", { type: "button", disabled: busy, onclick: () => installPublished(o.kind) }, `Switch to the ${o.kind} build`)),
+            el("p.help", `Same version, ${o.version}, ${o.kind === "debug" ? "with" : "without"} diagnostic logging.`))
+        if (failed(o.version, o.kind === "debug")) nodes.push(failedNotice())
+    } else if (o.type === "latest") {
+        nodes.push(el("p.help", "You are using the latest version."))
+    } else if (o.type === "ahead") {
+        nodes.push(el("p.help", `You are using version ${v.current}. nsclock.app has ${o.version}.`))
+    } else {
+        nodes.push(el("p.help", !v.current || v.debug == null ? "Could not read the clock's version." : "Could not check for updates."))
+    }
+
+    const input = el("input", { type: "file", accept: ".bin,application/octet-stream", hidden: true })
+    input.addEventListener("change", () => installFile(input))
+    const prev = v.previous
+    nodes.push(el("div.row",
+        el("button.btn", { type: "button", disabled: busy, onclick: () => input.click() }, icon("upload"), "Install from file…"), input,
+        prev ? el("button.btn", { type: "button", disabled: busy, onclick: goBackFirmware }, `Go back to ${prev.version} (${firmwareKind(prev.debug)})`) : null))
+    if (v.busy) {
+        nodes.push(el("div.notice.info", el("div.stack.grow", el("span", { id: "fw_busy_text" }, v.busy.text),
+            v.busy.fraction != null ? el("progress", { id: "fw_progress", max: 1, value: v.busy.fraction }) : null)))
+    } else if (v.report) {
+        nodes.push(v.report)
+    }
+    nodes.push(el("p.help", "While it installs, the clock shows UPDATE and does not read glucose or sound alarms, for about a minute. Settings are kept. A file must be NSClock firmware."))
+    return nodes
+}
+
+/**
+ * Redraw the firmware card if it is on the page.
+ * @returns {void}
+ */
+function renderFirmware() {
+    const body = $("#fw_body")
+    if (body) body.replaceChildren(...firmwareNodes())
+}
+
+/**
+ * Show what an installation is doing. Progress alone updates the bar in place, so the card is not
+ * rebuilt for every uploaded chunk.
+ * @param {string} text - What the clock or page is doing.
+ * @param {?number} [fraction] - Uploaded fraction, 0 to 1, or null without a bar.
+ * @returns {void}
+ */
+function setFirmwareBusy(text, fraction = null) {
+    const v = ui.versions
+    const bar = $("#fw_progress")
+    const sameStep = v.busy && (v.busy.fraction == null) === (fraction == null)
+    v.busy = { text, fraction }
+    v.report = null
+    if (sameStep && $("#fw_busy_text")) {
+        $("#fw_busy_text").textContent = text
+        if (bar && fraction != null) bar.value = fraction
+        return
+    }
+    renderFirmware()
+}
+
+/**
+ * End an installation and show its outcome.
+ * @param {{ok: boolean, message?: string, error?: string}} result - Outcome.
+ * @returns {void}
+ */
+function firmwareDone(result) {
+    const v = ui.versions
+    v.busy = null
+    v.installed = result.ok
+    v.report = result.ok
+        ? el("div.notice.ok", el("div.stack.grow", el("span", `${result.message} Reload this page to use its settings page.`),
+            el("div.row", el("button.btn.sm", { type: "button", onclick: () => location.reload() }, "Reload"))))
+        : el("div.notice.bad", result.error)
+    renderFirmware()
+}
+
+/**
+ * Text for an installation step.
+ * @param {'stopping' | 'uploading' | 'restarting'} phase - The step api.updateFirmware() reports.
+ * @param {number} [value] - Uploaded fraction or elapsed seconds.
+ * @param {string} label - The firmware being installed, such as "1.4.0 (release)".
+ * @returns {string}
+ */
+function firmwarePhaseText(phase, value, label) {
+    if (phase === "stopping") return "Preparing the clock for the update…"
+    if (phase === "uploading") return `Sending ${label} to the clock… ${Math.round((value || 0) * 100)}%`
+    return `The clock is restarting… ${value || 0} s`
+}
+
+/**
+ * Download a build from nsclock.app, then install it.
+ * @param {string} kind - "release" or "debug".
+ * @returns {Promise<void>}
+ */
+async function installPublished(kind) {
+    const v = ui.versions
+    setFirmwareBusy(`Downloading ${v.published[kind]} (${kind}) from nsclock.app…`)
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 120000)
+    let bytes
+    try {
+        const res = await fetch(v.urls[kind], { cache: "no-store", signal: ctrl.signal })
+        if (!res.ok) throw new Error(`nsclock.app answered ${res.status}.`)
+        bytes = new Uint8Array(await res.arrayBuffer())
+    } catch (e) {
+        return firmwareDone({ ok: false, error: `Could not download the firmware. ${e.name === "AbortError" ? "The download took too long." : e.message} Nothing was changed.` })
+    } finally {
+        clearTimeout(timer)
+    }
+    await installFirmware(bytes, `the ${kind} build from nsclock.app`)
+}
+
+/**
+ * Install a firmware file chosen on this device.
+ * @param {HTMLInputElement} input - The file input.
+ * @returns {Promise<void>}
+ */
+async function installFile(input) {
+    const file = input.files[0]
+    input.value = ""
+    if (!file) return
+    if (file.size > FIRMWARE_SLOT_BYTES) return firmwareDone({ ok: false, error: `${file.name} is too big for the clock. Nothing was changed.` })
+    setFirmwareBusy(`Reading ${file.name}…`)
+    let bytes
+    try {
+        bytes = new Uint8Array(await file.arrayBuffer())
+    } catch (e) {
+        return firmwareDone({ ok: false, error: `${file.name} could not be read. Nothing was changed.` })
+    }
+    await installFirmware(bytes, file.name)
+}
+
+/**
+ * Check a firmware file here, so a wrong one never stops the clock, then install it.
+ * @param {Uint8Array} bytes - The firmware.
+ * @param {string} name - Where it came from, for messages.
+ * @returns {Promise<void>}
+ */
+async function installFirmware(bytes, name) {
+    const info = firmwareFileInfo(bytes)
+    if (!info) return firmwareDone({ ok: false, error: `${name} is not NSClock firmware that this page can install. Nothing was changed.` })
+    if (bytes.length > FIRMWARE_SLOT_BYTES) return firmwareDone({ ok: false, error: `${name} is too big for the clock. Nothing was changed.` })
+    const label = `${info.version} (${firmwareKind(info.debug)})`
+    const r = await api.updateFirmware(new Blob([bytes]), info,
+        (phase, value) => setFirmwareBusy(firmwarePhaseText(phase, value, label), phase === "uploading" ? value : null))
+    firmwareDone(r.ok ? { ok: true, message: `The clock now runs ${label}.` } : r)
+}
+
+/**
+ * Restart the clock on the firmware the last update replaced.
+ * @returns {Promise<void>}
+ */
+async function goBackFirmware() {
+    const prev = ui.versions.previous
+    const label = `${prev.version} (${firmwareKind(prev.debug)})`
+    setFirmwareBusy(`Going back to ${label}…`)
+    const r = await api.goBackFirmware(prev, (phase, seconds) => setFirmwareBusy(`The clock is restarting on ${label}… ${seconds || 0} s`))
+    firmwareDone(r.ok ? { ok: true, message: `The clock now runs ${label}.` } : r)
+}
 
 /**
  * Download the clock's in-memory debug log for troubleshooting.
@@ -1157,15 +1656,14 @@ function logsCard() {
     return card("Debug logs", "Download the clock's recent debug log for troubleshooting. The log can contain your data source passwords, API secrets, session tokens and glucose readings, so review it before sharing.", el("div.stack",
         el("div.row",
             el("button.btn", { type: "button", onclick: downloadDebugLogs }, icon("download"), "Download logs")),
-        el("p.help", "Only the debug firmware records logs. Install it from the ",
-            el("a", { href: DEBUG_FIRMWARE_URL, target: "_blank", rel: "noopener noreferrer" }, "debug firmware installer"), ".")), { id: "card_logs" })
+        el("p.help", "Only the debug build records logs. The Firmware card above can install it.")), { id: "card_logs" })
 }
 
 async function downloadDebugLogs() {
     let text
     try { text = await api.downloadLogs() }
     catch (e) { return toast(e.message || "Could not download the logs.", "bad") }
-    if (!text) return toast(`This firmware keeps no log. Install the debug firmware from ${DEBUG_FIRMWARE_URL} to record one.`, "warn", 8000)
+    if (!text) return toast("This firmware keeps no log. Install the debug build from the Firmware card to record one.", "warn", 8000)
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }))
     const link = el("a", { href: url, download: "nightscout-clock-logs.txt", hidden: true })
     document.body.append(link)
@@ -1174,22 +1672,9 @@ async function downloadDebugLogs() {
     setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
-/**
- * Return installer/changelog links when an update exists, otherwise the current version-check message.
- * @returns {Array<Node | string>}
- */
-function versionStatusNodes() {
-    const v = ui.versions
-    if (v.update) {
-        return [el("a", { href: "https://ktomy.github.io/nightscout-clock/", target: "_blank", rel: "noopener noreferrer" }, `Update to ${v.latest}`), " · ",
-            el("a", { href: "https://github.com/ktomy/nightscout-clock/tree/main?tab=readme-ov-file#changes", target: "_blank", rel: "noopener noreferrer" }, "Changes")]
-    }
-    return [v.status || "Checking for updates…"]
-}
-
 // ---------- tabs ----------
 const TABS = { display: displayTab, glucose: glucoseTab, alarms: alarmsTab, system: systemTab }
-const ui = { tab: "display", timezones: null, timezoneNames: null, status: null, patients: null, patientsLoading: false, versions: {}, fileNetwork: null, fileReport: null, openDrawers: new Set() }
+const ui = { tab: "display", timezones: null, timezoneNames: null, status: null, patients: null, patientsLoading: false, carelink: null, carelinkTimer: 0, versions: {}, fileNetwork: null, fileReport: null, openDrawers: new Set() }
 
 /**
  * Replace one tab's contents using its builder and reapply visible validation errors.

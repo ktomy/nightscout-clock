@@ -70,7 +70,7 @@ void BGDisplayFaceDragon::drawDragon(bool dataIsOld) const {
 }
 
 void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseIntervals().getBGLevel(sgv);
+    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
     const int quarter = getWarningQuarter(sgv, level);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     // Fire rolls out one layer every two steps and flickers over twelve, so the loop is twelve steps.
@@ -105,22 +105,21 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
             // In range the fire is the first four in-range colors, magenta at the core out to violet.
             // Out of range the motion colors are counted back from the end of the flame, so they run out
             // of the mouth.
-            const uint16_t color =
-                inRange ? IN_RANGE_COLORS[layer]
-                        : getMotionColor(level, quarter, FLAME_END - col, frame);
+            const uint16_t color = inRange ? IN_RANGE_COLORS[layer]
+                                           : getMotionColor(level, quarter, FLAME_END - col, frame);
             DisplayManager.drawPixel(col, drawRow, color);
         }
     }
 }
 
 void BGDisplayFaceDragon::showAnimationFrame(
-    const std::list<GlucoseReading>& readings, unsigned long frame) const {
+    const GlucoseReadings& readings, unsigned long frame) const {
     DisplayManager.clearMatrixPart(0, 0, SPRITE_WIDTH, SPRITE_HEIGHT);
     drawFlame(readings.back().sgv, frame);
     drawDragon(false);
 }
 
-void BGDisplayFaceDragon::showReadings(const std::list<GlucoseReading>& readings, bool dataIsOld) const {
+void BGDisplayFaceDragon::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& lastReading = readings.back();
 
     drawDragon(dataIsOld);

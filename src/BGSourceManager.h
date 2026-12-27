@@ -3,8 +3,6 @@
 
 #include <Arduino.h>
 
-#include <list>
-
 #include "BGSource.h"
 #include "BGSourceApi.h"
 #include "BGSourceDexcom.h"
@@ -12,6 +10,7 @@
 #include "BGSourceMedtronic.h"
 #include "BGSourceMedtrum.h"
 #include "BGSourceNightscout.h"
+#include "BGSourceNone.h"
 #include "DisplayManager.h"
 #include "enums.h"
 
@@ -21,9 +20,17 @@ public:
 
     void setup(BG_SOURCE bgSource);
     void tick();
+    // Stops the data source for good before a firmware update, whichever source it is (BGSource::end).
+    // The clock restarts after the update, so nothing starts it again.
+    void end();
+    bool isStopped() const { return bgSource != nullptr && bgSource->isStopped(); }
     bool hasNewData(unsigned long long epochToCompare);
-    std::list<GlucoseReading> getGlucoseData();
+    const GlucoseReadings& getGlucoseData();
+    const DeviceValues& getDeviceValues() const;
+    // A copy of the newest reading, for the web server task: the readings change in the main loop.
+    GlucoseReading getLatestReading() const { return latestReading; }
     BG_SOURCE getCurrentSourceType() const { return currentSourceType; }
+    BGSource* getSource() const { return bgSource; }
     String getSourceStatus() const { return (bgSource) ? bgSource->getStatus() : "unknown"; }
 
 private:
@@ -35,6 +42,7 @@ private:
     BGSource* bgSource = nullptr;
     BG_SOURCE currentSourceType;
     unsigned long long lastPollEpoch = 0;
+    GlucoseReading latestReading{0, BG_TREND::NONE, 0};
 };
 
 extern BGSourceManager_& bgSourceManager;  // Declare extern variable

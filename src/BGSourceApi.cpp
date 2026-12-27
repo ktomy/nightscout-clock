@@ -9,10 +9,6 @@ void BGSourceApi::setup() {
     DEBUG_PRINTLN("BGSourceApi::setup");
 #endif
 
-    // To be able to add handlers we need to remove the default handler, this is kinda dirty hack, but
-    // there is no other way (known to me)
-    ServerManager.removeStaticFileHandler();
-
     ArJsonRequestHandlerFunction entriesPostHandler =
         [this](AsyncWebServerRequest* request, JsonVariant& json) {
             this->HandleEntriesPost(request, json);
@@ -22,9 +18,6 @@ void BGSourceApi::setup() {
 
     ServerManager.addHandler(createDeleteEntriesHandler());
 
-    // After adding our handlers we need to add the default handler back
-    ServerManager.addStaticFileHandler();
-
     status = "initialized";
 }
 
@@ -33,14 +26,13 @@ AsyncCallbackWebHandler* BGSourceApi::createDeleteEntriesHandler() {
     handler->setUri("/api/v1/entries");
     handler->setMethod(HTTP_DELETE);
     handler->onRequest([this](AsyncWebServerRequest* request) {
-        if (!ServerManager.enforceAuthentication(request)) {
+        if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
             return;
         }
 #ifdef DEBUG_BG_SOURCE
         DEBUG_PRINTLN("BGSourceApi::HandleEntriesDelete");
 #endif
-        glucoseReadings.clear();
-        hasNewDataFlag = true;
+        clearReadings();
         request->send(200, "application/json", "{\"status\": \"ok\"}");
     });
     return handler;
@@ -50,7 +42,7 @@ void BGSourceApi::HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant&
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("BGSourceApi::HandleEntriesPost");
 #endif
-    if (!ServerManager.enforceAuthentication(request)) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
         return;
     }
 
@@ -59,6 +51,7 @@ void BGSourceApi::HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant&
         return;
     }
     auto&& data = json.as<JsonArray>();
+    std::list<GlucoseReading> readings;
     for (auto&& entry : data) {
         if (not entry.is<JsonObject>()) {
             request->send(400, "application/json", "{\"status\": \"json parsing error\"}");
@@ -81,24 +74,29 @@ void BGSourceApi::HandleEntriesPost(AsyncWebServerRequest* request, JsonVariant&
         }
 
         glucoseReading.epoch = date / 1000;
-        glucoseReadings.push_back(glucoseReading);
+        readings.push_back(glucoseReading);
     }
 
-    hasNewDataFlag = true;
+    addReadings(readings);
 
     request->send(200, "application/json", "{\"status\": \"ok\"}");
-
-    // Sort readings by epoch
-    glucoseReadings.sort(
-        [](const GlucoseReading& a, const GlucoseReading& b) { return a.epoch < b.epoch; });
 }
 
-std::list<GlucoseReading> BGSourceApi::updateReadings(std::list<GlucoseReading> existingReadings) {
+void BGSourceApi::addReadings(const std::list<GlucoseReading>& readings) {
+    glucoseReadings.addAll(readings);
+    hasNewDataFlag = true;
+}
+
+void BGSourceApi::clearReadings() {
+    glucoseReadings.clear();
+    hasNewDataFlag = true;
+}
+
+void BGSourceApi::updateReadings(GlucoseReadings& /*readings*/) {
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("BGSourceApi::updateReadings");
 #endif
     firstConnectionSuccess = true;
-    return existingReadings;
 }
 
 bool BGSourceApi::hasNewData(unsigned long long epoch) {

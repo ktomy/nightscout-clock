@@ -38,21 +38,34 @@ void BGSourceManager_::setup(BG_SOURCE bgSourceType) {
             bgSource = new BGSourceMedtrum();
             break;
         default:
-            DEBUG_PRINTLN(
-                "BGSourceManager_::setup: Unknown BG_SOURCE: " + toString(bgSourceType) + " (" +
-                String((int)bgSourceType) + ")");
-            DisplayManager.showFatalError(
-                "Unknown data source: " + toString(bgSourceType) + " (" + String((int)bgSourceType) +
-                ")");
+            // None chosen, as in the factory settings, or one this firmware does not know.
+            DEBUG_PRINTLN("BGSourceManager_::setup: no data source: " + toString(bgSourceType));
+            bgSource = new BGSourceNone();
+            bgSourceType = BG_SOURCE::NO_SOURCE;
     }
     bgSource->setup();
     currentSourceType = bgSourceType;
 }
 
-void BGSourceManager_::tick() { bgSource->tick(); }
+void BGSourceManager_::end() {
+    if (bgSource != nullptr) {
+        bgSource->end();
+    }
+}
+
+void BGSourceManager_::tick() {
+    if (bgSource->isStopped()) {
+        return;
+    }
+    bgSource->tick();
+    const auto& readings = bgSource->getGlucoseData();
+    latestReading = readings.empty() ? GlucoseReading{0, BG_TREND::NONE, 0} : readings.back();
+}
 
 bool BGSourceManager_::hasNewData(unsigned long long epochToCompare) {
     return bgSource->hasNewData(epochToCompare);
 }
 
-std::list<GlucoseReading> BGSourceManager_::getGlucoseData() { return bgSource->getGlucoseData(); }
+const GlucoseReadings& BGSourceManager_::getGlucoseData() { return bgSource->getGlucoseData(); }
+
+const DeviceValues& BGSourceManager_::getDeviceValues() const { return bgSource->getDeviceValues(); }

@@ -27,5 +27,5 @@ while True:
             if int(date_unixtime) != int(prev_unixtime):
                 prev_unixtime = date_unixtime
                 print("current_unixtime:", int(current_unixtime), "date_unixtime:", int(date_unixtime), "difference_seconds:", int(difference_seconds))
-            
+
     time.sleep(1)

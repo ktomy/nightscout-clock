@@ -1,10 +1,9 @@
 #include "BGDisplayManager.h"
 
 #include <algorithm>
-#include <list>
 
-#include "BGSource.h"
 #include "BGDisplayValueText.h"
+#include "BGSource.h"
 #include "BGSourceManager.h"
 #include "DisplayManager.h"
 #include "ServerManager.h"
@@ -21,21 +20,12 @@ BGDisplayManager_& BGDisplayManager_::getInstance() {
 BGDisplayManager_& bgDisplayManager = bgDisplayManager.getInstance();
 
 void BGDisplayManager_::setup() {
-    glucoseIntervals = GlucoseIntervals();
-    /// TODO: Add urgent values to settings
-
-    glucoseIntervals.addInterval(1, SettingsManager.settings.bg_low_urgent_limit, BG_LEVEL::URGENT_LOW);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_low_urgent_limit + 1, SettingsManager.settings.bg_low_warn_limit - 1,
-        BG_LEVEL::WARNING_LOW);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_low_warn_limit, SettingsManager.settings.bg_high_warn_limit,
-        BG_LEVEL::NORMAL);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_high_warn_limit, SettingsManager.settings.bg_high_urgent_limit - 1,
-        BG_LEVEL::WARNING_HIGH);
-    glucoseIntervals.addInterval(
-        SettingsManager.settings.bg_high_urgent_limit, 401, BG_LEVEL::URGENT_HIGH);
+    const auto& settings = SettingsManager.settings;
+    glucoseBands.urgentLow = settings.bg_low_urgent_limit;
+    glucoseBands.low = settings.bg_low_warn_limit;
+    glucoseBands.high = settings.bg_high_warn_limit;
+    glucoseBands.urgentHigh = settings.bg_high_urgent_limit;
+    glucoseBands.mmol = settings.bg_units == BG_UNIT::MMOLL;
 
     // Stable IDs identify faces; registration order only controls navigation.
     faces = {
@@ -55,6 +45,10 @@ void BGDisplayManager_::setup() {
         {"big_text_rainbow", "Rainbow big text", new BGDisplayFaceBigTextRainbow()},
         {"rainbow_mood", "Rainbow mood", new BGDisplayFaceRainbowMood()},
         {"battery_uptime", "Battery and uptime", new BGDisplayFaceBatteryUptime()},
+        {"sensor", "Sensor age and uploader battery", new BGDisplayFaceSensor()},
+        {"pump", "Pump age and battery", new BGDisplayFacePump()},
+        {"iob_cob", "IoB and CoB", new BGDisplayFaceIobCob()},
+        {"value_and_age", "Value and age", new BGDisplayFaceValueAndAge()},
     };
 
     configureActiveFaces();
@@ -81,9 +75,9 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = false;
     faceCycleTimerStarted = false;
 
-    const std::vector<String>& inactiveFaces = SettingsManager.settings.inactive_faces;
+    const std::vector<String>& activeIds = SettingsManager.settings.active_faces;
     for (int index = 0; static_cast<size_t>(index) < faces.size(); index++) {
-        if (std::find(inactiveFaces.begin(), inactiveFaces.end(), faces[index].id) == inactiveFaces.end()) {
+        if (std::find(activeIds.begin(), activeIds.end(), faces[index].id) != activeIds.end()) {
             activeFaces.push_back(index);
         }
     }
@@ -104,6 +98,10 @@ void BGDisplayManager_::configureActiveFaces() {
 
 const std::vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
 
+bool BGDisplayManager_::isFaceActive(int index) const {
+    return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
+}
+
 String BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
 
 int BGDisplayManager_::findFaceIndex(const String& id) const {
@@ -115,11 +113,16 @@ int BGDisplayManager_::findFaceIndex(const String& id) const {
     return -1;
 }
 
-bool BGDisplayManager_::suppressesNewAlarms() const {
-    return currentFace->suppressesNewAlarms();
+bool BGDisplayManager_::suppressesNewAlarms() const { return currentFace->suppressesNewAlarms(); }
+
+bool BGDisplayManager_::usesDeviceValues() const {
+    return currentFace->showsDeviceValues() ||
+           std::any_of(activeFaces.begin(), activeFaces.end(), [this](int index) {
+               return faces[index].instance->showsDeviceValues();
+           });
 }
 
-const GlucoseIntervals& BGDisplayManager_::getGlucoseIntervals() const { return glucoseIntervals; }
+const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
 
 void BGDisplayManager_::setFace(const String& id) { setFaceByIndex(findFaceIndex(id)); }
 
@@ -132,6 +135,10 @@ bool BGDisplayManager_::requestFace(const String& id) {
     pendingFaceIndex = index;
     return true;
 }
+
+void BGDisplayManager_::requestNextFace() { pendingFaceSteps.fetch_add(1); }
+
+void BGDisplayManager_::requestPreviousFace() { pendingFaceSteps.fetch_sub(1); }
 
 void BGDisplayManager_::setFaceByIndex(int index) {
     if (index < 0 || static_cast<size_t>(index) >= faces.size()) {
@@ -210,7 +217,8 @@ void BGDisplayManager_::updateFaceCycle() {
 
 void BGDisplayManager_::updateSurpriseMode() {
     // Let the Nyan run across once plus its pause, then restore the previous face.
-    if (!surpriseModeActive || millis() - surpriseStartMs < 8000) return;
+    if (!surpriseModeActive || millis() - surpriseStartMs < 8000)
+        return;
     surpriseModeActive = false;
     setFaceByIndex(currentFaceIndex);
 }
@@ -235,6 +243,15 @@ void BGDisplayManager_::tick() {
     const int requestedFace = pendingFaceIndex.exchange(-1);
     if (requestedFace >= 0) {
         setFaceByIndex(requestedFace);
+    }
+    int requestedFaceSteps = pendingFaceSteps.exchange(0);
+    while (requestedFaceSteps > 0) {
+        showNextFace();
+        requestedFaceSteps--;
+    }
+    while (requestedFaceSteps < 0) {
+        showPreviousFace();
+        requestedFaceSteps++;
     }
     if (!MATRIX_OFF && currentFace->needsFrequentRefresh()) {
         unsigned long now = millis();
@@ -320,8 +337,8 @@ void BGDisplayManager_::updateFaceSchedule() {
         }
     }
 
-    const bool reachedRowTime = minuteOfDay == faceSchedule[current].startMinutes &&
-                                minuteOfDay != lastScheduleMinuteOfDay;
+    const bool reachedRowTime =
+        minuteOfDay == faceSchedule[current].startMinutes && minuteOfDay != lastScheduleMinuteOfDay;
     lastScheduleMinuteOfDay = minuteOfDay;
 
     if (current == appliedScheduleEntry && !reachedRowTime) {
@@ -401,7 +418,7 @@ void BGDisplayManager_::maybeRrefreshScreen(bool force) {
     }
 }
 
-void BGDisplayManager_::showData(std::list<GlucoseReading> glucoseReadings) {
+void BGDisplayManager_::showData(const GlucoseReadings& glucoseReadings) {
     if (glucoseReadings.size() == 0) {
         displayedReadings.clear();
         if (surpriseModeActive) {
@@ -429,7 +446,7 @@ void BGDisplayManager_::showData(std::list<GlucoseReading> glucoseReadings) {
     runRenderCycle(RenderReason::NEW_DATA, ServerManager.getTimezonedTime());
 }
 
-GlucoseReading* BGDisplayManager_::getLastDisplayedGlucoseReading() {
+const GlucoseReading* BGDisplayManager_::getLastDisplayedGlucoseReading() {
     if (displayedReadings.size() > 0) {
         return &displayedReadings.back();
     } else {

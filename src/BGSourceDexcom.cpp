@@ -6,22 +6,22 @@
 
 #include "SettingsManager.h"
 
-std::list<GlucoseReading> BGSourceDexcom::updateReadings(std::list<GlucoseReading> existingReadings) {
+void BGSourceDexcom::updateReadings(GlucoseReadings& readings) {
     auto dexcomServer = SettingsManager.settings.dexcom_server;
     auto dexcomUsername = SettingsManager.settings.dexcom_username;
     auto dexcomPassword = SettingsManager.settings.dexcom_password;
 
-    return updateReadings(dexcomServer, dexcomUsername, dexcomPassword, existingReadings);
+    updateReadings(dexcomServer, dexcomUsername, dexcomPassword, readings);
 }
 
-std::list<GlucoseReading> BGSourceDexcom::updateReadings(
+void BGSourceDexcom::updateReadings(
     DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword,
-    std::list<GlucoseReading> existingReadings) {
+    GlucoseReadings& readings) {
     // set last epoch to now - 3 hours (we don't want to get too many readings)
     unsigned long long lastReadingEpoch = time(NULL) - BG_BACKFILL_SECONDS;
     // get last epoch from existing readings if it is newer than default one
-    if (existingReadings.size() > 0 && existingReadings.back().epoch > lastReadingEpoch) {
-        lastReadingEpoch = existingReadings.back().epoch;
+    if (readings.size() > 0 && readings.back().epoch > lastReadingEpoch) {
+        lastReadingEpoch = readings.back().epoch;
     }
 
     int forMinutes = (time(NULL) - lastReadingEpoch) / 60;
@@ -34,48 +34,36 @@ std::list<GlucoseReading> BGSourceDexcom::updateReadings(
         retrieveReadings(dexcomServer, dexcomUsername, dexcomPassword, forMinutes, readingsCount);
 
 #ifdef DEBUG_BG_SOURCE
-    DEBUG_PRINTLN(
-        "Retrieved readings: " + String(retrievedReadings.size()) +
-        ", last reading epoch: " + String(retrievedReadings.back().epoch) + " (-" +
-        String((time(NULL) - retrievedReadings.back().epoch) / 60) + "m)" +
-        " Difference between first reading and last reading in minutes: " +
-        String((retrievedReadings.back().epoch - retrievedReadings.front().epoch) / 60));
+    if (!retrievedReadings.empty()) {
+        DEBUG_PRINTLN(
+            "Retrieved readings: " + String(retrievedReadings.size()) +
+            ", last reading epoch: " + String(retrievedReadings.back().epoch) + " (-" +
+            String((time(NULL) - retrievedReadings.back().epoch) / 60) + "m)" +
+            " Difference between first reading and last reading in minutes: " +
+            String((retrievedReadings.back().epoch - retrievedReadings.front().epoch) / 60));
+    }
 #endif
 
-    // remove readings from retrievedReadings which are already present in existingReadings
-    // to eliminate duplicate readins
-    retrievedReadings.remove_if([&existingReadings](const GlucoseReading& reading) {
-        return std::find_if(
-                   existingReadings.begin(), existingReadings.end(),
-                   [&reading](const GlucoseReading& existingReading) {
-                       return existingReading.epoch == reading.epoch;
-                   }) != existingReadings.end();
-    });
-
-    if (retrievedReadings.size() == 0) {
+    // Readings the clock already has are left out.
+    if (readings.addAll(retrievedReadings) == 0) {
         DEBUG_PRINTLN("No new readings");
-        return existingReadings;
+        return;
     }
 
-    // add readings to existing readings
-    existingReadings.insert(existingReadings.end(), retrievedReadings.begin(), retrievedReadings.end());
-
     // set lastReadingEpoch to the last reading epoch
-    lastReadingEpoch = retrievedReadings.back().epoch;
+    lastReadingEpoch = readings.back().epoch;
 
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN(
-        "Existing readings: " + String(existingReadings.size()) +
+        "Existing readings: " + String(readings.size()) +
         ", last reading epoch: " + String(lastReadingEpoch) +
         " Difference to now is: " + String((time(NULL) - lastReadingEpoch) / 60) + " minutes");
 #endif
-
-    return existingReadings;
 }
 
 std::list<GlucoseReading> BGSourceDexcom::retrieveReadings(
     DEXCOM_SERVER dexcomServer, String dexcomUsername, String dexcomPassword, int forMinutes,
-    int readingsCount) {
+    int readingsCount, bool isRetry) {
     std::list<GlucoseReading> readings;
     if (accountId.length() == 0) {
         accountId = getAccountId(dexcomServer, dexcomUsername, dexcomPassword);
@@ -126,7 +114,9 @@ std::list<GlucoseReading> BGSourceDexcom::retrieveReadings(
     client->setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
     client->addHeader("Accept", "application/json");
     client->addHeader("User-Agent", "Nightscout-clock");
+    logNetworkAndMemoryStats("before", "Dexcom readings");
     auto responseCode = client->GET();
+    logNetworkAndMemoryStats("after", "Dexcom readings");
     if (responseCode == HTTP_CODE_OK) {
         JsonDocument doc;
 
@@ -198,16 +188,19 @@ std::list<GlucoseReading> BGSourceDexcom::retrieveReadings(
         if (responseCode == HTTP_CODE_INTERNAL_SERVER_ERROR) {
             auto errorResponseString = client->getString();
             if (errorResponseString.indexOf("Session") != -1) {
+                // Once: a new session that is refused as well is asked for again on the next poll.
                 sessionId = "";
-                return retrieveReadings(
-                    dexcomServer, dexcomUsername, dexcomPassword, forMinutes, readingsCount);
+                if (!isRetry) {
+                    return retrieveReadings(
+                        dexcomServer, dexcomUsername, dexcomPassword, forMinutes, readingsCount, true);
+                }
             }
         }
         if (!firstConnectionSuccess) {
             status = "connection_error";
-            DisplayManager.showFatalError(String("Error connecting to Dexcom server: ") + responseCode);
-        }
-        if (responseCode == -1) {
+            showConnectionError(
+                String("Error connecting to Dexcom server: ") + responseCode, responseCode);
+        } else if (responseCode < 0) {
             handleFailedAttempt();
         }
         return readings;
@@ -257,7 +250,9 @@ String BGSourceDexcom::getAccountId(
     client->addHeader("Content-Type", "application/json");
     client->addHeader("Accept", "application/json");
     client->addHeader("User-Agent", "Nightscout-clock");
+    logNetworkAndMemoryStats("before", "Dexcom account id");
     auto responseCode = client->POST(body);
+    logNetworkAndMemoryStats("after", "Dexcom account id");
     if (responseCode != HTTP_CODE_OK) {
         DEBUG_PRINTF("Error getting account id %d\n", responseCode);
         if (responseCode == HTTP_CODE_INTERNAL_SERVER_ERROR) {
@@ -271,7 +266,10 @@ String BGSourceDexcom::getAccountId(
         }
         if (!firstConnectionSuccess) {
             status = "connection_error";
-            DisplayManager.showFatalError(String("Error connecting to Dexcom server: ") + responseCode);
+            showConnectionError(
+                String("Error connecting to Dexcom server: ") + responseCode, responseCode);
+        } else if (responseCode < 0) {
+            handleFailedAttempt();
         }
 
         client->end();
@@ -334,12 +332,17 @@ String BGSourceDexcom::getSessionId(
     client->addHeader("Content-Type", "application/json");
     client->addHeader("Accept", "application/json");
     client->addHeader("User-Agent", "Nightscout-clock");
+    logNetworkAndMemoryStats("before", "Dexcom session id");
     auto responseCode = client->POST(body);
+    logNetworkAndMemoryStats("after", "Dexcom session id");
     if (responseCode != HTTP_CODE_OK) {
         DEBUG_PRINTF("Error getting session id %d\n", responseCode);
         if (!firstConnectionSuccess) {
             status = "connection_error";
-            DisplayManager.showFatalError(String("Error connecting to Dexcom server: ") + responseCode);
+            showConnectionError(
+                String("Error connecting to Dexcom server: ") + responseCode, responseCode);
+        } else if (responseCode < 0) {
+            handleFailedAttempt();
         }
 
         client->end();

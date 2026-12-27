@@ -8,7 +8,7 @@
     "gateway": "",
     "dns1": "",
     "dns2": "",
-    "data_source": "nightscout",
+    "data_source": "",
     "dexcom_username": "",
     "dexcom_password": "",
     "dexcom_server": "",
@@ -29,7 +29,28 @@
     "brightness_level": 100,
     "default_face": "big_text",
     "face_cycle_enabled": false,
-    "inactive_faces": ["battery_uptime"],
+    "faces": {
+        "simple": { "active": false },
+        "graph": { "active": false },
+        "graph_and_bg": { "active": false },
+        "big_text": { "active": true, "early_stale_color": "off", "early_stale_minutes": 6, "age_dots": "on" },
+        "value_and_diff": { "active": true },
+        "clock": { "active": true },
+        "unicorn": { "active": true, "mane": "moving", "speed": "normal", "flow": "down" },
+        "time_only": { "active": false },
+        "simple_dark": { "active": false, "value_color": "white" },
+        "race_car": { "active": false, "speed": "normal" },
+        "dragon": { "active": false, "speed": "normal" },
+        "big_text_dark": { "active": false, "value_color": "white", "age_dots": "off" },
+        "rainbow_clock": { "active": false },
+        "big_text_rainbow": { "active": false },
+        "rainbow_mood": { "active": false },
+        "battery_uptime": { "active": false },
+        "sensor": { "active": false },
+        "pump": { "active": false },
+        "iob_cob": { "active": false },
+        "value_and_age": { "active": false }
+    },
     "face_cycle_interval_seconds": 60,
     "face_schedule_enabled": false,
     "face_schedule": [],
@@ -46,18 +67,28 @@
     "alarm_high_snooze_interval": 60,
     "alarm_low_snooze_interval": 30,
     "alarm_urgent_low_snooze_interval": 15,
+    "alarm_high_repeat_interval_seconds": 300,
+    "alarm_low_repeat_interval_seconds": 300,
+    "alarm_urgent_low_repeat_interval_seconds": 300,
     "alarm_high_alert_windows": [],
     "alarm_low_alert_windows": [],
     "alarm_urgent_low_alert_windows": [],
     "alarm_high_melody": "high:d=4,o=5,b=125:4e7,p,4e7",
     "alarm_low_melody": "low:d=4,o=5,b=200:4e5,4p,4e5,4p,4e5",
     "alarm_urgent_low_melody": "urgent_low:d=4,o=5,b=230:4e6,4p,4e6,4p,4e6,4p,4e6",
+    "alarm_no_data_enabled": false,
+    "alarm_no_data_minutes": 20,
+    "alarm_no_data_snooze_interval": 20,
+    "alarm_no_data_repeat_interval_seconds": 600,
+    "alarm_no_data_alert_windows": [],
+    "alarm_no_data_melody": "signal_loss:d=8,o=6,b=156:c,g,c7,c,g,c7,c,g,c7",
     "alarm_intensive_mode": false,
-    "alarm_repeat_interval_seconds": 300,
     "librelinkup_email": "",
     "librelinkup_password": "",
     "librelinkup_region": "EU",
     "librelinkup_patient_id": "",
+    "carelink_region": "EU",
+    "carelink_patient_id": "",
     "additional_wifi_enable": false,
     "additional_wifi_type": "",
     "additional_ssid": "",
@@ -67,31 +98,9 @@
     "custom_hostname": "",
     "clock_name": "",
     "custom_nodatatimer_enable": false,
-    "custom_nodatatimer": 20,
+    "custom_nodatatimer": 15,
     "low_battery_alert_enable": false,
     "data_old_color": "gray",
-    "face_big_text": {
-        "early_stale_color": "off",
-        "early_stale_minutes": 6,
-        "age_dots": "on"
-    },
-    "face_unicorn": {
-        "mane": "still",
-        "speed": "normal",
-        "flow": "down"
-    },
-    "face_race_car": {
-        "speed": "normal"
-    },
-    "face_simple_dark": {
-        "value_color": "white"
-    },
-    "face_big_text_dark": {
-        "age_dots": "off"
-    },
-    "face_dragon": {
-        "speed": "normal"
-    },
     "web_auth_enable": false,
     "web_auth_password": ""
 }

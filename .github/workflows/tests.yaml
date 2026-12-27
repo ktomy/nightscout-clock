@@ -15,8 +15,41 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      # The version PlatformIO installs for the firmware.
+      - uses: actions/checkout@v7
+        with:
+          repository: bblanchon/ArduinoJson
+          ref: v7.4.3
+          path: ArduinoJson
       - uses: actions/setup-node@v7
         with:
           node-version-file: '.node-version'
       - name: Run host-side tests
         run: bash test/run_tests.sh
+        env:
+          ARDUINOJSON_SRC: ${{ github.workspace }}/ArduinoJson/src
+
+  format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install clang-format
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install clang-format==21.1.8
+      - name: Check C++ formatting
+        run: CLANG_FORMAT="$RUNNER_TEMP/clang-format/bin/clang-format" bash scripts/check_format.sh
+
+  whitespace:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Check whitespace and line endings
+        run: python3 scripts/check_whitespace.py --base "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

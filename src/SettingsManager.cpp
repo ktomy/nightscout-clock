@@ -2,15 +2,57 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#include <LittleFS.h>
 
+#include "BGAlarmSchedule.h"
+#include "ConfigStore.h"
 #include "SettingsAlarm.h"
+#include "SettingsMigration.h"
+#include "SettingsOverlay.h"
 #include "globals.h"
 
 namespace {
 bool isValidFaceCycleInterval(int intervalSeconds) {
     return intervalSeconds == 10 || intervalSeconds == 30 || intervalSeconds == 60 ||
            intervalSeconds == 120 || intervalSeconds == 180 || intervalSeconds == 300;
+}
+
+// The brightness mode as the config names it.
+bool parseBrightnessMode(const String& name, BRIGHTNES_MODE& mode) {
+    if (name == "manual") {
+        mode = BRIGHTNES_MODE::MANUAL;
+    } else if (name == "auto_linear") {
+        mode = BRIGHTNES_MODE::AUTO_LINEAR;
+    } else if (name == "auto_dimmed") {
+        mode = BRIGHTNES_MODE::AUTO_DIMMED;
+    } else if (name == "red") {
+        mode = BRIGHTNES_MODE::RED;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+const char* brightnessModeName(BRIGHTNES_MODE mode) {
+    switch (mode) {
+        case BRIGHTNES_MODE::AUTO_LINEAR:
+            return "auto_linear";
+        case BRIGHTNES_MODE::AUTO_DIMMED:
+            return "auto_dimmed";
+        case BRIGHTNES_MODE::RED:
+            return "red";
+        default:
+            return "manual";
+    }
+}
+
+// An alert's repeat interval, or the default of 5 minutes for one the settings page does not offer.
+int readAlarmRepeatInterval(JsonVariantConst configured) {
+    const int seconds = configured | 300;
+    if (!isValidAlarmRepeatInterval(seconds)) {
+        DEBUG_PRINTLN("Invalid alarm repeat interval in config, defaulting to 300 seconds");
+        return 300;
+    }
+    return seconds;
 }
 
 }  // namespace
@@ -24,79 +66,83 @@ SettingsManager_& SettingsManager_::getInstance() {
 // Initialize the global shared instance
 SettingsManager_& SettingsManager = SettingsManager.getInstance();
 
-void SettingsManager_::setup() { LittleFS.begin(); }
-
-bool copyFile(const char* srcPath, const char* destPath) {
-    File srcFile = LittleFS.open(srcPath, "r");
-    if (!srcFile) {
-        DEBUG_PRINTLN("Failed to open source file");
-        return false;
-    }
-
-    File destFile = LittleFS.open(destPath, "w");
-    if (!destFile) {
-        DEBUG_PRINTLN("Failed to open destination file");
-        srcFile.close();
-        return false;
-    }
-
-    while (srcFile.available()) {
-        char data = srcFile.read();
-        destFile.write(data);
-    }
-
-    srcFile.close();
-    destFile.close();
-
-    DEBUG_PRINTLN("File copied successfully");
-    return true;
-}
+void SettingsManager_::setup() { ConfigStore::setup(); }
 
 void SettingsManager_::factoryReset() {
-    copyFile(CONFIG_JSON_FACTORY, CONFIG_JSON);
-    LittleFS.end();
+    JsonDocument doc;
+    ConfigStore::loadFactorySettings(doc);
+    trySaveJsonAsSettings(doc);
+    ConfigStore::eraseSecrets();
     ESP.restart();
 }
 
 JsonDocument* SettingsManager_::readConfigJsonFile() {
-    JsonDocument* doc;
-    if (LittleFS.exists(CONFIG_JSON)) {
-        File file = LittleFS.open(CONFIG_JSON);
-        if (!file || file.isDirectory()) {
-            DEBUG_PRINTLN("Failed to open config file for reading");
-            return NULL;
-        }
+    auto doc = new JsonDocument();
+    ConfigStore::loadFactorySettings(*doc);
 
-        doc = new JsonDocument();
-        DeserializationError error = deserializeJson(*doc, file);
-        if (error) {
-            DEBUG_PRINTF(
-                "Deserialization error. File size: %d, requested memory: %d. Error: %s\n", file.size(),
-                (int)(file.size() * 2), error.c_str());
-            file.close();
+    String saved;
+    ConfigStore::ReadResult result = ConfigStore::read(saved);
+    if (result == ConfigStore::ReadResult::FAILED) {
+        // Not a reason to replace them with the factory settings.
+        DEBUG_PRINTLN("The saved settings could not be read");
+        delete doc;
+        return NULL;
+    }
+    if (result == ConfigStore::ReadResult::NOTHING_SAVED) {
+        // The first start, or the first after an install that erased the flash.
+        DEBUG_PRINTLN("No saved settings, starting from the factory settings");
+        if (doc->isNull() || !trySaveJsonAsSettings(*doc)) {
+            DEBUG_PRINTLN("The factory settings could not be saved");
+            delete doc;
             return NULL;
         }
         return doc;
-    } else {
-        DEBUG_PRINTLN("Cannot read configuration file");
-        factoryReset();
+    }
+
+    JsonDocument savedDoc;
+    DeserializationError error = deserializeJson(savedDoc, saved);
+    if (error) {
+        DEBUG_PRINTF("Saved settings could not be read (%u bytes): %s", saved.length(), error.c_str());
+        delete doc;
         return NULL;
     }
+    migrateSettings(savedDoc.as<JsonObject>(), savedDoc["config_version"] | 0);
+    if (savedDoc.overflowed()) {
+        DEBUG_PRINTLN("No memory to migrate the saved settings");
+        delete doc;
+        return NULL;
+    }
+    // Settings saved by an earlier firmware lack the ones added since; those keep their factory value.
+    overlaySettings(doc->as<JsonVariant>(), savedDoc.as<JsonVariantConst>());
+    if (doc->overflowed()) {
+        // Out of memory partway: some saved values are missing, and saving this would lose them.
+        DEBUG_PRINTLN("No memory to combine the saved settings with the factory settings");
+        delete doc;
+        return NULL;
+    }
+    return doc;
 }
 
-bool SettingsManager_::isValidAlarmRepeatInterval(int intervalSeconds) {
-    return intervalSeconds == 60 || intervalSeconds == 120 || intervalSeconds == 300;
+bool SettingsManager_::readConfigJson(String& json) {
+    JsonDocument* doc = readConfigJsonFile();
+    if (doc == NULL) {
+        return false;
+    }
+    json = "";
+    serializeJson(*doc, json);
+    delete doc;
+    return true;
 }
 
 bool SettingsManager_::parseCustomMac(const String& macStr, uint8_t* macBytes) {
     int values[6];
-    int parsed = sscanf(macStr.c_str(), "%x:%x:%x:%x:%x:%x",
-                        &values[0], &values[1], &values[2],
-                        &values[3], &values[4], &values[5]);
+    int parsed = sscanf(
+        macStr.c_str(), "%x:%x:%x:%x:%x:%x", &values[0], &values[1], &values[2], &values[3], &values[4],
+        &values[5]);
     if (parsed != 6) {
-        parsed = sscanf(macStr.c_str(), "%x-%x-%x-%x-%x-%x",
-                        &values[0], &values[1], &values[2],
-                        &values[3], &values[4], &values[5]);
+        parsed = sscanf(
+            macStr.c_str(), "%x-%x-%x-%x-%x-%x", &values[0], &values[1], &values[2], &values[3],
+            &values[4], &values[5]);
     }
     if (parsed != 6) {
         return false;
@@ -136,13 +182,7 @@ bool SettingsManager_::loadSettingsFromFile() {
         displayColorFromString((*doc)["bg_color_urgent_high"].as<String>(), DISPLAY_COLOR::RED);
 
     String brightness_mode = (*doc)["brightness_mode"].as<String>();
-    if (brightness_mode == "manual") {
-        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-    } else if (brightness_mode == "auto_linear") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
-    } else if (brightness_mode == "auto_dimmed") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
-    } else {
+    if (!parseBrightnessMode(brightness_mode, settings.brightness_mode)) {
         DEBUG_PRINTLN(
             "Unknown brightness mode in config: " + brightness_mode + ", defaulting to AUTO_LINEAR");
         settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
@@ -158,9 +198,13 @@ bool SettingsManager_::loadSettingsFromFile() {
         settings.face_cycle_interval_seconds = 60;
     }
 
-    settings.inactive_faces.clear();
-    for (JsonVariant face : (*doc)["inactive_faces"].as<JsonArray>()) {
-        settings.inactive_faces.push_back(readFaceId(face));
+    // A face without an active flag is switched off.
+    JsonObject faces = (*doc)["faces"].as<JsonObject>();
+    settings.active_faces.clear();
+    for (JsonPair face : faces) {
+        if (face.value()["active"] | false) {
+            settings.active_faces.push_back(face.key().c_str());
+        }
     }
 
     settings.face_schedule_enabled = (*doc)["face_schedule_enabled"] | false;
@@ -185,6 +229,8 @@ bool SettingsManager_::loadSettingsFromFile() {
     }
     settings.medtrum_email = (*doc)["medtrum_email"].as<String>();
     settings.medtrum_password = (*doc)["medtrum_password"].as<String>();
+    settings.carelink_region = (*doc)["carelink_region"].as<String>();
+    settings.carelink_patient_id = (*doc)["carelink_patient_id"].as<String>();
     settings.dexcom_username = (*doc)["dexcom_username"].as<String>();
     settings.dexcom_password = (*doc)["dexcom_password"].as<String>();
     String dexcomServerStr = (*doc)["dexcom_server"].as<String>();
@@ -216,28 +262,32 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.alarm_urgent_low_enabled = (*doc)["alarm_urgent_low_enabled"].as<bool>();
     settings.alarm_urgent_low_mgdl = (*doc)["alarm_urgent_low_value"].as<int>();
     settings.alarm_urgent_low_snooze_minutes = (*doc)["alarm_urgent_low_snooze_interval"].as<int>();
-    settings.alarm_urgent_low_alert_windows =
-        readAlertWindows((*doc)["alarm_urgent_low_alert_windows"]);
+    settings.alarm_urgent_low_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_urgent_low_repeat_interval_seconds"]);
+    settings.alarm_urgent_low_alert_windows = readAlertWindows((*doc)["alarm_urgent_low_alert_windows"]);
     settings.alarm_low_enabled = (*doc)["alarm_low_enabled"].as<bool>();
     settings.alarm_low_mgdl = (*doc)["alarm_low_value"].as<int>();
     settings.alarm_low_snooze_minutes = (*doc)["alarm_low_snooze_interval"].as<int>();
-    settings.alarm_low_alert_windows =
-        readAlertWindows((*doc)["alarm_low_alert_windows"]);
+    settings.alarm_low_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_low_repeat_interval_seconds"]);
+    settings.alarm_low_alert_windows = readAlertWindows((*doc)["alarm_low_alert_windows"]);
     settings.alarm_high_enabled = (*doc)["alarm_high_enabled"].as<bool>();
     settings.alarm_high_mgdl = (*doc)["alarm_high_value"].as<int>();
     settings.alarm_high_snooze_minutes = (*doc)["alarm_high_snooze_interval"].as<int>();
-    settings.alarm_high_alert_windows =
-        readAlertWindows((*doc)["alarm_high_alert_windows"]);
+    settings.alarm_high_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_high_repeat_interval_seconds"]);
+    settings.alarm_high_alert_windows = readAlertWindows((*doc)["alarm_high_alert_windows"]);
     settings.alarm_high_melody = (*doc)["alarm_high_melody"].as<String>();
     settings.alarm_low_melody = (*doc)["alarm_low_melody"].as<String>();
     settings.alarm_urgent_low_melody = (*doc)["alarm_urgent_low_melody"].as<String>();
+    settings.alarm_no_data_enabled = (*doc)["alarm_no_data_enabled"].as<bool>();
+    settings.alarm_no_data_minutes = (*doc)["alarm_no_data_minutes"].as<int>();
+    settings.alarm_no_data_snooze_minutes = (*doc)["alarm_no_data_snooze_interval"].as<int>();
+    settings.alarm_no_data_repeat_seconds =
+        readAlarmRepeatInterval((*doc)["alarm_no_data_repeat_interval_seconds"]);
+    settings.alarm_no_data_alert_windows = readAlertWindows((*doc)["alarm_no_data_alert_windows"]);
+    settings.alarm_no_data_melody = (*doc)["alarm_no_data_melody"].as<String>();
     settings.alarm_intensive_mode = (*doc)["alarm_intensive_mode"].as<bool>();
-
-    settings.alarm_repeat_interval_seconds = (*doc)["alarm_repeat_interval_seconds"] | 300;
-    if (!isValidAlarmRepeatInterval(settings.alarm_repeat_interval_seconds)) {
-        DEBUG_PRINTLN("Invalid alarm repeat interval in config, defaulting to 300 seconds");
-        settings.alarm_repeat_interval_seconds = 300;
-    }
 
     // Additional WiFi
     settings.additional_wifi_enable = (*doc)["additional_wifi_enable"].as<bool>();
@@ -258,18 +308,20 @@ bool SettingsManager_::loadSettingsFromFile() {
     if (settings.custom_nodatatimer_enable == true && settings.custom_nodatatimer > 5 &&
         settings.custom_nodatatimer <= 60) {
         settings.bg_data_too_old_threshold_minutes = settings.custom_nodatatimer;
+        settings.glucose_alarm_max_age_minutes = settings.custom_nodatatimer;
     } else {
-        settings.bg_data_too_old_threshold_minutes = 20;  // default value
+        settings.bg_data_too_old_threshold_minutes = 15;  // default value
+        settings.glucose_alarm_max_age_minutes = 20;      // default value
         if (settings.custom_nodatatimer_enable == true) {
-            DEBUG_PRINTLN("Custom No Data Timer value is invalid, using default value of 20 minutes.");
+            DEBUG_PRINTLN("Custom No Data Timer value is invalid, using the default values.");
         }
     }
 
-    settings.data_old_color = displayColorFromString(
-        (*doc)["data_old_color"].as<String>(), DISPLAY_COLOR::GRAY);
+    settings.data_old_color =
+        displayColorFromString((*doc)["data_old_color"].as<String>(), DISPLAY_COLOR::GRAY);
 
     // Big text face
-    JsonObject bigText = (*doc)["face_big_text"].as<JsonObject>();
+    JsonObject bigText = faces["big_text"].as<JsonObject>();
     String earlyStaleColor = bigText["early_stale_color"] | "off";
     settings.face_big_text.early_stale_enabled = earlyStaleColor != "off";
     settings.face_big_text.early_stale_color =
@@ -278,24 +330,27 @@ bool SettingsManager_::loadSettingsFromFile() {
     settings.face_big_text.age_dots = bigText["age_dots"].as<String>() != "off";
 
     // Unicorn face
-    JsonObject unicorn = (*doc)["face_unicorn"].as<JsonObject>();
+    JsonObject unicorn = faces["unicorn"].as<JsonObject>();
     settings.face_unicorn.mane_moving = unicorn["mane"].as<String>() == "moving";
     settings.face_unicorn.speed = animationSpeedFromString(unicorn["speed"].as<String>());
     settings.face_unicorn.flow = maneFlowFromString(unicorn["flow"].as<String>());
 
     // Race car face
-    JsonObject raceCar = (*doc)["face_race_car"].as<JsonObject>();
+    JsonObject raceCar = faces["race_car"].as<JsonObject>();
     settings.face_race_car.speed = animationSpeedFromString(raceCar["speed"].as<String>());
 
     // Simple (dark) face
-    settings.face_simple_dark.value_color = displayColorFromString(
-        (*doc)["face_simple_dark"]["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
+    settings.face_simple_dark.value_color =
+        displayColorFromString(faces["simple_dark"]["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
 
     // Big text (dark) face
-    settings.face_big_text_dark.age_dots = (*doc)["face_big_text_dark"]["age_dots"].as<String>() == "on";
+    JsonObject bigTextDark = faces["big_text_dark"].as<JsonObject>();
+    settings.face_big_text_dark.value_color =
+        displayColorFromString(bigTextDark["value_color"].as<String>(), DISPLAY_COLOR::WHITE);
+    settings.face_big_text_dark.age_dots = bigTextDark["age_dots"].as<String>() == "on";
 
     // Dragon face
-    JsonObject dragon = (*doc)["face_dragon"].as<JsonObject>();
+    JsonObject dragon = faces["dragon"].as<JsonObject>();
     settings.face_dragon.speed = animationSpeedFromString(dragon["speed"].as<String>());
 
     // Web interface authentication
@@ -317,14 +372,7 @@ bool SettingsManager_::loadBrightnessFromFile() {
     if (doc == NULL) {
         return false;
     }
-    String brightness_mode = (*doc)["brightness_mode"].as<String>();
-    if (brightness_mode == "manual") {
-        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-    } else if (brightness_mode == "auto_linear") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
-    } else if (brightness_mode == "auto_dimmed") {
-        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
-    } else {
+    if (!parseBrightnessMode((*doc)["brightness_mode"].as<String>(), settings.brightness_mode)) {
         delete doc;
         return false;
     }
@@ -354,18 +402,13 @@ bool SettingsManager_::saveSettingsToFile() {
 
     (*doc)["units"] = settings.bg_units == BG_UNIT::MMOLL ? "mmol" : "mgdl";
 
-    (*doc)["brightness_mode"] = settings.brightness_mode == BRIGHTNES_MODE::AUTO_LINEAR   ? "auto_linear"
-                                : settings.brightness_mode == BRIGHTNES_MODE::AUTO_DIMMED ? "auto_dimmed"
-                                                                                          : "manual";
+    (*doc)["brightness_mode"] = brightnessModeName(settings.brightness_mode);
     (*doc)["brightness_level"] = settings.brightness_level + 1;
     (*doc)["default_face"] = settings.default_clockface;
     (*doc)["face_cycle_enabled"] = settings.face_cycle_enabled;
     (*doc)["face_cycle_interval_seconds"] = settings.face_cycle_interval_seconds;
-    (*doc).remove("inactive_faces");
-    JsonArray inactiveFaces = (*doc)["inactive_faces"].to<JsonArray>();
-    for (const String& faceId : settings.inactive_faces) {
-        inactiveFaces.add(faceId);
-    }
+    // `faces` stays as it was read: only the settings page changes it, and it can hold faces and
+    // settings that only a newer firmware knows.
     (*doc)["face_schedule_enabled"] = settings.face_schedule_enabled;
     writeFaceSchedule(*doc, "face_schedule", settings.face_schedule);
     (*doc)["surprise_mode"] = settings.surprise_mode;
@@ -397,6 +440,8 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["data_source"] = data_source;
     (*doc)["medtrum_email"] = settings.medtrum_email;
     (*doc)["medtrum_password"] = settings.medtrum_password;
+    (*doc)["carelink_region"] = settings.carelink_region;
+    (*doc)["carelink_patient_id"] = settings.carelink_patient_id;
 
     (*doc)["dexcom_username"] = settings.dexcom_username;
     (*doc)["dexcom_password"] = settings.dexcom_password;
@@ -432,23 +477,28 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["alarm_urgent_low_enabled"] = settings.alarm_urgent_low_enabled;
     (*doc)["alarm_urgent_low_value"] = settings.alarm_urgent_low_mgdl;
     (*doc)["alarm_urgent_low_snooze_interval"] = settings.alarm_urgent_low_snooze_minutes;
-    writeAlertWindows(*doc, "alarm_urgent_low_alert_windows",
-                      settings.alarm_urgent_low_alert_windows);
+    (*doc)["alarm_urgent_low_repeat_interval_seconds"] = settings.alarm_urgent_low_repeat_seconds;
+    writeAlertWindows(*doc, "alarm_urgent_low_alert_windows", settings.alarm_urgent_low_alert_windows);
     (*doc)["alarm_low_enabled"] = settings.alarm_low_enabled;
     (*doc)["alarm_low_value"] = settings.alarm_low_mgdl;
     (*doc)["alarm_low_snooze_interval"] = settings.alarm_low_snooze_minutes;
-    writeAlertWindows(*doc, "alarm_low_alert_windows",
-                      settings.alarm_low_alert_windows);
+    (*doc)["alarm_low_repeat_interval_seconds"] = settings.alarm_low_repeat_seconds;
+    writeAlertWindows(*doc, "alarm_low_alert_windows", settings.alarm_low_alert_windows);
     (*doc)["alarm_high_enabled"] = settings.alarm_high_enabled;
     (*doc)["alarm_high_value"] = settings.alarm_high_mgdl;
     (*doc)["alarm_high_snooze_interval"] = settings.alarm_high_snooze_minutes;
-    writeAlertWindows(*doc, "alarm_high_alert_windows",
-                      settings.alarm_high_alert_windows);
+    (*doc)["alarm_high_repeat_interval_seconds"] = settings.alarm_high_repeat_seconds;
+    writeAlertWindows(*doc, "alarm_high_alert_windows", settings.alarm_high_alert_windows);
     (*doc)["alarm_high_melody"] = settings.alarm_high_melody;
     (*doc)["alarm_low_melody"] = settings.alarm_low_melody;
     (*doc)["alarm_urgent_low_melody"] = settings.alarm_urgent_low_melody;
+    (*doc)["alarm_no_data_enabled"] = settings.alarm_no_data_enabled;
+    (*doc)["alarm_no_data_minutes"] = settings.alarm_no_data_minutes;
+    (*doc)["alarm_no_data_snooze_interval"] = settings.alarm_no_data_snooze_minutes;
+    (*doc)["alarm_no_data_repeat_interval_seconds"] = settings.alarm_no_data_repeat_seconds;
+    writeAlertWindows(*doc, "alarm_no_data_alert_windows", settings.alarm_no_data_alert_windows);
+    (*doc)["alarm_no_data_melody"] = settings.alarm_no_data_melody;
     (*doc)["alarm_intensive_mode"] = settings.alarm_intensive_mode;
-    (*doc)["alarm_repeat_interval_seconds"] = settings.alarm_repeat_interval_seconds;
 
     // Additional WiFi
     (*doc)["additional_wifi_enable"] = settings.additional_wifi_enable;
@@ -468,34 +518,6 @@ bool SettingsManager_::saveSettingsToFile() {
     (*doc)["custom_nodatatimer"] = settings.custom_nodatatimer;
     (*doc)["data_old_color"] = toString(settings.data_old_color);
 
-    // Big text face
-    JsonObject bigText = (*doc)["face_big_text"].to<JsonObject>();
-    bigText["early_stale_color"] = settings.face_big_text.early_stale_enabled
-                                       ? toString(settings.face_big_text.early_stale_color)
-                                       : "off";
-    bigText["early_stale_minutes"] = settings.face_big_text.early_stale_minutes;
-    bigText["age_dots"] = settings.face_big_text.age_dots ? "on" : "off";
-
-    // Unicorn face
-    JsonObject unicorn = (*doc)["face_unicorn"].to<JsonObject>();
-    unicorn["mane"] = settings.face_unicorn.mane_moving ? "moving" : "still";
-    unicorn["speed"] = toString(settings.face_unicorn.speed);
-    unicorn["flow"] = toString(settings.face_unicorn.flow);
-
-    // Race car face
-    JsonObject raceCar = (*doc)["face_race_car"].to<JsonObject>();
-    raceCar["speed"] = toString(settings.face_race_car.speed);
-
-    // Simple (dark) face
-    (*doc)["face_simple_dark"]["value_color"] = toString(settings.face_simple_dark.value_color);
-
-    // Big text (dark) face
-    (*doc)["face_big_text_dark"]["age_dots"] = settings.face_big_text_dark.age_dots ? "on" : "off";
-
-    // Dragon face
-    JsonObject dragon = (*doc)["face_dragon"].to<JsonObject>();
-    dragon["speed"] = toString(settings.face_dragon.speed);
-
     // Web interface authentication
     (*doc)["web_auth_enable"] = settings.web_auth_enable;
     (*doc)["web_auth_password"] = settings.web_auth_password;
@@ -509,19 +531,20 @@ bool SettingsManager_::saveSettingsToFile() {
 }
 
 bool SettingsManager_::trySaveJsonAsSettings(JsonDocument doc) {
-    DEBUG_PRINTLN(doc.as<String>());
-    auto file = LittleFS.open(CONFIG_JSON, FILE_WRITE);
-    if (!file) {
-        DEBUG_PRINTLN("Failed to open config file for writing");
+    // A settings page opened before a firmware update saves the settings as the earlier firmware had
+    // them.
+    migrateSettings(doc.as<JsonObject>(), doc["config_version"] | 0);
+    doc["config_version"] = CONFIG_VERSION;
+    if (doc.overflowed()) {
+        DEBUG_PRINTLN("No memory to save the settings");
         return false;
     }
-
-    auto result = file.print(doc.as<String>());
-
-    file.close();
-    if (!result) {
+    String json;
+    serializeJson(doc, json);
+    DEBUG_PRINTLN(json);
+    if (!ConfigStore::write(json)) {
+        DEBUG_PRINTF("Failed to save the settings (%u bytes)", json.length());
         return false;
     }
-
     return true;
 }

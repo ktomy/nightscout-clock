@@ -4,7 +4,6 @@
 #include <Arduino.h>
 
 #include <atomic>
-#include <list>
 #include <vector>
 
 #include "BGDisplayFace.h"
@@ -16,68 +15,21 @@
 #include "BGDisplayFaceDragon.h"
 #include "BGDisplayFaceGraph.h"
 #include "BGDisplayFaceGraphAndBG.h"
+#include "BGDisplayFaceIobCob.h"
 #include "BGDisplayFaceNyanUnicorn.h"
+#include "BGDisplayFacePump.h"
 #include "BGDisplayFaceRaceCar.h"
 #include "BGDisplayFaceRainbowClock.h"
 #include "BGDisplayFaceRainbowMood.h"
+#include "BGDisplayFaceSensor.h"
 #include "BGDisplayFaceSimple.h"
 #include "BGDisplayFaceSimpleDark.h"
 #include "BGDisplayFaceTimeOnly.h"
 #include "BGDisplayFaceUnicorn.h"
+#include "BGDisplayFaceValueAndAge.h"
 #include "BGDisplayFaceValueAndDiff.h"
 #include "BGSource.h"
 #include "SettingsSchedule.h"
-
-struct GlucoseInterval {
-    int low_boundary;
-    int high_boundary;
-    BG_LEVEL intarval_type;
-};
-
-struct GlucoseIntervals {
-    std::vector<GlucoseInterval> intervals;  // Use a vector to store the intervals
-
-    // Method to add a GlucoseInterval to the array
-    void addInterval(int low, int high, BG_LEVEL type) { intervals.push_back({low, high, type}); }
-
-    BG_LEVEL getBGLevel(int value) const {
-        for (const GlucoseInterval& interval : intervals) {
-            if (value >= interval.low_boundary && value <= interval.high_boundary) {
-                return interval.intarval_type;
-            }
-        }
-        return BG_LEVEL::INVALID;  // Default to INVALID if not found in any interval
-    }
-
-    String toString() const {
-        String ss = "ColorIntervals:\n";
-        for (const GlucoseInterval& interval : intervals) {
-            ss += "  Low: " + String(interval.low_boundary) +
-                  ", High: " + String(interval.high_boundary) + ", Level: ";
-            switch (interval.intarval_type) {
-                case BG_LEVEL::URGENT_HIGH:
-                    ss += "URGENT_HIGH";
-                    break;
-                case BG_LEVEL::WARNING_HIGH:
-                    ss += "WARNING_HIGH";
-                    break;
-                case BG_LEVEL::NORMAL:
-                    ss += "NORMAL";
-                    break;
-                case BG_LEVEL::WARNING_LOW:
-                    ss += "WARNING_LOW";
-                    break;
-                case BG_LEVEL::URGENT_LOW:
-                    ss += "URGENT_LOW";
-                    break;
-                case BG_LEVEL::INVALID:
-                    ss += "INVALID";
-                    break;
-            }
-        }
-        return ss;
-    }
-};
 
 struct RegisteredClockFace {
     String id;
@@ -87,11 +39,11 @@ struct RegisteredClockFace {
 
 class BGDisplayManager_ {
 private:
-    std::list<GlucoseReading> displayedReadings;
+    GlucoseReadings displayedReadings;
     std::vector<RegisteredClockFace> faces;
     BGDisplayFace* currentFace;
     int currentFaceIndex;
-    GlucoseIntervals glucoseIntervals;
+    GlucoseBands glucoseBands;
     bool lastRenderedDataWasOld = false;
     bool faceCycleActive = false;
     bool faceCycleTimerStarted = false;
@@ -111,6 +63,7 @@ private:
     unsigned long surpriseStartMs = 0;
     // Face asked for by the web server task, applied by tick() on the main loop; -1 means none.
     std::atomic<int> pendingFaceIndex{-1};
+    std::atomic<int> pendingFaceSteps{0};
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
     int findFaceIndex(const String& id) const;
@@ -130,16 +83,22 @@ public:
     void setup();
     void tick();
     void maybeRrefreshScreen(bool force = false);
-    void showData(std::list<GlucoseReading> glucoseReadings);
-    GlucoseReading* getLastDisplayedGlucoseReading();
-    const GlucoseIntervals& getGlucoseIntervals() const;
+    void showData(const GlucoseReadings& glucoseReadings);
+    const GlucoseReading* getLastDisplayedGlucoseReading();
+    const GlucoseBands& getGlucoseBands() const;
 
     const std::vector<RegisteredClockFace>& getFaces() const;
+    // Whether the buttons and cycling include the face at this index of getFaces().
+    bool isFaceActive(int index) const;
     String getCurrentFaceId() const;
     bool suppressesNewAlarms() const;
+    // Whether an active face, or the one on the display, shows the data source's DeviceValues.
+    bool usesDeviceValues() const;
 
     void setFace(const String& id);
     bool requestFace(const String& id);
+    void requestNextFace();
+    void requestPreviousFace();
     void showNextFace();
     void showPreviousFace();
 

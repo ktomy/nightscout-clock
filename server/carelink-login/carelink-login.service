@@ -1,0 +1,39 @@
+[Unit]
+Description=CareLink sign-in helper for Nightscout Clock
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=carelink-login
+WorkingDirectory=/opt/carelink-login
+ExecStart=/usr/bin/node /opt/carelink-login/carelink-login.mjs
+Environment=PORT=8790 HOST=127.0.0.1 TRUST_PROXY=1 MAX_SESSIONS=3
+Environment=CHROME=/usr/bin/google-chrome
+# Chrome needs a writable home; the profiles of the sign-ins go to the private /tmp.
+Environment=HOME=/var/lib/carelink-login
+StateDirectory=carelink-login
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=1G
+# It shares the server with Nightscout sites: at most two cores, and no more threads than three Chromes need.
+CPUQuota=200%
+TasksMax=1024
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

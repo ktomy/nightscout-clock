@@ -123,8 +123,7 @@ const uint16_t LOWEST_MANE[3] = {0xF81F, 0x001F, 0x07FF};
 
 }  // namespace
 
-void BGDisplayFaceUnicorn::showReadings(
-    const std::list<GlucoseReading>& readings, bool dataIsOld) const {
+void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     auto lastReading = readings.back();
 
     const uint16_t staleColor = getDataOldColor();
@@ -147,7 +146,8 @@ void BGDisplayFaceUnicorn::showReadings(
     // The reading sits two dark columns from the mane's tips; one too wide for that moves out to the
     // right edge. The age bars stay at the edge.
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
-    const int width = DisplayManager.getTextWidth(getPrintableReading(lastReading.sgv).c_str(), 2);
+    const int width =
+        DisplayManager.getTextWidth(getPrintableReading(lastReading.sgv, FONT_TYPE::MEDIUM).c_str(), 2);
     const bool fits = MATRIX_WIDTH - 1 - width >= SPRITE_WIDTH + 2;
     showReading(
         lastReading, fits ? MATRIX_WIDTH - 1 : MATRIX_WIDTH + 1, 6, TEXT_ALIGNMENT::RIGHT,
@@ -161,27 +161,27 @@ unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() const {
 }
 
 void BGDisplayFaceUnicorn::showAnimationFrame(
-    const std::list<GlucoseReading>& readings, unsigned long frame) const {
+    const GlucoseReadings& readings, unsigned long frame) const {
     drawMane(readings.back().sgv, false, true, frame);
 }
 
-// In the outer quarter of the in-range, low or high band the color of the band beyond it mixes in; `color` is that
-// color. The middle half of a band, and the urgent bands, show one color.
+// In the outer quarter of the in-range, low or high band the color of the band beyond it mixes in;
+// `color` is that color. The middle half of a band, and the urgent bands, show one color.
 bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& color) const {
-    const auto& s = SettingsManager.settings;
+    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
     int low, high;
     BG_LEVEL below, above;
     switch (level) {
         case BG_LEVEL::WARNING_LOW:
-            low = s.bg_low_urgent_limit, high = s.bg_low_warn_limit;
+            low = bands.shown(bands.urgentLow), high = bands.shown(bands.low);
             below = BG_LEVEL::URGENT_LOW, above = BG_LEVEL::NORMAL;
             break;
         case BG_LEVEL::WARNING_HIGH:
-            low = s.bg_high_warn_limit, high = s.bg_high_urgent_limit;
+            low = bands.shown(bands.high), high = bands.shown(bands.urgentHigh);
             below = BG_LEVEL::NORMAL, above = BG_LEVEL::URGENT_HIGH;
             break;
         case BG_LEVEL::NORMAL:
-            low = s.bg_low_warn_limit, high = s.bg_high_warn_limit;
+            low = bands.shown(bands.low), high = bands.shown(bands.high);
             below = BG_LEVEL::WARNING_LOW, above = BG_LEVEL::WARNING_HIGH;
             break;
         default:
@@ -191,7 +191,7 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
     if (width <= 0) {
         return false;
     }
-    const int quarters = 4 * (sgv - low);
+    const int quarters = 4 * (bands.shown(sgv) - low);
     if (quarters < width) {
         color = getBandColor(below);
     } else if (quarters > 3 * width) {
@@ -203,7 +203,7 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
 }
 
 void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame) const {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseIntervals().getBGLevel(sgv);
+    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     const bool urgent = isUrgent(level);
     const MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;
@@ -215,14 +215,16 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
     const bool lowest = moving && !dataIsOld && inRange && flow == MANE_FLOW::RUN &&
                         DisplayManager.getBrightness() <= MIN_BRIGHTNESS;
 
-    // Moving tips drift a row up or down into empty cells, so those cells are cleared before the mane is drawn.
+    // Moving tips drift a row up or down into empty cells, so those cells are cleared before the mane is
+    // drawn.
     if (wisps) {
         for (int row = 0; row < SPRITE_HEIGHT; row++) {
             for (int col = 0; col < SPRITE_WIDTH; col++) {
                 if (UNICORN_ART[row][col] < 'a') {
                     continue;
                 }
-                for (int near = std::max(0, row - 1); near <= std::min(SPRITE_HEIGHT - 1, row + 1); near++) {
+                for (int near = std::max(0, row - 1); near <= std::min(SPRITE_HEIGHT - 1, row + 1);
+                     near++) {
                     if (UNICORN_ART[near][col] == '.') {
                         DisplayManager.drawPixel(col, near, 0);
                     }
@@ -273,8 +275,8 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
                     const int dash = runDash(band, col, frame);
                     // Every third band holds the neighbouring band's color when the reading is near it.
                     const uint16_t held = mixes && index % 3 == 0 ? neighbour
-                                          : inRange              ? IN_RANGE_COLORS[std::min(4, band)]
-                                                                 : getMotionColor(level, 1, index, 0);
+                                          : inRange               ? IN_RANGE_COLORS[std::min(4, band)]
+                                                                  : getMotionColor(level, 1, index, 0);
                     // A shadow trails the light, so it reads as a comet rather than a blink.
                     // The light is the next band's color in range, so the mane never shows white.
                     const uint16_t light = inRange && !(mixes && index % 3 == 0)
@@ -288,8 +290,8 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
                 const unsigned long step =
                     flow == MANE_FLOW::BACK ? (SPRITE_WIDTH - 1 - col + frame % 30) / 5 : frame;
                 color = mixes && (index + step) % 3 == 0 ? neighbour
-                        : inRange                         ? IN_RANGE_COLORS[(index + step) % MANE_BANDS]
-                                                          : getMotionColor(level, 1, index, step);
+                        : inRange                        ? IN_RANGE_COLORS[(index + step) % MANE_BANDS]
+                                                         : getMotionColor(level, 1, index, step);
             } else if (inRange) {
                 color = IN_RANGE_COLORS[std::min(4, band)];
             } else {

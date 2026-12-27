@@ -2,11 +2,13 @@
 
 #include <FastLED_NeoMatrix.h>
 
+#include <algorithm>
 #include <map>
 
 #include "AwtrixFont.h"
 #include "BGDisplayManager.h"
 #include "ClockFont.h"
+#include "FirmwareUpdateManager.h"
 #include "MuFont.h"
 #include "globals.h"
 #include "improv_consume.h"
@@ -55,22 +57,22 @@ void setMatrixLayout(int layout) {
     delete matrix;  // Free memory from the current matrix object
     DEBUG_PRINTF("Set matrix layout to %i", layout);
     switch (layout) {
-        case 0: // Ulanzi
+        case 0:  // Ulanzi
             matrix = new FastLED_NeoMatrix(
                 leds, MATRIX_WIDTH, 8,
                 NEO_MATRIX_TOP + NEO_MATRIX_LEFT + NEO_MATRIX_ROWS + NEO_MATRIX_ZIGZAG);
             break;
-        case 1: // Custom board
+        case 1:  // Custom board
             matrix = new FastLED_NeoMatrix(
                 leds, 8, 8, 4, 1,
                 NEO_MATRIX_TOP + NEO_MATRIX_LEFT + NEO_MATRIX_ROWS + NEO_MATRIX_PROGRESSIVE);
             break;
-        case 2: // Custom board
+        case 2:  // Custom board
             matrix = new FastLED_NeoMatrix(
                 leds, MATRIX_WIDTH, 8,
                 NEO_MATRIX_TOP + NEO_MATRIX_LEFT + NEO_MATRIX_COLUMNS + NEO_MATRIX_ZIGZAG);
             break;
-        case 3: // Wokwi simulator layout
+        case 3:  // Wokwi simulator layout
             matrix = new FastLED_NeoMatrix(
                 leds, MATRIX_WIDTH, 8,
                 NEO_MATRIX_TOP + NEO_MATRIX_LEFT + NEO_MATRIX_ROWS + NEO_MATRIX_PROGRESSIVE);
@@ -83,7 +85,11 @@ void setMatrixLayout(int layout) {
 void DisplayManager_::setup() {
     random16_set_seed(millis());
     FastLED.addLeds<NEOPIXEL, MATRIX_PIN>(leds, MATRIX_WIDTH * MATRIX_HEIGHT);
+#ifdef WOKWI
+    setMatrixLayout(3);  // The simulator's NeoPixel canvas is wired row by row, not zigzag
+#else
     setMatrixLayout(0);
+#endif
     matrix->setRotation(0);
     matrix->begin();
     matrix->setTextWrap(false);
@@ -92,6 +98,10 @@ void DisplayManager_::setup() {
 }
 
 void DisplayManager_::applySettings() {
+    if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::RED) {
+        DisplayManager.setBrightness(MIN_BRIGHTNESS);
+        return;
+    }
     if (SettingsManager.settings.brightness_mode != BRIGHTNES_MODE::MANUAL) {
         // Keep the current brightness until the light-sensor loop updates automatic mode.
         return;
@@ -130,6 +140,8 @@ String DisplayManager_::brightnessOverlayText() const {
             return "AUTO-1";
         case BRIGHTNES_MODE::AUTO_DIMMED:
             return "AUTO-2";
+        case BRIGHTNES_MODE::RED:
+            return "RED";
         default:
             break;
     }
@@ -194,7 +206,78 @@ void DisplayManager_::showBrightnessOverlay() {
     update();
 }
 
+void DisplayManager_::requestBrightnessStep() { pendingBrightnessSteps.fetch_add(1); }
+
+void DisplayManager_::requestPreviousBrightnessStep() { pendingBrightnessSteps.fetch_sub(1); }
+
+// The web server task leaves the value for tick() on the main loop as kind * 16 + level.
+void DisplayManager_::requestBrightnessValue(const BrightnessValue& value) {
+    pendingBrightnessValue = value.kind * 16 + value.level;
+}
+
+BrightnessValue DisplayManager_::getBrightnessValue() const {
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        return {BrightnessValue::OFF, 0};
+    }
+    switch (SettingsManager.settings.brightness_mode) {
+        case BRIGHTNES_MODE::AUTO_LINEAR:
+            return {BrightnessValue::AUTO_LINEAR, 0};
+        case BRIGHTNES_MODE::AUTO_DIMMED:
+            return {BrightnessValue::AUTO_DIMMED, 0};
+        case BRIGHTNES_MODE::RED:
+            return {BrightnessValue::RED, 0};
+        default:
+            return {BrightnessValue::MANUAL, SettingsManager.settings.brightness_level};
+    }
+}
+
+// Selects the value as if the middle button had been pressed until it came up.
+void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
+    if (value.kind == BrightnessValue::OFF) {
+        if (!MATRIX_OFF && !powerOffAfterBrightnessOverlay) {
+            powerOffAfterBrightnessOverlay = true;
+            setBrightness(MIN_BRIGHTNESS);
+            startBrightnessOverlay();
+        }
+        return;
+    }
+
+    Settings& settings = SettingsManager.settings;
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        setPower(true);
+    }
+    if (value.kind == BrightnessValue::AUTO_LINEAR) {
+        settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
+    } else if (value.kind == BrightnessValue::AUTO_DIMMED) {
+        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+    } else if (value.kind == BrightnessValue::RED) {
+        settings.brightness_mode = BRIGHTNES_MODE::RED;
+    } else {
+        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+        settings.brightness_level = value.level;
+    }
+
+    applySettings();
+    startBrightnessOverlay();
+}
+
 void DisplayManager_::tick() {
+    const int brightnessValue = pendingBrightnessValue.exchange(-1);
+    if (brightnessValue >= 0) {
+        applyBrightnessValue(
+            {static_cast<BrightnessValue::Kind>(brightnessValue / 16), brightnessValue % 16});
+    }
+
+    int pendingSteps = pendingBrightnessSteps.exchange(0);
+    while (pendingSteps > 0) {
+        selectButton();
+        pendingSteps--;
+    }
+    while (pendingSteps < 0) {
+        selectButtonPrevious();
+        pendingSteps++;
+    }
+
     if (brightnessOverlayActive) {
         showBrightnessOverlay();
     }
@@ -229,7 +312,7 @@ void DisplayManager_::setTextColor(uint16_t color) { matrix->setTextColor(color)
 void DisplayManager_::clearMatrix(bool updateMatrix) {
     matrix->clear();
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }
 
@@ -238,8 +321,7 @@ void DisplayManager_::clearMatrix(bool updateMatrix) {
 // }
 
 void DisplayManager_::printText(
-    int16_t x, int16_t y, const char* text, TEXT_ALIGNMENT alignment, byte textCase,
-    bool updateMatrix) {
+    int16_t x, int16_t y, const char* text, TEXT_ALIGNMENT alignment, byte textCase, bool updateMatrix) {
     if (alignment == TEXT_ALIGNMENT::LEFT) {
         matrix->setCursor(x, y);
     } else if (alignment == TEXT_ALIGNMENT::RIGHT) {
@@ -267,7 +349,7 @@ void DisplayManager_::printText(
     }
 
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }
 
@@ -307,17 +389,17 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
         matrix->clear();
     static uint8_t hueOffset = 0;
     uint16_t xpos = 0;
-    for (uint16_t i = 0; i < strlen(text); i++) {
-        uint8_t hue = map(i, 0, strlen(text), 0, 255) + hueOffset;
+    const size_t len = strlen(text);
+    for (size_t i = 0; i < len; i++) {
+        uint8_t hue = map(i, 0, len, 0, 255) + hueOffset;
         uint16_t textColor = hsvToRgb(hue, 255, 255);
         matrix->setTextColor(textColor);
-        const char* myChar = &text[i];
 
         matrix->setCursor(xpos + x, y);
         if ((UPPERCASE_LETTERS && textCase == 0) || textCase == 1) {
             matrix->print((char)toupper(text[i]));
         } else {
-            matrix->print(&text[i]);
+            matrix->print(text[i]);
         }
         char temp_str[2] = {'\0', '\0'};
         temp_str[0] = text[i];
@@ -325,18 +407,18 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
     }
     hueOffset++;
     if (clear)
-        matrix->show();
+        pushFrame();
 }
 
-void DisplayManager_::showFatalError(String errorMessage) {
-    DEBUG_PRINTF("Fatal error: %s\n", errorMessage.c_str());
+void DisplayManager_::showFatalError(String errorMessage, bool restart) {
+    DEBUG_PRINTF("%s: %s\n", restart ? "Fatal error" : "Error", errorMessage.c_str());
     setFont(FONT_TYPE::MEDIUM);
     setTextColor(COLOR_WHITE);
 
     auto startMills = millis();
 
     while (true) {
-        if (millis() - startMills > 16 * 1000 * 10) {
+        if (restart && millis() - startMills > 16 * 1000 * 10) {
             ESP.restart();
         }
 
@@ -348,16 +430,21 @@ void DisplayManager_::showFatalError(String errorMessage) {
             update();
             position -= 0.18;
             checckForImprovWifiConnection();
+            // A clock with a failing data source can still be updated, for example to the debug build.
+            FirmwareUpdateManager.takeOverIfStarted();
         }
 
         clearMatrix();
+        if (!restart) {
+            return;
+        }
     }
 }
 
 void DisplayManager_::drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updateMatrix) {
     matrix->drawPixel(x, y, color);
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }
 
@@ -371,7 +458,7 @@ void DisplayManager_::setBrightness(int bri) {
         currentBrightness = bri;
     }
 
-    matrix->show();
+    pushFrame();
 }
 
 void DisplayManager_::setPower(bool state) {
@@ -418,20 +505,23 @@ void DisplayManager_::rightButtonLong() {
     }
 }
 
-// The cycle: OFF, MIN, 10%..100%, AUTO-1, AUTO-2, and back to OFF. Button tweaks apply in memory
-// only and never overwrite the brightness configured in the web UI; a long press restores it.
+// The cycle: OFF, RED, MIN, 10%..100%, AUTO-1, AUTO-2, and back to OFF. Button tweaks apply in
+// memory only and never overwrite the brightness configured in the web UI; a long press restores it.
 void DisplayManager_::selectButton() {
     Settings& settings = SettingsManager.settings;
 
     if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
-        settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
-        settings.brightness_level = 0;
+        settings.brightness_mode = BRIGHTNES_MODE::RED;
         // setPower(true) restores currentBrightness; set it first so that the first frame is
         // already dim rather than a flash at the brightness the display had before going off.
         currentBrightness = MIN_BRIGHTNESS;
         setPower(true);
     } else {
         switch (settings.brightness_mode) {
+            case BRIGHTNES_MODE::RED:
+                settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+                settings.brightness_level = 0;
+                break;
             case BRIGHTNES_MODE::MANUAL:
                 if (settings.brightness_level < 10) {
                     settings.brightness_level++;
@@ -454,6 +544,43 @@ void DisplayManager_::selectButton() {
     startBrightnessOverlay();
 }
 
+void DisplayManager_::selectButtonPrevious() {
+    Settings& settings = SettingsManager.settings;
+
+    if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
+        settings.brightness_mode = BRIGHTNES_MODE::AUTO_DIMMED;
+        if (MATRIX_OFF) {
+            setPower(true);
+        } else {
+            powerOffAfterBrightnessOverlay = false;
+        }
+    } else {
+        switch (settings.brightness_mode) {
+            case BRIGHTNES_MODE::RED:
+                powerOffAfterBrightnessOverlay = true;
+                setBrightness(MIN_BRIGHTNESS);
+                break;
+            case BRIGHTNES_MODE::MANUAL:
+                if (settings.brightness_level > 0) {
+                    settings.brightness_level--;
+                } else {
+                    settings.brightness_mode = BRIGHTNES_MODE::RED;
+                }
+                break;
+            case BRIGHTNES_MODE::AUTO_LINEAR:
+                settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
+                settings.brightness_level = 10;
+                break;
+            case BRIGHTNES_MODE::AUTO_DIMMED:
+                settings.brightness_mode = BRIGHTNES_MODE::AUTO_LINEAR;
+                break;
+        }
+    }
+
+    applySettings();
+    startBrightnessOverlay();
+}
+
 void DisplayManager_::selectButtonLong() {
     // Restore whatever brightness was configured in the web UI (the persisted
     // settings file); button tweaks are temporary and never overwrite it.
@@ -465,12 +592,25 @@ void DisplayManager_::selectButtonLong() {
     startBrightnessOverlay();
 }
 
-void DisplayManager_::update() { matrix->show(); }
+void DisplayManager_::update() { pushFrame(); }
+
+// Sends the frame to the LEDs. In red mode each LED first turns red at the level of its brightest
+// channel: green and blue pixels show red instead of going dark, and a pixel too dim for the lowest
+// brightness stays dark. The frame itself changes, so the preview and the Wokwi console see what the
+// LEDs show, and a face that redraws only part of it gets the same result again.
+void DisplayManager_::pushFrame() {
+    if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::RED) {
+        for (CRGB& led : leds) {
+            led = CRGB(std::max(led.r, std::max(led.g, led.b)), 0, 0);
+        }
+    }
+    matrix->show();
+}
 
 void DisplayManager_::clearMatrixPart(
     uint8_t x, uint8_t y, uint8_t width, uint8_t height, bool updateMatrix) {
     matrix->fillRect(x, y, width, height, 0);
     if (updateMatrix) {
-        matrix->show();
+        pushFrame();
     }
 }

@@ -4,6 +4,8 @@
 
 #include <Arduino.h>
 
+#include "GlucoseBands.h"
+
 enum class BG_UNIT : uint8_t {
     MGDL = 0,
     MMOLL = 1,
@@ -34,15 +36,6 @@ enum class FONT_TYPE : uint8_t {
     LARGE = 2,
 };
 
-enum class BG_LEVEL : uint8_t {
-    INVALID = 0,
-    URGENT_LOW = 1,
-    WARNING_LOW = 2,
-    NORMAL = 3,
-    WARNING_HIGH = 4,
-    URGENT_HIGH = 5,
-};
-
 enum class BG_SOURCE : uint8_t {
     NO_SOURCE = 0,
     NIGHTSCOUT = 1,
@@ -70,6 +63,8 @@ enum class BRIGHTNES_MODE : uint8_t {
     MANUAL = 0,
     AUTO_LINEAR = 100,
     AUTO_DIMMED = 101,
+    // The lowest brightness with only the red LEDs lit, for a dark bedroom.
+    RED = 102,
 };
 
 // RGB565 values; cast to uint16_t when passing a color to the display.
@@ -190,6 +185,8 @@ inline String toString(BRIGHTNES_MODE mode) {
             return "AUTO_LINEAR";
         case BRIGHTNES_MODE::AUTO_DIMMED:
             return "AUTO_DIMMED";
+        case BRIGHTNES_MODE::RED:
+            return "RED";
         default:
             return "unknown";
     }
@@ -246,33 +243,11 @@ inline String toString(BG_SOURCE source) {
     }
 }
 
-inline String toString(ANIMATION_SPEED speed) {
-    switch (speed) {
-        case ANIMATION_SPEED::CALM:
-            return "calm";
-        case ANIMATION_SPEED::LIVELY:
-            return "lively";
-        default:
-            return "normal";
-    }
-}
-
 // A speed name; anything else is normal.
 inline ANIMATION_SPEED animationSpeedFromString(const String& value) {
     return value == "calm"     ? ANIMATION_SPEED::CALM
            : value == "lively" ? ANIMATION_SPEED::LIVELY
                                : ANIMATION_SPEED::NORMAL;
-}
-
-inline String toString(MANE_FLOW flow) {
-    switch (flow) {
-        case MANE_FLOW::BACK:
-            return "back";
-        case MANE_FLOW::RUN:
-            return "run";
-        default:
-            return "down";
-    }
 }
 
 // A flow name; anything else is down.

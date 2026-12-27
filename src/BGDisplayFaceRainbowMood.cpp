@@ -8,35 +8,28 @@ namespace {
 constexpr int16_t SMILEY_WIDTH = 8;
 constexpr int16_t ARROW_X = MATRIX_WIDTH - 5;
 
-const uint8_t PROGMEM MOOD_HAPPY_A[] = {
-    0b00111100, 0b01000010, 0b10100101, 0b10000001,
-    0b10100101, 0b10011001, 0b01000010, 0b00111100};
+const uint8_t PROGMEM MOOD_HAPPY_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
+                                        0b10100101, 0b10011001, 0b01000010, 0b00111100};
 
-const uint8_t PROGMEM MOOD_HAPPY_B[] = {
-    0b00111100, 0b01000010, 0b10100101, 0b10000001,
-    0b10000001, 0b10111101, 0b01000010, 0b00111100};
+const uint8_t PROGMEM MOOD_HAPPY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
+                                        0b10000001, 0b10111101, 0b01000010, 0b00111100};
 
 // The shocked mouth pulses between big and small.
-const uint8_t PROGMEM MOOD_SHOCKED_A[] = {
-    0b00111100, 0b01000010, 0b10100101, 0b10100101,
-    0b10000001, 0b10011001, 0b01011010, 0b00111100};
+const uint8_t PROGMEM MOOD_SHOCKED_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
+                                          0b10000001, 0b10011001, 0b01011010, 0b00111100};
 
-const uint8_t PROGMEM MOOD_SHOCKED_B[] = {
-    0b00111100, 0b01000010, 0b10100101, 0b10100101,
-    0b10000001, 0b10011001, 0b01000010, 0b00111100};
+const uint8_t PROGMEM MOOD_SHOCKED_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
+                                          0b10000001, 0b10011001, 0b01000010, 0b00111100};
 
 // The dizzy eyes swap rows, so they seem to spin.
-const uint8_t PROGMEM MOOD_DIZZY_A[] = {
-    0b00111100, 0b01000010, 0b10011001, 0b10100101,
-    0b10000001, 0b01011010, 0b01000010, 0b00111100};
+const uint8_t PROGMEM MOOD_DIZZY_A[] = {0b00111100, 0b01000010, 0b10011001, 0b10100101,
+                                        0b10000001, 0b01011010, 0b01000010, 0b00111100};
 
-const uint8_t PROGMEM MOOD_DIZZY_B[] = {
-    0b00111100, 0b01000010, 0b10100101, 0b10011001,
-    0b10000001, 0b01011010, 0b01000010, 0b00111100};
+const uint8_t PROGMEM MOOD_DIZZY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10011001,
+                                        0b10000001, 0b01011010, 0b01000010, 0b00111100};
 }  // namespace
 
-void BGDisplayFaceRainbowMood::showReadings(
-    const std::list<GlucoseReading>& readings, bool dataIsOld) const {
+void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     auto lastReading = readings.back();
     showAnimatedReading(lastReading, dataIsOld);
     showTrendArrow(lastReading, ARROW_X, 1, dataIsOld);
@@ -45,16 +38,15 @@ void BGDisplayFaceRainbowMood::showReadings(
 unsigned long BGDisplayFaceRainbowMood::getAnimationStepMillis() const { return 60; }
 
 void BGDisplayFaceRainbowMood::showAnimationFrame(
-    const std::list<GlucoseReading>& readings, unsigned long frame) const {
+    const GlucoseReadings& readings, unsigned long frame) const {
     auto lastReading = readings.back();
     DisplayManager.clearMatrix();
     showAnimatedReading(lastReading, false);
     showTrendArrow(lastReading, ARROW_X, 1, false);
 }
 
-void BGDisplayFaceRainbowMood::showAnimatedReading(
-    const GlucoseReading& reading, bool dataIsOld) const {
-    auto bgLevel = bgDisplayManager.getGlucoseIntervals().getBGLevel(reading.sgv);
+void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading, bool dataIsOld) const {
+    auto bgLevel = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     bool isFallingFast =
         (reading.trend == BG_TREND::DOUBLE_DOWN || reading.trend == BG_TREND::SINGLE_DOWN);
 
@@ -77,7 +69,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(
 
     DisplayManager.drawBitmap(0, 0, faceBmp, 8, 8, faceColor);
 
-    String readingToDisplay = getPrintableReading(reading.sgv);
+    String readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
     uint8_t hueOffset = (millis() / 25) % 256;
     uint8_t textLen = readingToDisplay.length();
     DisplayManager.setFont(FONT_TYPE::MEDIUM);

@@ -3,14 +3,16 @@
 #include "BGDisplayValueText.h"
 #include "globals.h"
 
-void BGDisplayFaceValueAndDiff::showReadings(
-    const std::list<GlucoseReading>& readings, bool dataIsOld) const {
+void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     auto lastReading = readings.back();
 
     // treating special casse where the value representation is too wide, so we move it one pixel to the
     // right
 
-    if (SettingsManager.settings.bg_units == BG_UNIT::MMOLL && lastReading.sgv >= 180) {
+    // HIGH and LOW are as wide as 22.2, in either unit.
+    if ((SettingsManager.settings.bg_units == BG_UNIT::MMOLL &&
+         toDisplayTenths(lastReading.sgv, true) >= 100) ||
+        limitText(lastReading.sgv, false) != nullptr) {
         showReading(lastReading, 14, 6, TEXT_ALIGNMENT::RIGHT, FONT_TYPE::MEDIUM, dataIsOld);
     } else {
         showReading(lastReading, 13, 6, TEXT_ALIGNMENT::RIGHT, FONT_TYPE::MEDIUM, dataIsOld);
@@ -35,8 +37,9 @@ void BGDisplayFaceValueAndDiff::showReadings(
     drawTimerBlocks(lastReading, MATRIX_WIDTH, 0, 7);
 }
 
-String BGDisplayFaceValueAndDiff::getDiff(const std::list<GlucoseReading>& readings) const {
-    const std::string diff = formatDiff(readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL);
+String BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const {
+    const std::string diff = formatDiff(
+        readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
 
 #ifdef DEBUG_DISPLAY
     DEBUG_PRINTF("SGV Diff: %s", diff.c_str());

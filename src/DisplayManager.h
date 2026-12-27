@@ -3,6 +3,9 @@
 
 #include <Arduino.h>
 
+#include <atomic>
+
+#include "BrightnessValue.h"
 #include "enums.h"
 
 // Global Matrix variables
@@ -12,6 +15,8 @@
 class DisplayManager_ {
 private:
     uint8_t currentBrightness = 128;
+    std::atomic<int> pendingBrightnessSteps{0};
+    std::atomic<int> pendingBrightnessValue{-1};
 
 public:
     static DisplayManager_& getInstance();
@@ -33,7 +38,9 @@ public:
     // index N at palette[N-1]. Arrays may be in RAM or memory-mapped PROGMEM on ESP32.
     void drawIndexedSprite(
         int16_t x, int16_t y, const uint8_t sprite[], int16_t w, int16_t h, const uint16_t palette[]);
-    void showFatalError(String errorMessage);
+    // Scrolls the message in white, readable at any brightness, until the clock restarts itself
+    // after 160 s; with `restart` false, scrolls it once and returns.
+    void showFatalError(String errorMessage, bool restart = true);
     void scrollColorfulText(String message);
     void drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updateMatrix = false);
     void leftButton();
@@ -42,6 +49,10 @@ public:
     void rightButtonLong();
     void selectButton();
     void selectButtonLong();
+    void requestBrightnessStep();
+    void requestPreviousBrightnessStep();
+    void requestBrightnessValue(const BrightnessValue& value);
+    BrightnessValue getBrightnessValue() const;
     void setPower(bool power);
     void setBrightness(int bri);
     uint8_t getBrightness() const { return currentBrightness; }
@@ -55,6 +66,9 @@ private:
     void startBrightnessOverlay();
     void showBrightnessOverlay();
     String brightnessOverlayText() const;
+    void applyBrightnessValue(const BrightnessValue& value);
+    void selectButtonPrevious();
+    void pushFrame();
 
     FONT_TYPE currentFontType = FONT_TYPE::MEDIUM;
     bool brightnessOverlayActive = false;

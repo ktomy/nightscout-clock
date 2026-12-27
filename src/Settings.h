@@ -18,12 +18,15 @@ struct BigTextFaceSettings {
     bool age_dots = true;
 };
 
-// Big text (dark) face: optional age dots under the trend arrow count the minutes since the reading.
+// Big text (dark) face: the color of the number while the reading is fresh, and optional age dots under
+// the trend arrow, which count the minutes since the reading.
 struct BigTextDarkFaceSettings {
+    DISPLAY_COLOR value_color = DISPLAY_COLOR::WHITE;
     bool age_dots = false;
 };
 
-// Unicorn face: a moving mane moves its colors at `speed` in the `flow` style while the reading is fresh.
+// Unicorn face: a moving mane moves its colors at `speed` in the `flow` style while the reading is
+// fresh.
 struct UnicornFaceSettings {
     bool mane_moving = false;
     ANIMATION_SPEED speed = ANIMATION_SPEED::NORMAL;
@@ -35,7 +38,7 @@ struct RaceCarFaceSettings {
     ANIMATION_SPEED speed = ANIMATION_SPEED::NORMAL;
 };
 
-// Simple (dark) and Big text (dark) faces: the color of the number while the reading is fresh.
+// Simple (dark) face: the color of the number while the reading is fresh.
 struct SimpleDarkFaceSettings {
     DISPLAY_COLOR value_color = DISPLAY_COLOR::WHITE;
 };
@@ -68,7 +71,7 @@ public:
     int brightness_level;
     String default_clockface;
     bool face_cycle_enabled = false;
-    std::vector<String> inactive_faces;
+    std::vector<String> active_faces;
     int face_cycle_interval_seconds = 60;
     bool face_schedule_enabled = false;
     std::vector<FaceScheduleEntry> face_schedule;
@@ -84,23 +87,38 @@ public:
     // Medtrum Easy Follow
     String medtrum_email;
     String medtrum_password;
+    // Medtronic CareLink: "EU" or "US", and the patient a care partner follows (empty: the first).
+    // The sign-in itself is not a setting; BGSourceMedtronic keeps it.
+    String carelink_region;
+    String carelink_patient_id;
     String tz_libc_value;
     TIME_FORMAT time_format;
     bool alarm_urgent_low_enabled;
     int alarm_urgent_low_mgdl;
     int alarm_urgent_low_snooze_minutes;
+    int alarm_urgent_low_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_urgent_low_alert_windows;
     bool alarm_low_enabled;
     int alarm_low_mgdl;
     int alarm_low_snooze_minutes;
+    int alarm_low_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_low_alert_windows;
     bool alarm_high_enabled;
     int alarm_high_mgdl;
     int alarm_high_snooze_minutes;
+    int alarm_high_repeat_seconds = 300;
     std::vector<AlertWindow> alarm_high_alert_windows;
     String alarm_high_melody;
     String alarm_low_melody;
     String alarm_urgent_low_melody;
+    // Sounds when the newest reading is older than alarm_no_data_minutes, and no glucose alert applies.
+    bool alarm_no_data_enabled = false;
+    int alarm_no_data_minutes = 20;
+    // 0 snoozes until a new reading arrives.
+    int alarm_no_data_snooze_minutes = 20;
+    int alarm_no_data_repeat_seconds = 600;
+    std::vector<AlertWindow> alarm_no_data_alert_windows;
+    String alarm_no_data_melody;
     bool additional_wifi_enable;
     String additional_wifi_type;
     String additional_wifi_ssid;
@@ -111,7 +129,10 @@ public:
     bool custom_nodatatimer_enable;
     int custom_nodatatimer;
     bool low_battery_alert_enable = false;
-    int bg_data_too_old_threshold_minutes = 20;
+    // When the display marks a reading as old, and when its high or low alarm stops. The custom timer
+    // sets both. Without it alarms keep going longer, so a low is not silenced as soon as it looks old.
+    int bg_data_too_old_threshold_minutes = 15;
+    int glucose_alarm_max_age_minutes = 20;
     DISPLAY_COLOR data_old_color = DISPLAY_COLOR::GRAY;
     BigTextFaceSettings face_big_text;
     UnicornFaceSettings face_unicorn;
@@ -120,7 +141,6 @@ public:
     BigTextDarkFaceSettings face_big_text_dark;
     DragonFaceSettings face_dragon;
     bool alarm_intensive_mode;
-    int alarm_repeat_interval_seconds = 300;
     bool web_auth_enable;
     String web_auth_password;
 };

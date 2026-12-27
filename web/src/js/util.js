@@ -71,12 +71,52 @@ const clone = v => JSON.parse(JSON.stringify(v))
  */
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /**
+ * Read a nested setting by its dotted path, such as faces.unicorn.speed; a plain key is a path of one part.
+ * @param {Record<string, any>} obj - Settings to read from.
+ * @param {string} path - Keys from the outermost in, joined by dots.
+ * @returns {any} Undefined when any part is missing.
+ */
+const getPath = (obj, path) => path.split(".").reduce((node, part) => (node == null ? undefined : node[part]), obj)
+/**
+ * Set a nested setting by its dotted path in place, creating the blocks on the way that are missing.
+ * @param {Record<string, any>} obj - Settings to change.
+ * @param {string} path - Keys from the outermost in, joined by dots.
+ * @param {any} value - New value.
+ * @returns {void}
+ */
+function setPath(obj, path, value) {
+    const parts = path.split("."), last = parts.pop()
+    const block = parts.reduce((node, part) => (node[part] && typeof node[part] === "object" ? node[part] : (node[part] = {})), obj)
+    block[last] = value
+}
+/**
  * Return a promise that resolves after the requested milliseconds without blocking the browser.
  * @param {number} ms - Delay in milliseconds.
  * @returns {Promise<void>}
  */
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
+function debounce(fn, ms) {
+    let t = null
+    return (...args) => {
+        clearTimeout(t)
+        t = setTimeout(() => fn(...args), ms)
+    }
+}
+
+// Yield to the browser between chunks of work so typing and scrolling stay smooth. A frame callback
+// doesn't run while the page isn't painting (a background tab, a hidden pane), so a timer also ends the wait.
+function nextFrame() {
+    return new Promise(resolve => {
+        let done = false
+        const finish = () => { if (!done) { done = true; resolve() } }
+        if (window.requestAnimationFrame) requestAnimationFrame(finish)
+        setTimeout(finish, 50)
+    })
+}
+const whenIdle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 200)))
+
+// Minimal event hub.
 /**
  * Create a private event hub so the form, API, and UI can notify each other without direct calls.
  * @returns {EventHub}
@@ -107,6 +147,7 @@ function emitter() {
 // 24px stroke icons, inlined so the page needs no icon font.
 const ICON_PATHS = {
     save: "M5 12l5 5L20 7",
+    check: "M5 12l5 5L20 7",
     speaker: "M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
     lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
     pencil: "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
@@ -119,8 +160,10 @@ const ICON_PATHS = {
     grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
     bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0",
     drop: "M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z",
+    wifi: "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01",
     chip: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
     pencil: "M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4",
+    info: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
 }
 /**
  * Build an inline SVG from the named path, avoiding external icon files or fonts.
