@@ -3,6 +3,10 @@
 #include "SettingsManager.h"
 #include "globals.h"
 
+namespace {
+constexpr int MAX_BLOCKS = 5;
+}  // namespace
+
 RenderDecision BGDisplayFaceWithAge::getRenderDecision(const RenderContext& ctx) const {
     if (ctx.reason != RenderReason::TIME_TICK || ctx.readings.empty()) {
         return BGDisplayFace::getRenderDecision(ctx);
@@ -22,11 +26,18 @@ void BGDisplayFaceWithAge::drawAgeDotsUnderArrow(const GlucoseReading& lastReadi
     drawTimerBlocks(lastReading, 9, MATRIX_WIDTH - 9, 7);
 }
 
+uint16_t BGDisplayFaceWithAge::getAgeColor(
+    const GlucoseReading& lastReading, uint16_t freshColor) const {
+    const int secondsAgo = lastReading.getSecondsAgo();
+    if (secondsAgo >= 60 * SettingsManager.settings.bg_data_too_old_threshold_minutes) {
+        return getDataOldColor();
+    }
+    return secondsAgo >= (MAX_BLOCKS + 1) * 60 ? COLOR_YELLOW : freshColor;
+}
+
 // Draw horizontal blocks equal to the number of minutes since the last reading, up to five blocks.
 void BGDisplayFaceWithAge::drawTimerBlocks(
     GlucoseReading lastReading, int width, int xPosition, int yPosition) const {
-    const int MAX_BLOCKS = 5;
-
     int blocksCount = lastReading.getSecondsAgo() / 60;
     if (blocksCount > MAX_BLOCKS) {
         blocksCount = MAX_BLOCKS;
@@ -48,12 +59,7 @@ void BGDisplayFaceWithAge::drawTimerBlocks(
 
     xPosition += (width - (blockSize * MAX_BLOCKS + (MAX_BLOCKS - 1))) / 2;
 
-    uint16_t color = COLOR_GREEN;
-    if (lastReading.getSecondsAgo() >= 60 * SettingsManager.settings.bg_data_too_old_threshold_minutes) {
-        color = getDataOldColor();
-    } else if (lastReading.getSecondsAgo() >= (MAX_BLOCKS + 1) * 60) {
-        color = COLOR_YELLOW;
-    }
+    const uint16_t color = getAgeColor(lastReading, COLOR_GREEN);
 #ifdef DEBUG_DISPLAY
     DEBUG_PRINTF(
         "Drawing %d blocks of size %d at position (%d, %d) with color %04X", blocksCount, blockSize,

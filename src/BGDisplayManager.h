@@ -26,6 +26,7 @@
 #include "BGDisplayFaceSimpleDark.h"
 #include "BGDisplayFaceTimeOnly.h"
 #include "BGDisplayFaceUnicorn.h"
+#include "BGDisplayFaceValueAndAge.h"
 #include "BGDisplayFaceValueAndDiff.h"
 #include "BGSource.h"
 #include "SettingsSchedule.h"

@@ -48,7 +48,8 @@
         "battery_uptime": { "active": false },
         "sensor": { "active": false },
         "pump": { "active": false },
-        "iob_cob": { "active": false }
+        "iob_cob": { "active": false },
+        "value_and_age": { "active": false }
     },
     "face_cycle_interval_seconds": 60,
     "face_schedule_enabled": false,
