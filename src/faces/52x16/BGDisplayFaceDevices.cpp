@@ -136,30 +136,45 @@ void BGDisplayFacePump::showValues(const DeviceValues& values, bool old) const {
     drawDevice(pumpAge(values), values.pump, old);
 }
 
-// Both amounts in the largest digits that fit, each after its icon, in its half where it fits there.
+// Both amounts in the largest digits that fit, each after its icon, at least two columns apart: in its
+// half where both fit there, and otherwise spread over the width.
 void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) const {
     constexpr int HALF = MATRIX_WIDTH / 2;
-    constexpr int ICON_GAP = 2;
+    constexpr int APART = 2;
+    struct Layout {
+        const ClockFont* digits;
+        int iconGap;
+    };
+    // The text digits are smaller than the icons, and fit what the others do not.
+    constexpr Layout LAYOUTS[] = {
+        {&largeFont, 2}, {&largeFont, 1}, {&mediumFont, 2}, {&mediumFont, 1}, {&textFont, 1}};
     const std::string iob = iobText(values.iob);
     const std::string cob = cobText(values.cob);
-    const int iconsWidth = deviceIcons.widthOf('I') + deviceIcons.widthOf('C') + 2 * ICON_GAP;
-    const ClockFont& digits =
-        amountWidth(iob, largeFont) + amountWidth(cob, largeFont) + iconsWidth + 2 <= MATRIX_WIDTH
-            ? largeFont
-            : mediumFont;
-    const auto draw = [&](const std::string& text, bool missing, char icon, uint16_t color, int from) {
-        const int iconWidth = deviceIcons.glyphOf(icon)->width;
-        const int width = iconWidth + ICON_GAP + amountWidth(text, digits);
-        // Wide amounts take more than their half; they move out to its edge.
-        const int x = from + std::max(0, (HALF - width) / 2);
-        const int left = std::min(x, MATRIX_WIDTH - width);
-        const int iconY = (MATRIX_HEIGHT - deviceIcons.glyphOf(icon)->height) / 2;
-        drawIcon(icon, color, left, iconY);
+    const auto widthOf = [](const std::string& text, char icon, const Layout& layout) {
+        return deviceIcons.glyphOf(icon)->width + layout.iconGap + amountWidth(text, *layout.digits);
+    };
+    const Layout* layout = &LAYOUTS[0];
+    while (layout != std::end(LAYOUTS) - 1 &&
+           widthOf(iob, 'I', *layout) + widthOf(cob, 'C', *layout) + APART > MATRIX_WIDTH) {
+        layout++;
+    }
+    const int iobWidth = widthOf(iob, 'I', *layout);
+    const int cobWidth = widthOf(cob, 'C', *layout);
+    int iobX = (HALF - iobWidth) / 2;
+    int cobX = HALF + (HALF - cobWidth) / 2;
+    if (iobWidth > HALF - APART || cobWidth > HALF - APART) {
+        const int margin = std::max(0, MATRIX_WIDTH - iobWidth - cobWidth - APART) / 2;
+        iobX = margin;
+        cobX = MATRIX_WIDTH - margin - cobWidth;
+    }
+    const auto draw = [&](const std::string& text, bool missing, char icon, uint16_t color, int x) {
+        const FontGlyph* glyph = deviceIcons.glyphOf(icon);
+        drawIcon(icon, color, x, (MATRIX_HEIGHT - glyph->height) / 2);
         drawAmount(
-            text, left + iconWidth + ICON_GAP, (MATRIX_HEIGHT - largeFont.capitalHeight) / 2,
-            getValueColor(DeviceLevel::OK, COLOR_WHITE, old || missing), digits);
+            text, x + glyph->width + layout->iconGap, (MATRIX_HEIGHT - largeFont.capitalHeight) / 2,
+            getValueColor(DeviceLevel::OK, COLOR_WHITE, old || missing), *layout->digits);
     };
     // Orange, which is no glucose color.
-    draw(iob, std::isnan(values.iob), 'I', COLOR_CYAN, 0);
-    draw(cob, std::isnan(values.cob), 'C', 0xFD20, HALF);
+    draw(iob, std::isnan(values.iob), 'I', COLOR_CYAN, iobX);
+    draw(cob, std::isnan(values.cob), 'C', 0xFD20, cobX);
 }

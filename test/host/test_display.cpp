@@ -404,3 +404,49 @@ TEST(displayLooksAsBefore) {
         check("snooze/second-press-brightness");
     });
 }
+
+// The amounts are white and the icons are not, so the column before the carbs icon, the first one in
+// another color after the insulin's amount, is dark wherever the two do not meet.
+TEST(insulinAndCarbsNeverMeet) {
+    Test::inOwnProcess([] {
+        boot(with("{}"));
+        bgDisplayManager.setFace("iob_cob");
+        DeviceValues& values = bgSourceManager.getSource()->*SourceAccess::VALUES;
+        const auto white = [](Rgb pixel) {
+            return pixel.r > 0 && pixel.r == pixel.g && pixel.g == pixel.b;
+        };
+        const auto lit = [](Rgb pixel) { return pixel.r > 0 || pixel.g > 0 || pixel.b > 0; };
+        for (const float iob : {0.0f, 0.7f, -0.7f, 1.1f, 2.1f, 4.8f, 9.9f, 12.0f}) {
+            for (const float cob : {0.0f, 4.0f, 7.0f, 30.0f, 88.0f, 120.0f}) {
+                // The TC001 has no room for a negative amount of insulin beside three digits of carbs.
+                if (MATRIX_WIDTH == 32 && iob < 0 && cob >= 100) {
+                    continue;
+                }
+                values.iob = iob;
+                values.cob = cob;
+                showReadings(118, 4, 1);
+                loop(50, 3);
+                int x = 0;
+                const auto column = [&](int at, const std::function<bool(Rgb)>& is) {
+                    for (int y = 0; y < MATRIX_HEIGHT; y++) {
+                        if (is(Host::panel.at(at, y))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                const auto icon = [&](Rgb pixel) { return lit(pixel) && !white(pixel); };
+                while (x < MATRIX_WIDTH && !column(x, white)) {
+                    x++;
+                }
+                while (x < MATRIX_WIDTH && !column(x, icon)) {
+                    x++;
+                }
+                if (x == MATRIX_WIDTH || column(x - 1, lit)) {
+                    printf("IoB %.1f and CoB %.0f meet:\n%s", iob, cob, Host::panel.toText().c_str());
+                }
+                CHECK(x < MATRIX_WIDTH && !column(x - 1, lit));
+            }
+        }
+    });
+}
