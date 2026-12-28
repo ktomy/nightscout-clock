@@ -37,7 +37,8 @@ static void everyValueFitsBesideEveryAge() {
                     if (layout.trend == TrendStyle::DOTS) {
                         assert(layout.ageLastColumn < LAST_COLUMN - 1);
                     }
-                    // A current reading always shows its trend, and in mg/dL as the arrow up to 30 minutes.
+                    // A current reading always shows its trend, and in mg/dL as the arrow up to 30
+                    // minutes.
                     assert(old || layout.trend != TrendStyle::NONE);
                     assert(old || mmol || minutes > 30 || layout.trend == TrendStyle::ARROW);
                 }

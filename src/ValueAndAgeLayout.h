@@ -66,7 +66,7 @@ inline ValueAndAgeLayout layOutValueAndAge(const std::string& value, std::string
     }
     // Beside the dots, from 20.0 mmol/L, 30+ has no room for its +.
     const bool fits = tallTextWidth(value.c_str(), font) + 1 + ageTextWidth(fullAge) <= LAST_COLUMN - 1;
-    return ValueAndAgeLayout{font, 0, TrendStyle::DOTS, 0, fits ? fullAge : age.substr(0, 2),
+    return ValueAndAgeLayout{font,           0, TrendStyle::DOTS, 0, fits ? fullAge : age.substr(0, 2),
                              LAST_COLUMN - 2};
 }
 
