@@ -1,9 +1,11 @@
 # The font of the largest values:
 # Terminus Font by Dimitar Toshkov Zhekov, bold, 24x12, under the SIL Open Font
-# License 1.1 in OFL.txt; cropped to the ink of each character, with a zero without its slash.
+# License 1.1 in OFL.txt; cropped to the ink of each character, with a zero without its slash,
+# and drawn bolder by a column and a row, which bold 1 does, as Big text is read from across a room.
 # Each character: its rows from the top, all above the line; # is lit.
 cap 15
 gap 2
+bold 1
 
 == space
 ...

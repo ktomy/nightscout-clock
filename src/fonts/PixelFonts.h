@@ -9,7 +9,7 @@
 extern const ClockFont textFont;    // 5x7 and lower case, with one row below the line: all of ASCII
 extern const ClockFont mediumFont;  // 7x10: digits, + - . : % and the letters of HIGH, LOW, AM and PM
 extern const ClockFont largeFont;   // 8x12: as mediumFont
-extern const ClockFont hugeFont;    // 10x15: as mediumFont
+extern const ClockFont hugeFont;    // 11x15, bolder: as mediumFont
 
 // The trend arrows, 7, 10 and 11 pixels wide and high, beside the text, large and huge fonts: the
 // character for a BG_TREND is '0' plus its number, and X is for a reading that is too old to have one.

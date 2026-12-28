@@ -18,7 +18,7 @@ struct TextStyle {
 // drawn, in pixels.
 //
 // What matters most is the largest: the reading, then the change or the time, then the trend arrow, and
-// the age dots least, at the bottom edge. A reading takes the largest font it fits in, and its arrow the
+// the age bar least, at the bottom edge. A reading takes the largest font it fits in, and its arrow the
 // size made for that font, so that both have the same middle.
 class BGDisplayFaceText : public BGDisplayFaceWithAge {
 protected:
@@ -46,8 +46,9 @@ protected:
     void drawArrow(
         const GlucoseReading& reading, int x, int y, const ClockFont& arrows, bool dataIsOld,
         uint16_t freshColor = 0xFFFF) const;
-    // Five dots, one for each minute since the reading, along the bottom edge from x; 9 wide.
-    void drawAgeDots(const GlucoseReading& reading, int x) const;
+    // Up to five dashes, one for each minute since the reading, along the bottom edge between two
+    // columns, the second one excluded; in 9 columns they are dots.
+    void drawAgeBar(const GlucoseReading& reading, int from, int to) const;
 
     // The reading and its arrow side by side, centered together, in the largest of the styles that fits.
     struct ValueWithArrow {
@@ -58,7 +59,8 @@ protected:
     };
     static ValueWithArrow placeWithArrow(
         const std::string& text, int from, int to, const std::vector<TextStyle>& styles);
-    // Draws the reading with its arrow, and the age dots under the arrow when `ageDots`.
+    // Draws the reading with its arrow, and when `ageDots` the age bar under the reading, or dots under
+    // the arrow where the reading reaches the bottom edge.
     void drawValueWithArrow(
         const GlucoseReading& reading, const ValueWithArrow& place, uint16_t color, bool dataIsOld,
         bool ageDots, uint16_t arrowColor = 0xFFFF) const;
@@ -69,7 +71,7 @@ protected:
     static const std::vector<TextStyle> FROM_LARGE;
 };
 
-// The reading beside its trend arrow, with the age dots under the arrow: the simplest face.
+// The reading beside its trend arrow, with the age bar under it: the simplest face.
 class BGDisplayFaceSimple : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;

@@ -11,8 +11,8 @@ and the arrows, icons and pictures are drawn in the files here.
 
 A file has blocks that start with `== name` and are its rows from the top, with # for a lit pixel; a
 line that starts with "# " is a comment. In a font a block is a character (`space` is the space),
-`cap N` says how many of its rows are above the line that text stands on, and `gap N` how many columns
-follow each character. In a picture each character is the part a pixel belongs to and . is empty; the
+`cap N` says how many of its rows are above the line that text stands on, `gap N` how many columns
+follow each character, and `bold 1` makes its strokes a column wider and a row higher. In a picture each character is the part a pixel belongs to and . is empty; the
 face that shows the picture gives the parts their colors.
 """
 
@@ -29,8 +29,8 @@ ORIGINS = [
     "textFont is based on Nicety by DamienG, https://damieng.com/zx-origins, whose licence allows",
     "using it in programs; its zero is drawn like its O. mediumFont, largeFont and hugeFont are a",
     "Modified Version of Terminus Font, Copyright (c) 2010 Dimitar Toshkov Zhekov, under the SIL Open Font",
-    "License 1.1 in scripts/pixel_art/OFL.txt, with a zero without its slash. The arrows, icons, smileys",
-    "and pictures are drawn for this display.",
+    "License 1.1 in scripts/pixel_art/OFL.txt, with a zero without its slash, and hugeFont drawn",
+    "bolder. The arrows, icons, smileys and pictures are drawn for this display.",
 ]
 
 
@@ -63,10 +63,29 @@ class Glyph:
         self.width, self.height = len(rows[0]), len(rows)
 
 
+def bolder(rows, points):
+    """Every stroke a column wider, to the right, and unless the character is points, as . and : are, a
+    row higher, toward the middle row; a stroke on the middle row grows down."""
+    middle = len(rows) // 2
+    taller = []
+    for r, row in enumerate(rows):
+        lines = [r]
+        if not points:
+            lines += [r - 1] if 0 < r <= middle else [r + 1] if middle < r < len(rows) - 1 else []
+            lines += [middle] if r == middle + 1 else []
+        taller.append("".join("#" if any(rows[line][i] == "#" for line in lines) else "."
+                              for i in range(len(row))))
+    return ["".join("#" if "#" in (row + ".")[max(0, i - 1) : i + 1] else "." for i in range(len(row) + 1))
+            for row in taller]
+
+
 def font_file(name):
     """A font's characters, as {character: Glyph}, with its gap between characters."""
     found, settings = blocks(name)
     cap = settings["cap"]
+    if settings.get("bold"):
+        found = {block: rows if block == "space" else bolder(rows, block in ".:")
+                 for block, rows in found.items()}
     glyphs = {(" " if block == "space" else block): Glyph(rows, cap) for block, rows in found.items()}
     return glyphs, settings.get("gap", 1), cap
 

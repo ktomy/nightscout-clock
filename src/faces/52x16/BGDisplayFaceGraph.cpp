@@ -135,7 +135,7 @@ RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) c
 }
 
 // The reading at the left, the change at the right and the arrow between them, in the text font, and
-// the age dots in the row between the text and the graph, under the change.
+// the age bar in the row between the text and the graph, under the reading.
 void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     constexpr int ROW = MATRIX_HEIGHT / 2;
     const GlucoseReading& reading = readings.back();
@@ -149,7 +149,7 @@ void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool
     drawArrow(
         reading, centered(trendArrows7.capitalHeight, textWidth, diffX), 0, trendArrows7, dataIsOld);
     drawText(diff, diffX, 0, textFont, dataIsOld ? getDataOldColor() : COLOR_WHITE);
-    drawTimerBlocks(reading, 9, MATRIX_WIDTH - 9, ROW - 1, 1);
+    drawTimerBlocks(reading, textWidth, 0, ROW - 1, 1);
 }
 
 RenderDecision BGDisplayFaceGraphAndBG::getRenderDecision(const RenderContext& ctx) const {

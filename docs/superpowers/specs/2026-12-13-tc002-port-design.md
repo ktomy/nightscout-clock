@@ -42,14 +42,15 @@ For the installation:
 - `src/faces/52x16/` has its own `FaceSet`, as `FaceSet.h` intends. IDs, settings and behavior are those of
   the TC001, so a settings file moves between the clocks.
 - Every pixel is lit or dark, as LEDs show it. The fonts were made for screens of this resolution: Terminus
-  Font bold in 10, 12 and 15 rows for values, and Nicety, a ZX Spectrum font, in 7 rows for text, changes
-  and times. Smoothed outlines were tried first: at this size they look blurred and scaled. The arrows,
+  Font bold in 10, 12 and 15 rows for values, the 15 drawn a column and a row bolder for Big text, and
+  Nicety, a ZX Spectrum font, in 7 rows for text, changes and times. Smoothed outlines were tried first: at this size they look blurred and scaled. The arrows,
   icons, smileys and pictures are drawn for this display. All of them are text files in
   `scripts/pixel_art/`; `scripts/make_pixel_art.py` makes the code from them, and the tests check that it
   is current.
 - What matters most is largest: the reading, then the change or the time, then the trend arrow, and the
-  age dots least, as one row of dots at the bottom edge. A reading takes the largest font it fits in, and
-  the arrow the size made for that font, so both have the same middle.
+  age least, as one row of dashes along the bottom edge under the reading, or of dots under the arrow
+  where the reading reaches that edge. A reading takes the largest font it fits in, and the arrow the size
+  made for that font, so both have the same middle.
 - The graphs give in range five eighths of their height, and the ranges above and below the rest, so the
   line, one pixel thin, has room where it usually is. Graph and BG has two rows: the reading, arrow and
   change, and the graph under them.

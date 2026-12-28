@@ -101,7 +101,7 @@ void BGDisplayFaceRainbowClock::showAnimationFrame(
 }
 
 namespace {
-// The time at the top left, over the arrow and the age dots, and the reading at the right.
+// The time at the top left, over the arrow, and the reading at the right, over the age bar.
 int clockWidth() { return 4 * textFont.widthOf('0') + textFont.widthOf(':') - 1; }
 }  // namespace
 
@@ -131,8 +131,8 @@ void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool data
     drawClock();
     const int arrowY = MATRIX_HEIGHT - trendArrows7.capitalHeight;
     drawArrow(reading, 0, arrowY, trendArrows7, dataIsOld);
-    drawAgeDots(reading, trendArrows7.capitalHeight + 2);
     const int from = clockWidth() + 2;
+    drawAgeBar(reading, from, MATRIX_WIDTH);
     const TextStyle style = fitting(text, MATRIX_WIDTH - from, FROM_LARGE);
     drawText(
         text, centered(widthOf(text, style), from, MATRIX_WIDTH),

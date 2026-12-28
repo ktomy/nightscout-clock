@@ -1,5 +1,6 @@
 The fonts in medium.txt, large.txt and huge.txt are a Modified Version of Terminus Font, its bold
-16, 18x10 and 24x12 sizes, cropped and with a zero without its slash, and are under this licence:
+16, 18x10 and 24x12 sizes, cropped and with a zero without its slash, the 24x12 one drawn bolder,
+and are under this licence:
 
 Terminus Font is licensed under the SIL Open Font License, Version 1.1.
 

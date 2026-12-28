@@ -57,7 +57,7 @@ void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, boo
     drawText(
         text, x, (MATRIX_HEIGHT - 1 - style.font->capitalHeight) / 2, style,
         colorOf(reading, dataIsOld));
-    drawAgeDots(reading, centered(9, x, x + width));
+    drawAgeBar(reading, X, MATRIX_WIDTH);
 }
 
 void BGDisplayFaceWithPicture::showAnimationFrame(

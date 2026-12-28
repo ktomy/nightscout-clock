@@ -94,8 +94,8 @@ void BGDisplayFaceText::drawArrow(
     drawText(std::string(1, trend), x, y, arrows, dataIsOld ? getDataOldColor() : freshColor);
 }
 
-void BGDisplayFaceText::drawAgeDots(const GlucoseReading& reading, int x) const {
-    drawTimerBlocks(reading, 9, x, MATRIX_HEIGHT - 1, 1);
+void BGDisplayFaceText::drawAgeBar(const GlucoseReading& reading, int from, int to) const {
+    drawTimerBlocks(reading, to - from, from, MATRIX_HEIGHT - 1, 1);
 }
 
 BGDisplayFaceText::ValueWithArrow BGDisplayFaceText::placeWithArrow(
@@ -123,8 +123,14 @@ void BGDisplayFaceText::drawValueWithArrow(
     bool ageDots, uint16_t arrowColor) const {
     drawText(textOf(reading), place.x, place.y, place.style, color);
     drawArrow(reading, place.arrowX, place.arrowY, *place.arrows, dataIsOld, arrowColor);
-    if (ageDots) {
-        drawAgeDots(reading, place.arrowX + (place.arrows->capitalHeight - 9) / 2);
+    if (!ageDots) {
+        return;
+    }
+    if (place.y + place.style.font->capitalHeight < MATRIX_HEIGHT - 1) {
+        drawAgeBar(reading, place.x, place.x + widthOf(textOf(reading), place.style));
+    } else {
+        const int x = place.arrowX + (place.arrows->capitalHeight - 9) / 2;
+        drawAgeBar(reading, x, x + 9);
     }
 }
 
@@ -226,8 +232,8 @@ void BGDisplayFaceBigTextRainbow::showAnimationFrame(
     drawArrow(reading, place.arrowX, place.arrowY, *place.arrows, false, colorOf(reading));
 }
 
-// The change is second after the reading, so it is at the top right, over the arrow; the age dots are
-// under the reading.
+// The change is second after the reading, so it is at the top right, over the arrow; the age bar is
+// under the reading, as wide as the room it has.
 void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
     const std::string text = textOf(reading);
@@ -243,5 +249,5 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
     drawArrow(
         reading, sideX + (sideWidth - trendArrows7.capitalHeight) / 2, MATRIX_HEIGHT - 7, trendArrows7,
         dataIsOld);
-    drawAgeDots(reading, centered(9, x, x + widthOf(text, style)));
+    drawAgeBar(reading, 0, sideX - ARROW_GAP);
 }
