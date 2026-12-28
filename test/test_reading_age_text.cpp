@@ -6,23 +6,19 @@
 #include "ReadingAgeText.h"
 
 static const long long MINUTE = 60;
-static const long long HOUR = 60 * MINUTE;
-static const long long DAY = 24 * HOUR;
 
 static void minutesAreRoundedDown() {
     assert(readingAgeText(0) == "0'");
     assert(readingAgeText(MINUTE - 1) == "0'");
     assert(readingAgeText(MINUTE) == "1'");
     assert(readingAgeText(16 * MINUTE) == "16'");
-    assert(readingAgeText(HOUR - 1) == "59'");
+    assert(readingAgeText(31 * MINUTE - 1) == "30'");
 }
 
-static void hoursThenDaysFollow() {
-    assert(readingAgeText(HOUR) == "1h");
-    assert(readingAgeText(2 * HOUR - 1) == "1h");
-    assert(readingAgeText(DAY - 1) == "23h");
-    assert(readingAgeText(DAY) == "1d");
-    assert(readingAgeText(12 * DAY) == "12d");
+static void above30MinutesTheAgeStopsCounting() {
+    assert(readingAgeText(31 * MINUTE) == "30+");
+    assert(readingAgeText(60 * MINUTE) == "30+");
+    assert(readingAgeText(12 * 24 * 60 * MINUTE) == "30+");
 }
 
 static void aReadingSlightlyAheadIsNew() {
@@ -37,7 +33,7 @@ static void anUnknownTimeIsAQuestionMark() {
 
 int main() {
     minutesAreRoundedDown();
-    hoursThenDaysFollow();
+    above30MinutesTheAgeStopsCounting();
     aReadingSlightlyAheadIsNew();
     anUnknownTimeIsAQuestionMark();
     std::puts("reading age text: ok");

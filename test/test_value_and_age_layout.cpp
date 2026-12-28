@@ -37,9 +37,9 @@ static void everyValueFitsBesideEveryAge() {
                     if (layout.trend == TrendStyle::DOTS) {
                         assert(layout.ageLastColumn < LAST_COLUMN - 1);
                     }
-                    // A current reading always shows its trend, and in mg/dL always as the arrow.
+                    // A current reading always shows its trend, and in mg/dL as the arrow up to 30 minutes.
                     assert(old || layout.trend != TrendStyle::NONE);
-                    assert(old || mmol || layout.trend == TrendStyle::ARROW);
+                    assert(old || mmol || minutes > 30 || layout.trend == TrendStyle::ARROW);
                 }
             }
         }
@@ -53,19 +53,22 @@ static void digitsAreWideUnlessTheArrowNeedsTheRoom() {
     assert(layOutValueAndAge("243", "12'", false).font == TallFont::NARROW);
 }
 
-static void onlyTwoDigitMinutesLoseTheirSign() {
+static void ageSignsGiveWayToTheTrend() {
     assert(layOutValueAndAge("124", "9'", false).age == "9'");
     assert(layOutValueAndAge("124", "12'", false).age == "12");
-    assert(layOutValueAndAge("124", "2h", true).age == "2h");
     assert(layOutValueAndAge("22.2", "12'", false).trend == TrendStyle::DOTS);
     assert(layOutValueAndAge("22.2", "12'", false).age == "12'");
-    assert(layOutValueAndAge("222", "23h", true).age == "23h");
+    assert(layOutValueAndAge("222", "30+", true).age == "30+");
+    assert(layOutValueAndAge("22.2", "30+", true).age == "30+");
+    assert(layOutValueAndAge("222", "30+", false).trend == TrendStyle::DOTS);
+    assert(layOutValueAndAge("222", "30+", false).age == "30+");
+    assert(layOutValueAndAge("22.2", "30+", false).age == "30");
 }
 
 int main() {
     everyValueFitsBesideEveryAge();
     digitsAreWideUnlessTheArrowNeedsTheRoom();
-    onlyTwoDigitMinutesLoseTheirSign();
+    ageSignsGiveWayToTheTrend();
     std::puts("value and age layout: ok");
     return 0;
 }

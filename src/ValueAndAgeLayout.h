@@ -29,7 +29,7 @@ constexpr int TREND_ARROW_WIDTH = 5;
 // The value ends here, or further right when it is wider, so the arrow mostly stays in one place.
 constexpr int VALUE_LAST_COLUMN = 17;
 
-// Width in pixels of an age in the medium font, whose digits and letters are 3 wide and ' is 1 wide.
+// Width in pixels of an age in the medium font, whose digits and + are 3 wide and ' is 1 wide.
 inline int ageTextWidth(const std::string& age) {
     int width = 0;
     for (const char character : age) {
@@ -54,15 +54,20 @@ inline ValueAndAgeLayout layOutValueAndAge(const std::string& value, std::string
         }
     }
 
-    // From 20.0 mmol/L with two-digit minutes the trend is dots, and an age of 10 hours or more takes
-    // the place of the X.
+    // 30+ has no room for the arrow or the X, and from 20.0 mmol/L neither have two-digit minutes. The
+    // trend is dots then, and old data shows no X.
     const TallFont font =
         tallTextWidth(value.c_str(), TallFont::WIDE) + 1 + ageTextWidth(fullAge) <= LAST_COLUMN + 1 &&
                 dataIsOld
             ? TallFont::WIDE
             : TallFont::NARROW;
-    return dataIsOld ? ValueAndAgeLayout{font, 0, TrendStyle::NONE, 0, fullAge, LAST_COLUMN}
-                     : ValueAndAgeLayout{font, 0, TrendStyle::DOTS, 0, fullAge, LAST_COLUMN - 2};
+    if (dataIsOld) {
+        return ValueAndAgeLayout{font, 0, TrendStyle::NONE, 0, fullAge, LAST_COLUMN};
+    }
+    // Beside the dots, from 20.0 mmol/L, 30+ has no room for its +.
+    const bool fits = tallTextWidth(value.c_str(), font) + 1 + ageTextWidth(fullAge) <= LAST_COLUMN - 1;
+    return ValueAndAgeLayout{font, 0, TrendStyle::DOTS, 0, fits ? fullAge : age.substr(0, 2),
+                             LAST_COLUMN - 2};
 }
 
 #endif

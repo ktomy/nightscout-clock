@@ -220,7 +220,7 @@ Active insulin in units, beside the drop, and active carbs in grams, beside the 
 
 <img width="768" alt="Value and age" src="docs/images/faces/value_and_age.png" />
 
-The value in wide digits, the trend arrow, and in smaller digits how long ago the sensor measured it: minutes (`3'`, and from 10 on without the sign, `12`), then hours (`2h`) and days. The age is white, turns yellow from 6 minutes, and takes the old-data color with the value once data is old, when an X replaces the arrow. The dots below it count the minutes like the bars on the "Simple" face. At the sensor's limits it shows the number, such as 39 or 401, instead of LOW or HIGH. Off by default.
+The value in wide digits, the trend arrow, and in smaller digits how many minutes ago the sensor measured it: `3'`, from 10 on without the sign, `12`, and `30+` for anything above 30 minutes. The age is white, turns yellow from 6 minutes, and takes the old-data color with the value once data is old, when an X replaces the arrow. `30+` takes the place of the X. The dots below it count the minutes like the bars on the "Simple" face. At the sensor's limits it shows the number, such as 39 or 401, instead of LOW or HIGH. Off by default.
 
 ##### Values from Nightscout
 
