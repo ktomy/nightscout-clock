@@ -53,6 +53,7 @@ private:
     std::vector<FaceScheduleEntry> faceSchedule;  // sorted by start time
     bool faceScheduleActive = false;
     int appliedScheduleEntry = -1;
+    int appliedScheduleBrightness = 0;
     int lastScheduleMinuteOfDay = -1;
     bool brightnessOverlayWasActive = false;
     // Surprise mode: when enabled and a new reading is shown as exactly 100 or 5.6, the Nyan unicorn
@@ -73,6 +74,9 @@ private:
     void configureFaceSchedule();
     void updateFaceSchedule();
     void applyScheduleEntry(const FaceScheduleEntry& entry);
+    void applyScheduleBrightness(int brightness);
+    bool isDisplayedDataOld() const;
+    BG_LEVEL getDisplayedLevel() const;
     void resetFaceCycleTimer();
     void runRenderCycle(RenderReason reason, const tm& timeInfo);
     void commitRenderedState(bool dataIsOld);

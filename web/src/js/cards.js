@@ -533,6 +533,7 @@ function faceScheduleCard() {
         const list = () => clone(form.get(key))
         const brightnessOptions = [[100, "Auto: balanced"], [101, "Auto: for darker rooms"], [102, "Red: for dark bedrooms"],
             ...Array.from({ length: 10 }, (_, i) => [i + 1, `Manual: ${i + 1}`])]
+        const bandBrightnessOptions = [["", "Same as in range"], ...brightnessOptions]
         /**
          * Rebuild schedule rows from the draft and disable Add time at the eight-row limit.
          * @returns {void}
@@ -547,6 +548,8 @@ function faceScheduleCard() {
                 const update = patch => {
                     const next = list()
                     next[i] = { ...next[i], ...patch }
+                    // A band without its own brightness has no key.
+                    for (const name of ["brightness_warning", "brightness_urgent"]) if (!next[i][name]) delete next[i][name]
                     form.set(key, next)
                     form.touch(key)
                 }
@@ -555,22 +558,25 @@ function faceScheduleCard() {
                 time.addEventListener("input", () => update({ time: time.value }))
                 /**
                  * Build a row-specific dropdown whose changes store a string face ID or numeric brightness.
-                 * @param {'face' | 'brightness'} name - Schedule entry property to edit.
+                 * @param {'face' | 'brightness' | 'brightness_warning' | 'brightness_urgent'} name - Schedule entry property to edit.
                  * @param {SelectOption[]} options - Available values and labels.
                  * @returns {HTMLSelectElement}
                  */
                 const select = (name, options) => {
                     const control = el("select", { id: `schedule_${i}_${name}` })
                     for (const [value, label] of options) control.add(new Option(label, value))
-                    control.value = String(entry[name])
-                    control.addEventListener("change", () => update({ [name]: name === "brightness" ? Number(control.value) : control.value }))
+                    control.value = String(entry[name] ?? "")
+                    control.addEventListener("change", () => update({ [name]: name === "face" ? control.value : Number(control.value) }))
                     return control
                 }
                 return el("div.stack",
                     el("div.grid",
                         field(key + "_time", "Time", time),
-                        field(key + "_face", "Clock face", select("face", FACES.filter(f => activeFaceIds(form.get("faces")).includes(f.id)).map(f => [f.id, f.name]))),
-                        field(key + "_brightness", "Brightness", select("brightness", brightnessOptions))),
+                        field(key + "_face", "Clock face", select("face", FACES.filter(f => activeFaceIds(form.get("faces")).includes(f.id)).map(f => [f.id, f.name])))),
+                    el("div.grid",
+                        field(key + "_brightness", "Brightness in range", select("brightness", brightnessOptions)),
+                        field(key + "_brightness_warning", "Brightness when low or high", select("brightness_warning", bandBrightnessOptions)),
+                        field(key + "_brightness_urgent", "Brightness when urgent", select("brightness_urgent", bandBrightnessOptions))),
                     // Remove the chosen row from a copied array, validate it, and rebuild row indices and controls.
                     el("button.btn.sm", { type: "button", "aria-label": `Remove scheduled time ${i + 1}`, onclick: () => {
                         const next = list()
@@ -590,7 +596,7 @@ function faceScheduleCard() {
         } }, icon("plus"), "Add time")
         draw()
         return field(key, null, el("div.stack", rows, add),
-            "Add up to 8 different times. Each row applies its face and brightness until the next scheduled time, including overnight.")
+            "Add up to 8 different times. Each row applies its face and brightness until the next scheduled time, including overnight. A brighter setting for low, high or urgent readings makes them stand out on a clock that is dim at night; old readings use the in-range brightness.")
     })
     return card("Daily schedule", null, el("div.stack", toggle, body), { id: "card_schedule" })
 }
