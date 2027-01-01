@@ -17,34 +17,33 @@
 #include "utilities/Common.h"
 #include "utilities/Rtttl.h"
 
-namespace {
-constexpr uint32_t SENSOR_INTERVAL_MS = 10000;
-constexpr uint32_t LIGHT_INTERVAL_MS = 100;
+static const uint32_t SENSOR_INTERVAL_MS = 10000;
+static const uint32_t LIGHT_INTERVAL_MS = 100;
 // The linear automatic brightness follows the light's average over 100 seconds.
-constexpr int LIGHT_READINGS = 1000;
-const char* LOW_BATTERY_BEEP = "bat:d=32,o=6,b=220:c";
+static const int LIGHT_READINGS = 1000;
+static const char* LOW_BATTERY_BEEP = "bat:d=32,o=6,b=220:c";
 
-ButtonPress leftButton(500, ButtonPress::LongPress::REPEATS_WHILE_HELD);
-ButtonPress rightButton(500, ButtonPress::LongPress::REPEATS_WHILE_HELD);
-ButtonPress selectButton(1000, ButtonPress::LongPress::ON_RELEASE);
+static ButtonPress leftButton(500, ButtonPress::LongPress::REPEATS_WHILE_HELD);
+static ButtonPress rightButton(500, ButtonPress::LongPress::REPEATS_WHILE_HELD);
+static ButtonPress selectButton(1000, ButtonPress::LongPress::ON_RELEASE);
 
-uint32_t lastSensorReading = 0;
-uint32_t lastLightReading = 0;
-uint16_t lightReadings[LIGHT_READINGS];
-int lightReadingIndex = 0;
-uint32_t lightReadingSum = 0;
-Photocell photocell;
+static uint32_t lastSensorReading = 0;
+static uint32_t lastLightReading = 0;
+static uint16_t lightReadings[LIGHT_READINGS];
+static int lightReadingIndex = 0;
+static uint32_t lightReadingSum = 0;
+static Photocell photocell;
 // The dimmed automatic brightness before this reading, which the next one moves on from.
-int previousDimmedBrightness = -1;
-LowBatteryAlert lowBatteryAlert;
+static int previousDimmedBrightness = -1;
+static LowBatteryAlert lowBatteryAlert;
 
-int linearBrightness(float averageLight) {
+static int linearBrightness(float averageLight) {
     // Full brightness from a quarter of what a 12-bit reading could be, the most a 10-bit one is.
     int percent = static_cast<int>(averageLight / 4095.0 * 100.0 * 4);
     return MIN_BRIGHTNESS + percent * (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 100;
 }
 
-int dimmedBrightness(float lux) {
+static int dimmedBrightness(float lux) {
     // Knee bends (may need to tweak here depending on individual devices), e.g. ~0.1 lux moonlit, 5 to
     // 50 indoor, 200+ very bright indoor
     const float LUX_KNEE_DARK = 1.0f;   // <=1 lux → stay near MIN_BRIGHTNESS
@@ -74,7 +73,6 @@ int dimmedBrightness(float lux) {
     previousDimmedBrightness = (previousDimmedBrightness * 3 + target) / 4;
     return previousDimmedBrightness;
 }
-}  // namespace
 
 // The getter for the instantiated singleton instance
 PeripheryManager_& PeripheryManager_::getInstance() {
@@ -85,8 +83,7 @@ PeripheryManager_& PeripheryManager_::getInstance() {
 // Initialize the global shared instance
 PeripheryManager_& PeripheryManager = PeripheryManager.getInstance();
 
-namespace {
-void leftButtonEvent(ButtonEvent event) {
+static void leftButtonEvent(ButtonEvent event) {
     if (event == ButtonEvent::CLICK) {
         DEBUG_PRINTLN("Left button clicked");
         DisplayManager.leftButton();
@@ -96,7 +93,7 @@ void leftButtonEvent(ButtonEvent event) {
     }
 }
 
-void rightButtonEvent(ButtonEvent event) {
+static void rightButtonEvent(ButtonEvent event) {
     if (event == ButtonEvent::CLICK) {
         DEBUG_PRINTLN("Right button clicked");
         DisplayManager.rightButton();
@@ -106,7 +103,7 @@ void rightButtonEvent(ButtonEvent event) {
     }
 }
 
-void selectButtonEvent(ButtonEvent event) {
+static void selectButtonEvent(ButtonEvent event) {
     if (event == ButtonEvent::CLICK) {
         DEBUG_PRINTLN("Select button clicked");
         // A press that snoozes an alarm must not also step the brightness, which could turn the display
@@ -120,7 +117,7 @@ void selectButtonEvent(ButtonEvent event) {
     }
 }
 
-void readBattery(uint32_t now) {
+static void readBattery(uint32_t now) {
     if (!Sensors::readBattery(BATTERY_PERCENT, BATTERY_RAW)) {
         return;
     }
@@ -131,7 +128,7 @@ void readBattery(uint32_t now) {
     }
 }
 
-void followLight() {
+static void followLight() {
     uint16_t raw;
     if (!Sensors::readLight(raw)) {
         return;
@@ -155,7 +152,6 @@ void followLight() {
     DEBUG_PRINTF("Light: %u, average %.1f, %.3f lux", raw, averageLight, CURRENT_LUX);
 #endif
 }
-}  // namespace
 
 void PeripheryManager_::readButtonsAtStart() {
     Buttons::setup();

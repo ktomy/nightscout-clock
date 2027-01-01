@@ -1,13 +1,12 @@
 #ifndef SHA_H
 #define SHA_H
 
-#include <array>
 #include <cstdint>
 
 #include "utilities/Common.h"
 
-// The digests that the glucose services ask for (FIPS 180-4).
-std::array<uint8_t, 20> sha1(const string& data);
-std::array<uint8_t, 32> sha256(const string& data);
+// The digests that the glucose services ask for (FIPS 180-4): 20 bytes, and 32.
+vector<uint8_t> sha1(const string& data);
+vector<uint8_t> sha256(const string& data);
 
 #endif

@@ -11,23 +11,21 @@
 #include "utilities/Common.h"
 #include "utilities/Text.h"
 
-namespace {
+static string inputLine;
 
-string inputLine;
-
-void answer(string line) {
+static void answer(string line) {
     string text = line + "\n";
     Console::write(text.data(), text.size());
 }
 
-BGSourceApi* apiSource() {
+static BGSourceApi* apiSource() {
     if (bgSourceManager.getCurrentSourceType() != BG_SOURCE::API) {
         return nullptr;
     }
     return static_cast<BGSourceApi*>(bgSourceManager.getSource());
 }
 
-void addReading(string arguments) {
+static void addReading(string arguments) {
     int sgv = 0;
     int trend = static_cast<int>(BG_TREND::FLAT);
     int minutesAgo = 0;
@@ -57,7 +55,7 @@ void addReading(string arguments) {
         to_string(reading.epoch));
 }
 
-void clearReadings() {
+static void clearReadings() {
     auto source = apiSource();
     if (source == nullptr) {
         answer("WOKWI_ERROR the data source is not API");
@@ -67,7 +65,7 @@ void clearReadings() {
     answer("WOKWI_OK clear");
 }
 
-void printScreen() {
+static void printScreen() {
     string line = "WOKWI_SCREEN ";
     char hex[7];
     for (Rgb pixel : DisplayManager.getFrame()) {
@@ -78,7 +76,7 @@ void printScreen() {
     answer("WOKWI_OK screen");
 }
 
-void runCommand(string input) {
+static void runCommand(string input) {
     string line = Text::trim(input);
     if (line.empty()) {
         return;
@@ -97,8 +95,6 @@ void runCommand(string input) {
         answer("WOKWI_ERROR unknown command: " + command);
     }
 }
-
-}  // namespace
 
 void wokwiConsoleTick() {
     for (int next = Console::read(); next >= 0; next = Console::read()) {

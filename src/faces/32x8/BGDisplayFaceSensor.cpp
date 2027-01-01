@@ -1,9 +1,8 @@
 #include "faces/32x8/BGDisplayFaceSensor.h"
 
-namespace {
-constexpr int ICON_HEIGHT = 7;
+static const int ICON_HEIGHT = 7;
 // clang-format off
-const uint8_t SENSOR_ICON[] = {
+static const uint8_t SENSOR_ICON[] = {
     0, 0, 1, 1, 1, 0, 0,
     0, 1, 1, 1, 1, 1, 0,
     1, 1, 0, 0, 0, 1, 1,
@@ -13,7 +12,6 @@ const uint8_t SENSOR_ICON[] = {
     0, 0, 1, 1, 1, 0, 0,
 };
 // clang-format on
-}  // namespace
 
 void BGDisplayFaceSensor::showValues(DeviceValues values, bool old) {
     showDevice(SENSOR_ICON, ICON_HEIGHT, values.sensor, values.uploader, old);

@@ -12,34 +12,11 @@
 #include "platform/System.h"
 #include "platform/WebServer.h"
 #include "readings/DeviceValues.h"
-#include "readings/GlucoseReadingBuffer.h"
+#include "readings/GlucoseReadings.h"
 #include "utilities/Common.h"
 
 // 3 hours and a second, because readings are asked for from a second after this time.
 constexpr int BG_BACKFILL_SECONDS = 3 * 60 * 60 + 1;
-
-struct GlucoseReading {
-public:
-    int sgv;
-    BG_TREND trend;
-    unsigned long long epoch;
-
-    int getSecondsAgo() const { return System::now() - epoch; }
-
-    bool isEmpty() const { return sgv == 0 && trend == BG_TREND::NONE && epoch == 0; }
-
-    string toString() const {
-        return to_string(sgv) + "," + ::toString(trend) + "," + to_string(epoch) + "(" +
-               to_string(getSecondsAgo()) + ")";
-    }
-};
-
-// For sorting readings by their time.
-inline bool isEarlier(GlucoseReading a, GlucoseReading b) { return a.epoch < b.epoch; }
-
-// Three hours of one-minute readings are 181, plus room for readings that arrive a little early.
-// The data source and the display each keep one, 3 KB each.
-using GlucoseReadings = GlucoseReadingBuffer<GlucoseReading, 192>;
 
 class BGSource {
 public:

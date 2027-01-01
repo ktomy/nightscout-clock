@@ -384,9 +384,9 @@ void BGDisplayManager_::maybeRrefreshScreen(bool force) {
     auto currentEpoch = ServerManager.getUtcEpoch();
     tm timeInfo = ServerManager.getTimezonedTime();
 
-    auto lastReading = bgDisplayManager.getLastDisplayedGlucoseReading();
+    GlucoseReading lastReading = bgDisplayManager.getLastDisplayedGlucoseReading();
 
-    if (bgSourceManager.hasNewData(lastReading == NULL ? 0 : lastReading->epoch)) {
+    if (bgSourceManager.hasNewData(lastReading.epoch)) {
         DEBUG_PRINTLN("We have new data");
         bgDisplayManager.showData(bgSourceManager.getInstance().getGlucoseData());
     } else {
@@ -431,10 +431,9 @@ void BGDisplayManager_::showData(const GlucoseReadings& glucoseReadings) {
     runRenderCycle(RenderReason::NEW_DATA, ServerManager.getTimezonedTime());
 }
 
-const GlucoseReading* BGDisplayManager_::getLastDisplayedGlucoseReading() {
-    if (displayedReadings.size() > 0) {
-        return &displayedReadings.back();
-    } else {
-        return NULL;
+GlucoseReading BGDisplayManager_::getLastDisplayedGlucoseReading() {
+    if (displayedReadings.empty()) {
+        return {0, BG_TREND::NONE, 0};
     }
+    return displayedReadings.back();
 }

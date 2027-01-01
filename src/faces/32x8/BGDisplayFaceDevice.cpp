@@ -3,12 +3,10 @@
 #include "globals.h"
 #include "managers/ServerManager.h"
 
-namespace {
-constexpr int AGE_X = 10;
-constexpr int BATTERY_BAR_X = 8;
-constexpr int BATTERY_BAR_Y = 7;
-constexpr int BATTERY_BAR_WIDTH = MATRIX_WIDTH - BATTERY_BAR_X;
-}  // namespace
+static const int AGE_X = 10;
+static const int BATTERY_BAR_X = 8;
+static const int BATTERY_BAR_Y = 7;
+static const int BATTERY_BAR_WIDTH = MATRIX_WIDTH - BATTERY_BAR_X;
 
 void BGDisplayFaceDevice::showDevice(
     const uint8_t icon[], int iconHeight, DeviceAge age, DeviceBattery battery, bool old) {

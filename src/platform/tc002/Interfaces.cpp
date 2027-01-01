@@ -16,8 +16,7 @@
 
 #include "utilities/Common.h"
 
-namespace {
-bool control(unsigned long request, void* argument) {
+static bool control(unsigned long request, void* argument) {
     int connection = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     bool ok = connection >= 0 && ioctl(connection, request, argument) == 0;
     int failure = errno;
@@ -28,25 +27,24 @@ bool control(unsigned long request, void* argument) {
     return ok;
 }
 
-ifreq requestFor(string interface) {
+static ifreq requestFor(string interface) {
     ifreq request = {};
     strncpy(request.ifr_name, interface.c_str(), IFNAMSIZ - 1);
     return request;
 }
 
-void put(sockaddr& target, in_addr address) {
+static void put(sockaddr& target, in_addr address) {
     sockaddr_in value = {};
     value.sin_family = AF_INET;
     value.sin_addr = address;
     memcpy(&target, &value, sizeof(value));
 }
 
-bool setOne(string interface, unsigned long request, in_addr address) {
+static bool setOne(string interface, unsigned long request, in_addr address) {
     ifreq change = requestFor(interface);
     put(change.ifr_addr, address);
     return control(request, &change);
 }
-}  // namespace
 
 bool Interfaces::hasInterface(string interface) { return if_nametoindex(interface.c_str()) != 0; }
 
@@ -108,8 +106,8 @@ bool Interfaces::setRouter(string interface, in_addr router) {
 
 // The system's own list is in a partition that cannot be written, so this one is laid over it.
 void Interfaces::setNameServers(const vector<in_addr>& servers) {
-    constexpr const char* SYSTEM_FILE = "/etc/resolv.conf";
-    constexpr const char* OWN_FILE = "/tmp/resolv.conf";
+    const char* SYSTEM_FILE = "/etc/resolv.conf";
+    const char* OWN_FILE = "/tmp/resolv.conf";
     FILE* file = fopen(OWN_FILE, "we");
     if (file == nullptr) {
         return;

@@ -79,7 +79,7 @@ void BGSourceApi::addReadings(const list<GlucoseReading>& readings) {
     std::lock_guard<std::mutex> lock(pendingMutex);
     pendingReadings.insert(pendingReadings.end(), readings.begin(), readings.end());
     // The main loop does not take them in setup mode.
-    while (pendingReadings.size() > GlucoseReadings::capacity()) {
+    while (pendingReadings.size() > GlucoseReadings::CAPACITY) {
         pendingReadings.pop_front();
     }
 }

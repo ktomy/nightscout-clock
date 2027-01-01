@@ -275,7 +275,7 @@ int BGSourceNightscout::initiateCall(Url url, string apiKey) {
     client->addHeader("Accept", "application/json");
 
     if (apiKey != "") {
-        std::array<uint8_t, 20> digest = sha1(apiKey);
+        vector<uint8_t> digest = sha1(apiKey);
         string hashedApiKey = Text::toHex(digest.data(), digest.size());
         client->addHeader("api-secret", hashedApiKey);
 #ifdef DEBUG_BG_SOURCE

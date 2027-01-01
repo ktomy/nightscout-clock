@@ -4,11 +4,9 @@
 #include "platform/System.h"
 #include "utilities/Common.h"
 
-namespace {
-constexpr int BATTERY_INDICATOR_X = 11;
-constexpr int BATTERY_INDICATOR_Y = 0;
-constexpr int BATTERY_DOT_COUNT = 10;
-}  // namespace
+static const int BATTERY_INDICATOR_X = 11;
+static const int BATTERY_INDICATOR_Y = 0;
+static const int BATTERY_DOT_COUNT = 10;
 
 uint16_t BGDisplayFaceBatteryUptime::getBatteryColor() {
     if (BATTERY_PERCENT < 10) {

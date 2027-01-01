@@ -4,9 +4,7 @@
 
 #include "Pins.h"
 
-namespace {
-CRGB leds[MATRIX_WIDTH * MATRIX_HEIGHT];
-}
+static CRGB leds[MATRIX_WIDTH * MATRIX_HEIGHT];
 
 void LedPanel::setup() { FastLED.addLeds<NEOPIXEL, MATRIX_PIN>(leds, MATRIX_WIDTH * MATRIX_HEIGHT); }
 

@@ -11,15 +11,14 @@
 #include "platform/tc002/Slots.h"
 #include "utilities/Common.h"
 
-namespace {
 // A firmware that worked once can still fail later, such as with settings it cannot handle. After this
 // many starts in a row without a minute of work, the launcher tries the installed firmware, and then one
 // that only joins the network, so that the clock can be installed again.
-constexpr int STARTS_BEFORE_INSTALLED = 5;
-constexpr int STARTS_BEFORE_NETWORK_ONLY = 10;
+static const int STARTS_BEFORE_INSTALLED = 5;
+static const int STARTS_BEFORE_NETWORK_ONLY = 10;
 
 // The directory that this library's own "lib" directory is in: /res, or one in memory for a test.
-string ownRoot() {
+static string ownRoot() {
     Dl_info info;
     if (dladdr(reinterpret_cast<void*>(&ownRoot), &info) == 0) {
         return "/res";
@@ -29,7 +28,7 @@ string ownRoot() {
     return lib != string::npos ? library.substr(0, lib) : "/res";
 }
 
-void startFirmware() {
+static void startFirmware() {
     string text;
     int starts = 0;
     const char* reason = "power-on";
@@ -57,7 +56,6 @@ void startFirmware() {
     }
     _exit(1);
 }
-}  // namespace
 
 #define EXPORTED extern "C" __attribute__((visibility("default")))
 

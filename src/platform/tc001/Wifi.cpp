@@ -17,11 +17,11 @@
 // 74 KB, and a burst during a TLS handshake, which needs about 45 KB, used up the memory. With 12,
 // a burst takes at most 28 KB; the driver drops the frames beyond that, and TCP sends lost data
 // again.
-static constexpr int WIFI_DYNAMIC_RX_BUFFERS = 12;
+static const int WIFI_DYNAMIC_RX_BUFFERS = 12;
 // Each frame sent takes a buffer of about 1.6 KB until it is out. Serving the web UI fills them
 // quickly, and the Arduino core allows 32, up to 52 KB. When they are all in use, TCP sends again
 // a little later.
-static constexpr int WIFI_DYNAMIC_TX_BUFFERS = 12;
+static const int WIFI_DYNAMIC_TX_BUFFERS = 12;
 
 extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
 
@@ -34,10 +34,9 @@ extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
     return __real_esp_wifi_init(&limited);
 }
 
-namespace {
-DNSServer dnsServer;
+static DNSServer dnsServer;
 
-vector<Wifi::Network> readScanResults(int count) {
+static vector<Wifi::Network> readScanResults(int count) {
     vector<Wifi::Network> networks;
     for (int i = 0; i < count; i++) {
         Wifi::Network network;
@@ -49,7 +48,6 @@ vector<Wifi::Network> readScanResults(int count) {
     }
     return networks;
 }
-}  // namespace
 
 bool Wifi::isManagedBySystem() { return false; }
 

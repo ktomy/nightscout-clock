@@ -15,12 +15,12 @@
 // The speaker plays through the processor maker's library, which is part of the clock's system. There is
 // no header for it here, so this has the layout of what it takes.
 namespace {
-constexpr int RATE = 48000;
-constexpr int SAMPLES = 480;  // in one piece, 10 ms
-constexpr int VOLUME_DB = -10;
-constexpr int AMPLITUDE = 6000;
-constexpr float PAUSE_SHARE = 0.3f;  // As on the TC001.
-constexpr int ERROR_FULL = static_cast<int>(0xA005200D);
+static const int RATE = 48000;
+static const int SAMPLES = 480;  // in one piece, 10 ms
+static const int VOLUME_DB = -10;
+static const int AMPLITUDE = 6000;
+static const float PAUSE_SHARE = 0.3f;  // As on the TC001.
+static const int ERROR_FULL = static_cast<int>(0xA005200D);
 
 struct AudioLibrary {
     int (*systemInit)();

@@ -5,9 +5,7 @@
 
 #include "Pins.h"
 
-namespace {
-Adafruit_SHT31 climateSensor;
-}
+static Adafruit_SHT31 climateSensor;
 
 void Sensors::setup() {
     analogReadResolution(10);

@@ -14,17 +14,16 @@
 // A microcontroller beside the main processor looks after the battery. It answers requests over a serial
 // line. A message is FF 55, the command, the number of bytes that follow, these bytes, and the sum of
 // all that, high byte first.
-namespace {
-constexpr uint8_t BATTERY = 0x03;
-constexpr size_t HEADER_SIZE = 4;
-constexpr int INTERVAL_MS = 30000;
+static const uint8_t BATTERY = 0x03;
+static const size_t HEADER_SIZE = 4;
+static const int INTERVAL_MS = 30000;
 
-std::mutex mutex;
-bool hasBattery = false;
-uint8_t batteryPercent = 0;
-uint16_t batteryRaw = 0;
+static std::mutex mutex;
+static bool hasBattery = false;
+static uint8_t batteryPercent = 0;
+static uint16_t batteryRaw = 0;
 
-uint16_t sum(const uint8_t* data, size_t size) {
+static uint16_t sum(const uint8_t* data, size_t size) {
     uint16_t total = 0;
     for (size_t i = 0; i < size; i++) {
         total += data[i];
@@ -32,7 +31,7 @@ uint16_t sum(const uint8_t* data, size_t size) {
     return total;
 }
 
-void take(uint8_t command, const uint8_t* payload, size_t size) {
+static void take(uint8_t command, const uint8_t* payload, size_t size) {
     if (command != BATTERY || size < 1) {
         return;
     }
@@ -43,7 +42,7 @@ void take(uint8_t command, const uint8_t* payload, size_t size) {
 }
 
 // Takes the complete messages from what has arrived, and leaves the rest.
-void takeMessages(vector<uint8_t>& bytes) {
+static void takeMessages(vector<uint8_t>& bytes) {
     size_t at = 0;
     while (bytes.size() - at >= HEADER_SIZE + 2) {
         if (bytes[at] != 0xFF || bytes[at + 1] != 0x55) {
@@ -65,7 +64,7 @@ void takeMessages(vector<uint8_t>& bytes) {
     bytes.erase(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(at));
 }
 
-void watchBattery(int port) {
+static void watchBattery(int port) {
     vector<uint8_t> received;
     while (true) {
         uint8_t request[HEADER_SIZE + 2] = {0xFF, 0x55, BATTERY, 0};
@@ -90,7 +89,6 @@ void watchBattery(int port) {
         }
     }
 }
-}  // namespace
 
 void Sensors::setup() {
     int port = open("/dev/ttyS1", O_RDWR | O_NOCTTY | O_CLOEXEC);

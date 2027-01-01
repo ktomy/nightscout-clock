@@ -18,10 +18,10 @@
 #include "utilities/Common.h"
 
 namespace {
-constexpr int TIMEOUT_MS = 10000;
-constexpr int MAX_CONNECTIONS = 24;
-constexpr size_t MAX_HEAD = 16 * 1024;
-constexpr size_t MAX_JSON = 16 * 1024;
+static const int TIMEOUT_MS = 10000;
+static const int MAX_CONNECTIONS = 24;
+static const size_t MAX_HEAD = 16 * 1024;
+static const size_t MAX_JSON = 16 * 1024;
 
 using Headers = vector<std::pair<string, string>>;
 

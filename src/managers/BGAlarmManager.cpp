@@ -109,8 +109,8 @@ static bool isInsideAlertWindow(vector<AlertWindow> alertWindows) {
 #endif
 
 void BGAlarmManager_::tick() {
-    auto glucoseReading = bgDisplayManager.getLastDisplayedGlucoseReading();
-    if (glucoseReading == nullptr) {
+    GlucoseReading glucoseReading = bgDisplayManager.getLastDisplayedGlucoseReading();
+    if (glucoseReading.isEmpty()) {
         // No reading since the clock started, as before it first reaches its data source: not an alert,
         // not even the no-data alert.
         schedule.clear();
@@ -128,10 +128,10 @@ void BGAlarmManager_::tick() {
         return;
     }
 
-    long ageSeconds = glucoseReading->getSecondsAgo();
+    long ageSeconds = glucoseReading.getSecondsAgo();
     long oldAfterSeconds = 60L * SettingsManager.settings.bg_data_too_old_threshold_minutes;
     int glucoseAlarm = ageSeconds <= oldAfterSeconds
-                           ? glucoseAlarmFor(toDisplayTenths(glucoseReading->sgv, mmol))
+                           ? glucoseAlarmFor(toDisplayTenths(glucoseReading.sgv, mmol))
                            : NO_ALARM;
     bool glucoseWindowOpen =
         glucoseAlarm != NO_ALARM && isInsideAlertWindow(enabledAlarms[glucoseAlarm].alertWindows);

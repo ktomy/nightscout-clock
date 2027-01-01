@@ -2,6 +2,7 @@
 
 #include "globals.h"
 #include "readings/BGDisplayValueText.h"
+#include "readings/GlucoseDelta.h"
 #include "utilities/Common.h"
 
 void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) {

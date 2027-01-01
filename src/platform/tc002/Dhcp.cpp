@@ -16,12 +16,12 @@
 #include "utilities/Common.h"
 
 namespace {
-constexpr size_t IP_SIZE = 20;
-constexpr size_t UDP_SIZE = 8;
-constexpr size_t BOOTP_SIZE = 236;
-constexpr uint8_t MAGIC[4] = {99, 130, 83, 99};
-constexpr uint16_t SERVER_PORT = 67;
-constexpr uint16_t CLIENT_PORT = 68;
+static const size_t IP_SIZE = 20;
+static const size_t UDP_SIZE = 8;
+static const size_t BOOTP_SIZE = 236;
+static const uint8_t MAGIC[4] = {99, 130, 83, 99};
+static const uint16_t SERVER_PORT = 67;
+static const uint16_t CLIENT_PORT = 68;
 
 enum Option : uint8_t {
     NETMASK = 1,
@@ -169,12 +169,11 @@ bool Dhcp::parsePacket(
     return hasType;
 }
 
-namespace {
 using Dhcp::Lease;
 using Dhcp::Message;
 
 // Sends the request up to 4 times, and waits for an answer of this type or a refusal.
-Dhcp::Result exchange(
+static Dhcp::Result exchange(
     int connection, const sockaddr_ll& everybody, const uint8_t (&mac)[6], string hostname, Message type,
     Message wanted, bool renew, Lease& lease) {
     uint32_t number;
@@ -212,7 +211,6 @@ Dhcp::Result exchange(
     }
     return Dhcp::Result::NO_ANSWER;
 }
-}  // namespace
 
 Dhcp::Result Dhcp::request(string interface, string hostname, bool renew, Lease& lease) {
     // Below the system's UDP, which takes no packets before the interface has an address.

@@ -6,9 +6,8 @@
 #include "platform/tc002/Files.h"
 #include "utilities/Common.h"
 
-namespace {
 // "text" in quotes, or the bytes as hexadecimal digits.
-string valueOf(string written, bool keepDigits) {
+static string valueOf(string written, bool keepDigits) {
     if (written.size() >= 2 && written.front() == '"' && written.back() == '"') {
         return written.substr(1, written.size() - 2);
     }
@@ -21,7 +20,6 @@ string valueOf(string written, bool keepDigits) {
     }
     return bytes;
 }
-}  // namespace
 
 bool SystemNetwork::parse(string config, string& ssid, string& password) {
     std::istringstream lines(config);

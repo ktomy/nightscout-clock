@@ -3,21 +3,20 @@
 #include "globals.h"
 #include "utilities/Common.h"
 
-namespace {
-constexpr int SMALL_ICON_WIDTH = 3;
-constexpr int SMALL_ICON_HEIGHT = 5;
-constexpr int SMALL_ICON_Y = 1;
+static const int SMALL_ICON_WIDTH = 3;
+static const int SMALL_ICON_HEIGHT = 5;
+static const int SMALL_ICON_Y = 1;
 // Text aligned right to this column ends in the last one, as each glyph has an empty column after it.
-constexpr int RIGHT_EDGE = MATRIX_WIDTH + 1;
+static const int RIGHT_EDGE = MATRIX_WIDTH + 1;
 // clang-format off
-const uint8_t INSULIN_ICON[] = {
+static const uint8_t INSULIN_ICON[] = {
     0, 3, 0,
     0, 3, 0,
     3, 3, 3,
     3, 3, 3,
     0, 3, 0,
 };
-const uint8_t CARBS_ICON[] = {
+static const uint8_t CARBS_ICON[] = {
     4, 0, 4,
     4, 4, 4,
     0, 4, 0,
@@ -25,7 +24,6 @@ const uint8_t CARBS_ICON[] = {
     0, 4, 0,
 };
 // clang-format on
-}  // namespace
 
 void BGDisplayFaceIobCob::showValues(DeviceValues values, bool old) {
     DisplayManager.drawIndexedSprite(

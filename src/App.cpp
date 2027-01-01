@@ -19,10 +19,9 @@
 #include "utilities/Common.h"
 #endif
 
-namespace {
-float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the screen
+static float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the screen
 
-void showJoinAP() {
+static void showJoinAP() {
     SettingsManager.settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
     DisplayManager.setBrightness(70);
     string hint = "Join " + SettingsManager.settings.hostname + " Wi-fi network and go to http://" +
@@ -54,7 +53,6 @@ void logMemory() {
     }
 }
 #endif
-}  // namespace
 
 void App::setup() {
     // The middle button held at power-on asks for a factory reset below.

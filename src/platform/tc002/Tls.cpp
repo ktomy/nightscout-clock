@@ -12,8 +12,7 @@
 #include "platform/tc002/Socket.h"
 #include "utilities/Common.h"
 
-namespace {
-int sendBytes(void* connection, const unsigned char* data, size_t size) {
+static int sendBytes(void* connection, const unsigned char* data, size_t size) {
     ssize_t sent = send(*static_cast<int*>(connection), data, size, MSG_NOSIGNAL | MSG_DONTWAIT);
     return sent >= 0         ? static_cast<int>(sent)
            : errno == EAGAIN ? MBEDTLS_ERR_SSL_WANT_WRITE
@@ -21,7 +20,7 @@ int sendBytes(void* connection, const unsigned char* data, size_t size) {
                              : MBEDTLS_ERR_SSL_INTERNAL_ERROR;
 }
 
-int receiveBytes(void* connection, unsigned char* buffer, size_t size) {
+static int receiveBytes(void* connection, unsigned char* buffer, size_t size) {
     ssize_t got = recv(*static_cast<int*>(connection), buffer, size, MSG_DONTWAIT);
     return got >= 0          ? static_cast<int>(got)
            : errno == EAGAIN ? MBEDTLS_ERR_SSL_WANT_READ
@@ -29,12 +28,12 @@ int receiveBytes(void* connection, unsigned char* buffer, size_t size) {
                              : MBEDTLS_ERR_SSL_INTERNAL_ERROR;
 }
 
-int random(void*, unsigned char* data, size_t size) {
+static int random(void*, unsigned char* data, size_t size) {
     System::fillRandom(data, size);
     return 0;
 }
 
-mbedtls_ssl_config* makeConfiguration() {
+static mbedtls_ssl_config* makeConfiguration() {
     static mbedtls_ssl_config config;
     psa_crypto_init();
     mbedtls_ssl_config_init(&config);
@@ -46,14 +45,13 @@ mbedtls_ssl_config* makeConfiguration() {
 }
 
 // The settings that all connections share, made by the first one, also when two start at once.
-const mbedtls_ssl_config* configuration() {
+static const mbedtls_ssl_config* configuration() {
     static const mbedtls_ssl_config* const shared = makeConfiguration();
     return shared;
 }
 
 // In TLS 1.3 the server can send a ticket for a later connection at any time, between the data.
-bool isTicket(int result) { return result == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET; }
-}  // namespace
+static bool isTicket(int result) { return result == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET; }
 
 struct Tls::Session {
     mbedtls_ssl_context context;

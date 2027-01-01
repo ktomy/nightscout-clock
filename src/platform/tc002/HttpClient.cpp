@@ -16,15 +16,15 @@
 #include "utilities/Url.h"
 
 namespace {
-constexpr int CONNECT_TIMEOUT_MS = 5000;
+static const int CONNECT_TIMEOUT_MS = 5000;
 // A handshake that stalls blocks the main loop, so the display, alarms and polling stop for that long.
-constexpr int HANDSHAKE_TIMEOUT_MS = 15000;
-constexpr int BODY_TIMEOUT_MS = 5000;
-constexpr int MAX_REDIRECTS = 10;
-constexpr size_t MAX_LINE = 16 * 1024;
+static const int HANDSHAKE_TIMEOUT_MS = 15000;
+static const int BODY_TIMEOUT_MS = 5000;
+static const int MAX_REDIRECTS = 10;
+static const size_t MAX_LINE = 16 * 1024;
 
-constexpr int NOT_CONNECTED = -1;
-constexpr int NO_ANSWER = -11;
+static const int NOT_CONNECTED = -1;
+static const int NO_ANSWER = -11;
 
 using Header = std::pair<string, string>;
 

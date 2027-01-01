@@ -4,24 +4,21 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
-#include <list>
 #include <string>
 #include <utility>
 
-#include "readings/BGDisplayValueText.h"
-
-struct Reading {
-    int sgv;
-    unsigned long long epoch;
-};
+#include "readings/GlucoseDelta.h"
 
 static const int64_t NOW = 1000000;
 
 // Readings given as {minutes relative to NOW, mg/dL}, as in the doc's test cases.
-static std::list<Reading> at(std::initializer_list<std::pair<double, int>> points) {
-    std::list<Reading> readings;
+// Returns the one buffer for all cases, which is too large to copy.
+static GlucoseReadings readings;
+static const GlucoseReadings& at(std::initializer_list<std::pair<double, int>> points) {
+    readings.clear();
     for (const auto& point : points) {
-        readings.push_back({point.second, (unsigned long long)(NOW + (int64_t)(point.first * 60))});
+        readings.add(
+            {point.second, BG_TREND::FLAT, (unsigned long long)(NOW + (int64_t)(point.first * 60))});
     }
     return readings;
 }
@@ -149,8 +146,8 @@ static void matchesNightscoutTestCases() {
 }
 
 static void noDeltaShowsAQuestionMark() {
-    assert(formatDiff(std::list<Reading>{}, false, NOW) == "?");
-    assert(formatDiff(std::list<Reading>{}, true, NOW) == "?");
+    assert(formatDiff(at({}), false, NOW) == "?");
+    assert(formatDiff(at({}), true, NOW) == "?");
     assert(mgdl({{0, 100}}) == "?" && mmol({{0, 100}}) == "?");
     // The previous reading is too old.
     assert(mgdl({{-20, 100}, {0, 120}}) == "?" && mmol({{-20, 100}, {0, 120}}) == "?");
@@ -175,12 +172,9 @@ static void deltaDoesNotExpire() {
 // the same bucket with the same value, so they never cause a false zero.
 static void uploadersCopyingAReadingKeepTheRealDelta() {
     for (const int64_t offset : {5, 30, 59, 60, 90, 120}) {
-        std::list<Reading> copies = {
-            {96, (unsigned long long)(NOW - 600)},
-            {96, (unsigned long long)(NOW - 600 + offset)},
-            {100, (unsigned long long)(NOW - 300)},
-            {100, (unsigned long long)(NOW - 300 + offset)},
-            {104, (unsigned long long)NOW}};
+        const double late = offset / 60.0;
+        const GlucoseReadings& copies =
+            at({{-10, 96}, {-10 + late, 96}, {-5, 100}, {-5 + late, 100}, {0, 104}});
         assert(formatDiff(copies, false, NOW) == "+4");
         assert(formatDiff(copies, false, NOW + offset) == "+4");
     }

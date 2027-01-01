@@ -5,31 +5,29 @@
 #include "platform/System.h"
 #include "utilities/Common.h"
 
-namespace {
 // The reading is centered between the smiley and the trend arrow.
-constexpr int16_t SMILEY_WIDTH = 8;
-constexpr int16_t ARROW_X = MATRIX_WIDTH - 5;
+static const int16_t SMILEY_WIDTH = 8;
+static const int16_t ARROW_X = MATRIX_WIDTH - 5;
 
-const uint8_t MOOD_HAPPY_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
-                                0b10100101, 0b10011001, 0b01000010, 0b00111100};
+static const uint8_t MOOD_HAPPY_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
+                                       0b10100101, 0b10011001, 0b01000010, 0b00111100};
 
-const uint8_t MOOD_HAPPY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
-                                0b10000001, 0b10111101, 0b01000010, 0b00111100};
+static const uint8_t MOOD_HAPPY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10000001,
+                                       0b10000001, 0b10111101, 0b01000010, 0b00111100};
 
 // The shocked mouth pulses between big and small.
-const uint8_t MOOD_SHOCKED_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
-                                  0b10000001, 0b10011001, 0b01011010, 0b00111100};
+static const uint8_t MOOD_SHOCKED_A[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
+                                         0b10000001, 0b10011001, 0b01011010, 0b00111100};
 
-const uint8_t MOOD_SHOCKED_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
-                                  0b10000001, 0b10011001, 0b01000010, 0b00111100};
+static const uint8_t MOOD_SHOCKED_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10100101,
+                                         0b10000001, 0b10011001, 0b01000010, 0b00111100};
 
 // The dizzy eyes swap rows, so they seem to spin.
-const uint8_t MOOD_DIZZY_A[] = {0b00111100, 0b01000010, 0b10011001, 0b10100101,
-                                0b10000001, 0b01011010, 0b01000010, 0b00111100};
+static const uint8_t MOOD_DIZZY_A[] = {0b00111100, 0b01000010, 0b10011001, 0b10100101,
+                                       0b10000001, 0b01011010, 0b01000010, 0b00111100};
 
-const uint8_t MOOD_DIZZY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10011001,
-                                0b10000001, 0b01011010, 0b01000010, 0b00111100};
-}  // namespace
+static const uint8_t MOOD_DIZZY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10011001,
+                                       0b10000001, 0b01011010, 0b01000010, 0b00111100};
 
 void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     auto lastReading = readings.back();

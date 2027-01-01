@@ -7,14 +7,12 @@
 #include "managers/BGDisplayManager.h"
 #include "utilities/Common.h"
 
-namespace {
-
-const int SPRITE_WIDTH = 17;
-const int SPRITE_HEIGHT = 8;
-const int MANE_BANDS = 6;
+static const int SPRITE_WIDTH = 17;
+static const int SPRITE_HEIGHT = 8;
+static const int MANE_BANDS = 6;
 
 // H horn, W body, E eye, 0-5 mane band from top to bottom, r o y g b m the same bands as broken tips.
-const char* const UNICORN_ART[SPRITE_HEIGHT] = {
+static const char* const UNICORN_ART[SPRITE_HEIGHT] = {
     "HH...r0000r......",  //
     ".HH.00111000r...r",  //
     "..HH011WW11100rro",  //
@@ -24,14 +22,14 @@ const char* const UNICORN_ART[SPRITE_HEIGHT] = {
     ".WWWWWWW.554444bb",  //
     "...WWWWWW...555m.",  //
 };
-const char* const TIPS = "roygbm";
+static const char* const TIPS = "roygbm";
 
-const uint16_t HORN = 0xFF58;  // gold
-const uint16_t BODY = 0xF79D;  // cream white
-const uint16_t EYE = 0x18C3;   // near black
+static const uint16_t HORN = 0xFF58;  // gold
+static const uint16_t BODY = 0xF79D;  // cream white
+static const uint16_t EYE = 0x18C3;   // near black
 
 // The mane band of a cell or of its tip, or -1 for the rest of the unicorn.
-int bandOf(char cell) {
+static int bandOf(char cell) {
     if (cell >= '0' && cell <= '5') {
         return cell - '0';
     }
@@ -40,11 +38,11 @@ int bandOf(char cell) {
 }
 
 // Every mane pattern repeats after this many steps, so the motion never jumps when the step count wraps.
-const unsigned long LOOP_STEPS = 240;
+static const unsigned long LOOP_STEPS = 240;
 
 // A cheap integer hash: the same inputs always give the same value, so a random-looking mane is still a
 // function of the step number.
-uint32_t scramble(uint32_t a, uint32_t b) {
+static uint32_t scramble(uint32_t a, uint32_t b) {
     uint32_t h = a * 0x9E3779B1u + b * 0x85EBCA77u + 0x27D4EB2Fu;
     h ^= h >> 15;
     h *= 0x2C1B3C6Du;
@@ -55,7 +53,7 @@ uint32_t scramble(uint32_t a, uint32_t b) {
 // How far a column is behind the nearest light running along a band, in half columns: 0-1 is the light,
 // 2-5 its shadow, more the band color. Each band starts its lights at irregular times and each light
 // runs at a whole or a half half-column a step, so the bands never move in step.
-int runDash(int band, int col, unsigned long frame) {
+static int runDash(int band, int col, unsigned long frame) {
     const unsigned long SLOT = 12;
     unsigned long step = frame % LOOP_STEPS;
     int nearest = 16;
@@ -77,7 +75,7 @@ int runDash(int band, int col, unsigned long frame) {
 }
 
 // The darkest shade of a color whose lit channels still light at the lowest brightness.
-uint16_t dim(uint16_t color) {
+static uint16_t dim(uint16_t color) {
     uint16_t r = min<uint16_t>((color >> 11) & 0x1F, 24);
     uint16_t g = min<uint16_t>((color >> 5) & 0x3F, 46);
     uint16_t b = min<uint16_t>(color & 0x1F, 24);
@@ -86,7 +84,7 @@ uint16_t dim(uint16_t color) {
 
 // A darker shade of a color. From a fifth of the brightness range up it is the fraction asked for; below
 // that the shade is capped so it still lights.
-uint16_t shade(uint16_t color, float fraction) {
+static uint16_t shade(uint16_t color, float fraction) {
     int rich = MIN_BRIGHTNESS + (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 8;
     if (DisplayManager.getBrightness() < rich) {
         return dim(color);
@@ -99,12 +97,12 @@ uint16_t shade(uint16_t color, float fraction) {
 
 // Twinkles: each mane cell lights up at its own random moments, in TWINKLE_CHANCE eighths of its
 // TWINKLE_PERIOD-step windows, for TWINKLE_STEPS steps.
-const int TWINKLE_PERIOD = 16;
-const int TWINKLE_CHANCE = 5;
-const int TWINKLE_STEPS = 4;
+static const int TWINKLE_PERIOD = 16;
+static const int TWINKLE_CHANCE = 5;
+static const int TWINKLE_STEPS = 4;
 
 // How many steps into a twinkle a cell is, or -1 when it is not twinkling.
-int twinkleAge(int cell, unsigned long frame) {
+static int twinkleAge(int cell, unsigned long frame) {
     unsigned long offset = scramble(cell, 99) % TWINKLE_PERIOD;
     unsigned long step = (frame % LOOP_STEPS + offset) % LOOP_STEPS;
     uint32_t h = scramble(cell + 7, step / TWINKLE_PERIOD);
@@ -120,9 +118,7 @@ int twinkleAge(int cell, unsigned long frame) {
 // magenta and blue. There the mane is magenta, blue and cyan from the top, two bands each: never white
 // (it would merge with the body), and blue and cyan cannot pass for the old-data or early-stale colors,
 // which color the whole unicorn.
-const uint16_t LOWEST_MANE[3] = {0xF81F, 0x001F, 0x07FF};
-
-}  // namespace
+static const uint16_t LOWEST_MANE[3] = {0xF81F, 0x001F, 0x07FF};
 
 void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     auto lastReading = readings.back();

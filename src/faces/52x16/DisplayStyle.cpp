@@ -17,8 +17,8 @@ const ClockFont& DisplayStyle::font(FONT_TYPE type) {
 
 // A sun and the text, over a bar of ten steps.
 void DisplayStyle::drawBrightness(string text, int level, uint16_t color) {
-    constexpr int SUN = 9;
-    constexpr int GAP = 3;
+    const int SUN = 9;
+    const int GAP = 3;
     static const char* const ICON[SUN] = {
         "....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#",
         "..#####..", "...###...", ".#.....#.", "....#....",
@@ -40,8 +40,8 @@ void DisplayStyle::drawBrightness(string text, int level, uint16_t color) {
     if (!bar) {
         return;
     }
-    constexpr int STEPS = 10;
-    constexpr int STEP_WIDTH = 4;
+    const int STEPS = 10;
+    const int STEP_WIDTH = 4;
     int left = (MATRIX_WIDTH - STEPS * (STEP_WIDTH + 1) + 1) / 2;
     for (int step = 0; step < STEPS; step++) {
         for (int i = 0; i < STEP_WIDTH; i++) {

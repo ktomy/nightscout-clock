@@ -16,22 +16,20 @@ DECLARE_EMBEDDED_FILE(configInitial, data_config_initial_json)
 DECLARE_EMBEDDED_FILE(wokwiConfig, scripts_wokwi_config_json)
 #endif
 
-namespace {
-const char* PARTITION = "config";
-const char* NAMESPACE = "settings";
+static const char* PARTITION = "config";
+static const char* NAMESPACE = "settings";
 // A blob, not a string: NVS strings stop at 4000 bytes, and the config is already 3 KB. A blob can
 // take most of the 64 KB partition, and a rewrite keeps the old copy until the new one is complete.
-const char* KEY = "json";
-const char* SECRETS_NAMESPACE = "secrets";
+static const char* KEY = "json";
+static const char* SECRETS_NAMESPACE = "secrets";
 
-void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
+static void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
     DeserializationError error =
         deserializeJson(doc, reinterpret_cast<const char*>(file.data), file.size);
     if (error) {
         DEBUG_PRINTF("Built-in settings could not be read: %s", error.c_str());
     }
 }
-}  // namespace
 
 void ConfigStore::setup() {
     esp_err_t err = nvs_flash_init_partition(PARTITION);

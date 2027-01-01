@@ -10,21 +10,21 @@
 #include "managers/ServerManager.h"
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
+#include "readings/GlucoseDelta.h"
 #include "utilities/Common.h"
 
-namespace {
-constexpr int GRAPH_MINUTES = 180;
+static const int GRAPH_MINUTES = 180;
 // A longer gap between two readings stays empty.
-constexpr long LONGEST_GAP_SECONDS = 16 * 60;
+static const long LONGEST_GAP_SECONDS = 16 * 60;
 
 // The sensor's limits, the ends of the scale.
-constexpr int LOWEST = 40;
-constexpr int HIGHEST = 400;
+static const int LOWEST = 40;
+static const int HIGHEST = 400;
 
 // How far down a value is, as the share of the graph above it. In range gets five eighths of the
 // height, the high ranges a quarter and the low ones an eighth, so each has its place whatever the
 // limits are.
-float depthOf(float value, GlucoseBands bands) {
+static float depthOf(float value, GlucoseBands bands) {
     const float STEPS[][2] = {
         {HIGHEST, 0.0f},
         {static_cast<float>(bands.urgentHigh), 0.125f},
@@ -45,12 +45,12 @@ float depthOf(float value, GlucoseBands bands) {
     return STEPS[5][1];
 }
 
-int rowOf(float value, GlucoseBands bands, int height) {
+static int rowOf(float value, GlucoseBands bands, int height) {
     return std::clamp(static_cast<int>(depthOf(value, bands) * height), 0, height - 1);
 }
 
 // The glucose at a time between two readings; below zero where there is none.
-float valueAt(double epoch, const GlucoseReadings& readings) {
+static float valueAt(double epoch, const GlucoseReadings& readings) {
     GlucoseReading before;
     bool hasBefore = false;
     for (GlucoseReading reading : readings) {
@@ -69,7 +69,6 @@ float valueAt(double epoch, const GlucoseReadings& readings) {
     }
     return -1;
 }
-}  // namespace
 
 void BGDisplayFaceGraph::drawGraph(
     int x, int y, int width, int height, int minutes, const GlucoseReadings& readings) {
@@ -139,7 +138,7 @@ RenderDecision BGDisplayFaceGraph::getRenderDecision(RenderContext ctx) {
 // The reading at the left, the change at the right and the arrow between them, in the text font, and
 // the age bar in the row between the text and the graph, under the reading.
 void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
-    constexpr int ROW = MATRIX_HEIGHT / 2;
+    const int ROW = MATRIX_HEIGHT / 2;
     GlucoseReading reading = readings.back();
     string text = textOf(reading);
     string diff = formatDiff(

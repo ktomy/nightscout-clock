@@ -3,8 +3,7 @@
 
 #include <ArduinoJson.h>
 
-#include <utility>
-
+#include "platform/HttpClient.h"
 #include "readings/DeviceValues.h"
 
 // This header needs only ArduinoJson, not Arduino, so that test/ can compile it on the host.
@@ -44,11 +43,11 @@ inline DeviceBattery readNightscoutBattery(
     return battery;
 }
 
-// Reads a properties answer from text or a stream. On success replaces all of `values`, so what
-// Nightscout no longer has is missing again, and returns true. Returns false for an answer that is not
-// JSON or is cut off, and leaves `values` alone.
-template <typename TInput>
-bool readNightscoutProperties(TInput&& input, unsigned long long nowEpoch, DeviceValues& values) {
+// Reads a properties answer as it arrives. On success replaces all of `values`, so what Nightscout no
+// longer has is missing again, and returns true. Returns false for an answer that is not JSON or is cut
+// off, and leaves `values` alone.
+inline bool readNightscoutProperties(
+    ByteStream& input, unsigned long long nowEpoch, DeviceValues& values) {
     // "pump" carries the whole device status, with the predictions of a looping app, and "upbat" half an
     // hour of statuses, so only the fields used are kept.
     JsonDocument filter;
@@ -68,8 +67,7 @@ bool readNightscoutProperties(TInput&& input, unsigned long long nowEpoch, Devic
     // default limit of 10.
     JsonDocument doc;
     DeserializationError error = deserializeJson(
-        doc, std::forward<TInput>(input), DeserializationOption::Filter(filter),
-        DeserializationOption::NestingLimit(20));
+        doc, input, DeserializationOption::Filter(filter), DeserializationOption::NestingLimit(20));
     if (error || !doc.is<JsonObject>()) {
         return false;
     }

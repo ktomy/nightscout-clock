@@ -28,17 +28,17 @@
 #define MARKER_PREFIX "NSCLOCK-" FIRMWARE_FAMILY "-1:"
 const char firmwareMarker[] __attribute__((used)) = MARKER_PREFIX VERSION ":" FIRMWARE_KIND;
 // The prefix as a literal only inside sizeof, so the marker is its only copy in the firmware.
-static constexpr size_t MARKER_PREFIX_LENGTH = sizeof(MARKER_PREFIX) - 1;
-static constexpr size_t MARKER_TEXT_MAX = 47;
+static const size_t MARKER_PREFIX_LENGTH = sizeof(MARKER_PREFIX) - 1;
+static const size_t MARKER_TEXT_MAX = 47;
 
 // The page asks to start, then has this long to begin the upload.
-static constexpr uint32_t READY_TIMEOUT_MS = 60000;
+static const uint32_t READY_TIMEOUT_MS = 60000;
 // An upload that sends nothing for this long has stalled, for example because the page was closed.
-static constexpr uint32_t STALL_TIMEOUT_MS = 15000;
+static const uint32_t STALL_TIMEOUT_MS = 15000;
 // A newly installed firmware that runs this long, connected or in setup mode, is kept.
-static constexpr uint32_t CONFIRM_AFTER_MS = 60000;
-static constexpr uint32_t SUCCESS_SHOWN_MS = 2000;
-static constexpr uint32_t FAILURE_SHOWN_MS = 3000;
+static const uint32_t CONFIRM_AFTER_MS = 60000;
+static const uint32_t SUCCESS_SHOWN_MS = 2000;
+static const uint32_t FAILURE_SHOWN_MS = 3000;
 
 FirmwareUpdateManager_& FirmwareUpdateManager_::getInstance() {
     static FirmwareUpdateManager_ instance;

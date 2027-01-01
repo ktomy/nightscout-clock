@@ -54,7 +54,8 @@ public:
     void tick();
     void maybeRrefreshScreen(bool force = false);
     void showData(const GlucoseReadings& glucoseReadings);
-    const GlucoseReading* getLastDisplayedGlucoseReading();
+    // An empty reading when there is none.
+    GlucoseReading getLastDisplayedGlucoseReading();
     GlucoseBands getGlucoseBands();
 
     const vector<RegisteredClockFace>& getFaces();

@@ -7,15 +7,13 @@
 #include "managers/BGDisplayManager.h"
 #include "utilities/Common.h"
 
-namespace {
-
-const int SPRITE_WIDTH = 16;
-const int SPRITE_HEIGHT = 8;
-const int FLAME_END = SPRITE_WIDTH - 1;
+static const int SPRITE_WIDTH = 16;
+static const int SPRITE_HEIGHT = 8;
+static const int FLAME_END = SPRITE_WIDTH - 1;
 
 // S body, D belly, W wing, H horn, E eye, T tooth, 0-2 flame from core to edge, t flame tip.
 // The flame runs from the mouth at column 8 to column 15, so column 16 stays dark before the reading.
-const char* const DRAGON_ART[SPRITE_HEIGHT] = {
+static const char* const DRAGON_ART[SPRITE_HEIGHT] = {
     ".WW...H.........",  //
     "WWWW.SSH......t.",  //
     ".WWWSSESS...22.t",  //
@@ -27,13 +25,13 @@ const char* const DRAGON_ART[SPRITE_HEIGHT] = {
 };
 
 // Different hues, since shades of one hue look alike on the LEDs; none of them is a glucose color.
-const uint16_t BODY = 0x023F;     // blue
-const uint16_t BELLY = 0xA79F;    // pale cyan
-const uint16_t WING = 0x073F;     // cyan
-const uint16_t WHITE = 0xFFFF;    // horn, eye and tooth
-const uint16_t EYE_OLD = 0x18C3;  // near black
+static const uint16_t BODY = 0x023F;     // blue
+static const uint16_t BELLY = 0xA79F;    // pale cyan
+static const uint16_t WING = 0x073F;     // cyan
+static const uint16_t WHITE = 0xFFFF;    // horn, eye and tooth
+static const uint16_t EYE_OLD = 0x18C3;  // near black
 
-uint16_t dragonColor(char cell) {
+static uint16_t dragonColor(char cell) {
     switch (cell) {
         case 'S':
             return BODY;
@@ -45,8 +43,6 @@ uint16_t dragonColor(char cell) {
             return WHITE;
     }
 }
-
-}  // namespace
 
 unsigned long BGDisplayFaceDragon::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_dragon.speed);

@@ -52,7 +52,7 @@ void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, boo
     string text = textOf(reading);
     // A fresh picture is drawn at its current step by the display manager right after this.
     drawPicture(reading, dataIsOld, 0);
-    constexpr int X = PICTURE_WIDTH + 1;
+    const int X = PICTURE_WIDTH + 1;
     TextStyle style = fitting(text, MATRIX_WIDTH - X, FROM_LARGE);
     int width = widthOf(text, style);
     int x = centered(width, X, MATRIX_WIDTH);
@@ -184,9 +184,9 @@ void BGDisplayFaceDragon::drawFlame(GlucoseReading reading, unsigned long frame)
     BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     int quarter = getWarningQuarter(reading.sgv, level);
     bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
-    constexpr int MOUTH_X = 13;
-    constexpr float AXIS = 6.5f;
-    constexpr float LENGTH = PICTURE_WIDTH - MOUTH_X;
+    const int MOUTH_X = 13;
+    const float AXIS = 6.5f;
+    const float LENGTH = PICTURE_WIDTH - MOUTH_X;
     // The fire flickers over twelve steps.
     float phase = static_cast<float>(frame % 12) * (2 * PI / 12);
 
@@ -366,10 +366,10 @@ void BGDisplayFaceNyanUnicorn::onActivate() { nyanStartedMs = System::millis(); 
 
 void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     // It runs to the middle, stays there for a while with the reading beside it, and runs on.
-    constexpr int STEP_MS = 26;
-    constexpr int PAUSE_MS = 3500;
-    constexpr int WIDTH = 17;
-    constexpr int RAINBOW_LENGTH = 9;
+    const int STEP_MS = 26;
+    const int PAUSE_MS = 3500;
+    const int WIDTH = 17;
+    const int RAINBOW_LENGTH = 9;
     string text = textOf(readings.back());
     TextStyle style = {&largeFont};
     int textWidth = widthOf(text, style);

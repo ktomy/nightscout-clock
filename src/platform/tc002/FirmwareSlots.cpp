@@ -16,30 +16,29 @@
 #include "utilities/Common.h"
 #include "utilities/Sha.h"
 
-namespace {
 // Two firmware files, and room to spare for the settings, on an 8 MB partition.
-constexpr size_t MAX_SIZE = 3 * 1024 * 1024;
+static const size_t MAX_SIZE = 3 * 1024 * 1024;
 
-int updateFile = -1;
-size_t updateMissing = 0;
-const char* updateError = "";
+static int updateFile = -1;
+static size_t updateMissing = 0;
+static const char* updateError = "";
 
-char running() {
+static char running() {
     const char* slot = getenv(Slots::RUNNING_VARIABLE);
     return slot != nullptr && slot[0] != '\0' ? slot[0] : Slots::INSTALLED;
 }
 
-char updateSlot() { return running() == 'a' ? 'b' : 'a'; }
+static char updateSlot() { return running() == 'a' ? 'b' : 'a'; }
 
 // The firmware to go back to. The installed one is there for as long as no second update has come.
-char otherSlot() {
+static char otherSlot() {
     char slot = updateSlot();
     return running() != Slots::INSTALLED && !Files::exists(Slots::path(slot)) ? Slots::INSTALLED : slot;
 }
 
-string updatePath() { return Slots::path(updateSlot()) + ".part"; }
+static string updatePath() { return Slots::path(updateSlot()) + ".part"; }
 
-bool isComplete(string path) {
+static bool isComplete(string path) {
     string firmware;
     if (!Files::read(path, firmware) || firmware.size() <= Slots::TRAILER_SIZE ||
         firmware.compare(
@@ -55,7 +54,7 @@ bool isComplete(string path) {
            memcmp(trailer.data() + Slots::MARK_SIZE, digest.data(), digest.size()) == 0;
 }
 
-bool select(char slot) {
+static bool select(char slot) {
     Slots::State state = Slots::read();
     state.previous = running();
     state.selected = slot;
@@ -63,7 +62,6 @@ bool select(char slot) {
     state.trial = Slots::Trial::WAITING;
     return Slots::write(state);
 }
-}  // namespace
 
 FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() {
     char slot = otherSlot();

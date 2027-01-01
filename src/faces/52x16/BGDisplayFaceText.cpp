@@ -8,14 +8,14 @@
 #include "managers/ServerManager.h"
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
+#include "readings/GlucoseDelta.h"
 #include "utilities/Common.h"
 
-namespace {
-constexpr unsigned long RAINBOW_STEP_MS = 60;
+static const unsigned long RAINBOW_STEP_MS = 60;
 
-bool showsMmol() { return SettingsManager.settings.bg_units != BG_UNIT::MGDL; }
+static bool showsMmol() { return SettingsManager.settings.bg_units != BG_UNIT::MGDL; }
 
-void drawCharacters(string text, int x, int y, TextStyle style) {
+static void drawCharacters(string text, int x, int y, TextStyle style) {
     DisplayManager.setFont(*style.font);
     for (char character : text) {
         const char one[] = {character, '\0'};
@@ -23,7 +23,6 @@ void drawCharacters(string text, int x, int y, TextStyle style) {
         x += style.font->widthOf(character) + style.tracking;
     }
 }
-}  // namespace
 
 // Only the fonts with two columns between their characters are drawn closer, so that they still keep
 // one.

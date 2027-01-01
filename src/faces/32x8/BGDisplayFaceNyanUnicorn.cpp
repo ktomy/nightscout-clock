@@ -8,24 +8,21 @@
 #include "utilities/Numbers.h"
 
 // DisplayManager has no rgb565 helper, so pack locally.
-constexpr uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
+static const uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
     return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
 }
 
-namespace {
-int16_t nyanScrollX = -12;
-uint32_t nyanLastStepMs = 0, nyanPauseStartMs = 0;
-bool nyanIsPaused = false;
+static int16_t nyanScrollX = -12;
+static uint32_t nyanLastStepMs = 0, nyanPauseStartMs = 0;
+static bool nyanIsPaused = false;
 
 // The unicorn scrolls in from off-screen; skip pixels outside the 32x8 panel
 // instead of relying on uint8_t wraparound in drawPixel.
-void nyanPixel(int16_t x, int16_t y, uint16_t color, bool updateMatrix) {
+static void nyanPixel(int16_t x, int16_t y, uint16_t color, bool updateMatrix) {
     if (x < 0 || x > 31 || y < 0 || y > 7)
         return;
     DisplayManager.drawPixel((uint8_t)x, (uint8_t)y, color, updateMatrix);
 }
-
-}  // namespace
 
 void BGDisplayFaceNyanUnicorn::onActivate() {
     nyanScrollX = -12;

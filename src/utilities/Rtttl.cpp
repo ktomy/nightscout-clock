@@ -58,11 +58,13 @@ static int semitoneOf(char letter) {
     }
 }
 
+namespace {
 struct Defaults {
     int duration = DEFAULT_DURATION;
     int octave = DEFAULT_OCTAVE;
     int beats = DEFAULT_BEATS;
 };
+}  // namespace
 
 // The parts between commas, from `start` on, without the spaces around them. Nothing follows a comma at
 // the end.

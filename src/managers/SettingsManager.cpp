@@ -12,14 +12,13 @@
 #include "settings/SettingsOverlay.h"
 #include "utilities/Common.h"
 
-namespace {
-bool isValidFaceCycleInterval(int intervalSeconds) {
+static bool isValidFaceCycleInterval(int intervalSeconds) {
     return intervalSeconds == 10 || intervalSeconds == 30 || intervalSeconds == 60 ||
            intervalSeconds == 120 || intervalSeconds == 180 || intervalSeconds == 300;
 }
 
 // The brightness mode as the config names it.
-bool parseBrightnessMode(string name, BRIGHTNES_MODE& mode) {
+static bool parseBrightnessMode(string name, BRIGHTNES_MODE& mode) {
     if (name == "manual") {
         mode = BRIGHTNES_MODE::MANUAL;
     } else if (name == "auto_linear") {
@@ -34,7 +33,7 @@ bool parseBrightnessMode(string name, BRIGHTNES_MODE& mode) {
     return true;
 }
 
-const char* brightnessModeName(BRIGHTNES_MODE mode) {
+static const char* brightnessModeName(BRIGHTNES_MODE mode) {
     switch (mode) {
         case BRIGHTNES_MODE::AUTO_LINEAR:
             return "auto_linear";
@@ -49,9 +48,9 @@ const char* brightnessModeName(BRIGHTNES_MODE mode) {
 
 // A clock without a light sensor shows automatic brightness, as from another clock's settings file, at
 // this level.
-constexpr int LEVEL_WITHOUT_LIGHT_SENSOR = 6;
+static const int LEVEL_WITHOUT_LIGHT_SENSOR = 6;
 
-void replaceAutomaticBrightness(Settings& settings) {
+static void replaceAutomaticBrightness(Settings& settings) {
     if (Sensors::hasLightSensor()) {
         return;
     }
@@ -69,7 +68,7 @@ void replaceAutomaticBrightness(Settings& settings) {
 }
 
 // An alert's repeat interval, or the default of 5 minutes for one the settings page does not offer.
-int readAlarmRepeatInterval(JsonVariantConst configured) {
+static int readAlarmRepeatInterval(JsonVariantConst configured) {
     int seconds = configured | 300;
     if (!isValidAlarmRepeatInterval(seconds)) {
         DEBUG_PRINTLN("Invalid alarm repeat interval in config, defaulting to 300 seconds");
@@ -77,8 +76,6 @@ int readAlarmRepeatInterval(JsonVariantConst configured) {
     }
     return seconds;
 }
-
-}  // namespace
 
 // The getter for the instantiated singleton instance
 SettingsManager_& SettingsManager_::getInstance() {

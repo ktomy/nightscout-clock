@@ -21,11 +21,11 @@
 #include "utilities/Sha.h"
 
 namespace {
-constexpr size_t PARTITION_SIZE = 8 * 1024 * 1024;
-constexpr size_t ERASE_SIZE = 64 * 1024;
-constexpr size_t KEPT_AT = PARTITION_SIZE / 2;
-constexpr size_t NOTE_AT = KEPT_AT - ERASE_SIZE;
-constexpr const char* MAGIC = "NSCLOCK KEPT 1\n";
+static const size_t PARTITION_SIZE = 8 * 1024 * 1024;
+static const size_t ERASE_SIZE = 64 * 1024;
+static const size_t KEPT_AT = PARTITION_SIZE / 2;
+static const size_t NOTE_AT = KEPT_AT - ERASE_SIZE;
+static const char* MAGIC = "NSCLOCK KEPT 1\n";
 
 string hexDigest(const string& data) {
     string text;

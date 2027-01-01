@@ -13,7 +13,7 @@
 #include "utilities/Common.h"
 
 // The answers come here.
-static constexpr const char* OWN_PATH = "/tmp/nsclock-wpa";
+static const char* OWN_PATH = "/tmp/nsclock-wpa";
 
 bool Supplicant::connect(string socketPath) {
     disconnect();

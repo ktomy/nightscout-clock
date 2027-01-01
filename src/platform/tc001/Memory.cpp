@@ -12,10 +12,8 @@
 // count about 38 KB of IRAM that takes only 32-bit allocations, so the heap ran out while they showed
 // 40 KB free.
 
-namespace {
 // In the first minutes after starting a restart would not help and could repeat.
-constexpr uint32_t NO_RESTART_AFTER_START_MS = 10 * 60 * 1000;
-}  // namespace
+static const uint32_t NO_RESTART_AFTER_START_MS = 10 * 60 * 1000;
 
 void Memory::restartIfExhausted() {
     if (TlsMemory::failures() == 0 || millis() < NO_RESTART_AFTER_START_MS) {

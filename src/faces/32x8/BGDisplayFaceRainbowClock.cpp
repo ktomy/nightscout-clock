@@ -8,9 +8,7 @@
 #include "utilities/Common.h"
 #include "utilities/Numbers.h"
 
-namespace {
-constexpr unsigned long RAINBOW_STEP_MS = 80;
-}
+static const unsigned long RAINBOW_STEP_MS = 80;
 
 void BGDisplayFaceRainbowClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     showTime();

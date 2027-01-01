@@ -16,18 +16,16 @@
 EMBED_FILE(configInitial, "config_initial.json")
 EMBED_FILE(configTc002, "config_tc002.json")
 
-namespace {
-const string SETTINGS_FILE = DATA_DIRECTORY "/settings.json";
-const string SECRETS_DIRECTORY = DATA_DIRECTORY "/secrets";
+static const string SETTINGS_FILE = DATA_DIRECTORY "/settings.json";
+static const string SECRETS_DIRECTORY = DATA_DIRECTORY "/secrets";
 
-void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
+static void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
     DeserializationError error =
         deserializeJson(doc, reinterpret_cast<const char*>(file.data), file.size);
     if (error) {
         DEBUG_PRINTF("Built-in settings could not be read: %s", error.c_str());
     }
 }
-}  // namespace
 
 void ConfigStore::setup() { Files::makeDirectory(SECRETS_DIRECTORY); }
 

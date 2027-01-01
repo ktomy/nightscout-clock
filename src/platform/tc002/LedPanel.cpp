@@ -16,28 +16,27 @@
 
 // The panel takes whole frames over SPI: 16 rows of 52 LEDs with red, green and blue, each row filled up
 // with 36 zero bytes. A pin frames the transfer. It has no brightness of its own.
-namespace {
-constexpr int ROW_BYTES = MATRIX_WIDTH * 3 + 36;
-constexpr int FRAME_BYTES = ROW_BYTES * MATRIX_HEIGHT;
-constexpr const char* PIN = "/sys/class/gpio/gpio35/direction";
+static const int ROW_BYTES = MATRIX_WIDTH * 3 + 36;
+static const int FRAME_BYTES = ROW_BYTES * MATRIX_HEIGHT;
+static const char* PIN = "/sys/class/gpio/gpio35/direction";
 // The panel misses frames that come faster.
-constexpr auto FRAME_INTERVAL = std::chrono::milliseconds(16);
+static const auto FRAME_INTERVAL = std::chrono::milliseconds(16);
 // What a frame takes on the TC001. The main loop scrolls texts by a step for every frame it shows, so
 // this is what makes them as fast here.
-constexpr auto LOOP_INTERVAL = std::chrono::milliseconds(8);
+static const auto LOOP_INTERVAL = std::chrono::milliseconds(8);
 // The panel can show a single new frame only when the next one comes, so each is sent this often.
-constexpr int SENDS = 3;
+static const int SENDS = 3;
 
-std::mutex mutex;
-std::condition_variable changed;
-uint8_t latest[FRAME_BYTES] = {};
-int sendsLeft = 0;
+static std::mutex mutex;
+static std::condition_variable changed;
+static uint8_t latest[FRAME_BYTES] = {};
+static int sendsLeft = 0;
 
 #ifdef DEBUG
 // For scripts/tc002/screen.py, which shows what is on the display.
-constexpr const char* PICTURE_FILE = "/tmp/nsclock.frame";
+static const char* PICTURE_FILE = "/tmp/nsclock.frame";
 
-void savePicture(uint8_t frame[FRAME_BYTES]) {
+static void savePicture(uint8_t frame[FRAME_BYTES]) {
     static const int file = open(PICTURE_FILE, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
     if (pwrite(file, frame, FRAME_BYTES, 0) < 0) {
         DEBUG_PRINTLN("The picture of the display cannot be saved");
@@ -53,7 +52,7 @@ void setPin(int pin, const char* level) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
-void sendFrames() {
+static void sendFrames() {
     int spi = open("/dev/spidev0.0", O_RDWR | O_CLOEXEC);
     int pin = open(PIN, O_WRONLY | O_CLOEXEC);
     uint8_t mode = SPI_MODE_0;
@@ -88,7 +87,6 @@ void sendFrames() {
         std::this_thread::sleep_until(next);
     }
 }
-}  // namespace
 
 void LedPanel::setup() {
     if (!Files::exists(PIN)) {

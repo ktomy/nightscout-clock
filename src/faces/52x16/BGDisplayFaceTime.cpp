@@ -17,12 +17,15 @@ static int shownHour(tm time) {
     return time.tm_hour % 12;
 }
 
+namespace {
 // Two digits, each in a place of its own width, so that a 1 does not move the others.
 struct Digits {
     string text[2];
     int x[2];
     int end;
 };
+}  // namespace
+
 static Digits place(int number, bool leadingZero, int x, TextStyle style) {
     int cell = style.font->widthOf('0') + style.tracking;
     Digits digits;

@@ -7,9 +7,7 @@
 #include "utilities/Common.h"
 #include "utilities/Numbers.h"
 
-namespace {
-constexpr unsigned long RAINBOW_STEP_MS = 80;
-}
+static const unsigned long RAINBOW_STEP_MS = 80;
 
 // Old data shows still in the old-data color; fresh data is drawn by the animation frame.
 void BGDisplayFaceBigTextRainbow::showReadings(const GlucoseReadings& readings, bool dataIsOld) {

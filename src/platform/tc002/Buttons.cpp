@@ -13,12 +13,11 @@
 
 // The buttons and the knob are two of the system's input devices. The codes are the ones their driver
 // happens to use.
-namespace {
-int keys = -1;
-int knob = -1;
-int lastKnobValue = 0;
+static int keys = -1;
+static int knob = -1;
+static int lastKnobValue = 0;
 
-int openInput(const char* wanted) {
+static int openInput(const char* wanted) {
     DIR* directory = opendir("/dev/input");
     int found = -1;
     while (const dirent* entry = directory != nullptr ? readdir(directory) : nullptr) {
@@ -41,7 +40,6 @@ int openInput(const char* wanted) {
     }
     return found;
 }
-}  // namespace
 
 void Buttons::setup() {
     keys = openInput("gpio_keys");

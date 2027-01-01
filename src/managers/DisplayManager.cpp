@@ -23,7 +23,7 @@ DisplayManager_& DisplayManager_::getInstance() {
 }
 
 // Below this, the LEDs have too few steps to show half of a pixel (see Canvas::setSoftEdges).
-static constexpr int SOFT_EDGES_FROM_BRIGHTNESS = 12;
+static const int SOFT_EDGES_FROM_BRIGHTNESS = 12;
 
 // Initialize the global shared instance
 DisplayManager_& DisplayManager = DisplayManager.getInstance();
@@ -43,9 +43,8 @@ void DisplayManager_::setup() {
     setFont(currentFontType);
 }
 
-namespace {
 // The LEDs' brightness for a manual level, 0 to 10.
-int brightnessOf(int level) {
+static int brightnessOf(int level) {
     // make brightness grow logarithmically
     float t = std::clamp(level / 10.0f, 0.0f, 1.0f);
     float gamma = 2.2f;             // raise to 2.4–2.6 for darker lows
@@ -55,14 +54,13 @@ int brightnessOf(int level) {
 }
 
 // The highest level that is not brighter than this.
-int levelOf(int brightness) {
+static int levelOf(int brightness) {
     int level = 10;
     while (level > 0 && brightnessOf(level) > brightness) {
         level--;
     }
     return level;
 }
-}  // namespace
 
 void DisplayManager_::applySettings() {
     if (SettingsManager.settings.brightness_mode == BRIGHTNES_MODE::RED) {
@@ -575,7 +573,7 @@ void DisplayManager_::turnKnob(int steps) {
 
 // The schedule sets the brightness again at its next time, so there the knob is for now only.
 void DisplayManager_::saveKnobBrightness() {
-    constexpr uint32_t KNOB_RESTS_MS = 2000;
+    const uint32_t KNOB_RESTS_MS = 2000;
     if (!knobBrightnessUnsaved || System::millis() - knobTurnedAt < KNOB_RESTS_MS) {
         return;
     }

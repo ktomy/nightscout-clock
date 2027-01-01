@@ -426,10 +426,11 @@ void BGSourceLibreLinkUp::updateReadings(GlucoseReadings& readings) {
     // print 5 last readings if they exist in format: "SGV - minutes ago, trend, "
     if (readings.size() > 0) {
         string debugLog = "Received readings: ";
-        int count = 0;
-        for (auto it = readings.rbegin(); it != readings.rend() && count < 5; ++it, ++count) {
-            debugLog += " " + to_string(it->sgv) + " -" + to_string(it->getSecondsAgo() / 60) + "m " +
-                        toString(it->trend) + ", ";
+        // The newest first.
+        for (size_t count = 0; count < readings.size() && count < 5; count++) {
+            GlucoseReading reading = readings.at(readings.size() - 1 - count);
+            debugLog += " " + to_string(reading.sgv) + " -" + to_string(reading.getSecondsAgo() / 60) +
+                        "m " + toString(reading.trend) + ", ";
         }
 
         debugLog += "\n";

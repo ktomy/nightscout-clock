@@ -11,6 +11,26 @@
 
 static const unsigned long long NOW = 1800000000ULL;
 
+// An answer that has arrived whole.
+class TextStream : public ByteStream {
+public:
+    explicit TextStream(std::string text) : text(text) {}
+    size_t readBytes(char* buffer, size_t length) override {
+        size_t size = text.copy(buffer, length, position);
+        position += size;
+        return size;
+    }
+
+private:
+    std::string text;
+    size_t position = 0;
+};
+
+static bool readText(std::string text, unsigned long long nowEpoch, DeviceValues& values) {
+    TextStream input(text);
+    return readNightscoutProperties(input, nowEpoch, values);
+}
+
 static const char* FULL = R"({
  "iob":{"iob":2.064,"source":"Loop","mills":1799999900000},
  "cob":{"cob":29.53,"mills":1799999900000},
@@ -24,7 +44,7 @@ static const char* FULL = R"({
 
 static void readsEveryValue() {
     DeviceValues v;
-    assert(readNightscoutProperties(FULL, NOW, v));
+    assert(readText(FULL, NOW, v));
     assert(v.updatedEpoch == NOW);
     assert(std::fabs(v.iob - 2.064f) < 0.001f && std::fabs(v.cob - 29.53f) < 0.001f);
     assert(v.uploader.kind == BatteryKind::PERCENT && v.uploader.percent == 18);
@@ -39,8 +59,8 @@ static void readsEveryValue() {
 
 static void anEmptyAnswerClearsTheValues() {
     DeviceValues v;
-    assert(readNightscoutProperties(FULL, NOW, v));
-    assert(readNightscoutProperties("{}", NOW + 300, v));
+    assert(readText(FULL, NOW, v));
+    assert(readText("{}", NOW + 300, v));
     assert(std::isnan(v.iob) && std::isnan(v.cob) && !v.sensor.known && !v.cannula.known);
     assert(v.uploader.kind == BatteryKind::NONE && v.pump.kind == BatteryKind::NONE);
     assert(v.updatedEpoch == NOW + 300);
@@ -48,7 +68,7 @@ static void anEmptyAnswerClearsTheValues() {
 
 static void missingPartsLeaveTheOthers() {
     DeviceValues v;
-    assert(readNightscoutProperties(
+    assert(readText(
         R"({"iob":{"iob":1.5},"cob":{"cob":null},"upbat":{"display":"?%","devices":{}},)"
         R"("pump":{"data":{"battery":{"value":1.36,"unit":"volts","level":-3}}},)"
         R"("sage":{"Sensor Start":{"found":false},"min":"Sensor Start"}})",
@@ -59,7 +79,7 @@ static void missingPartsLeaveTheOthers() {
 
 static void aSensorChangeIsUsedWhenItIsTheLatest() {
     DeviceValues v;
-    assert(readNightscoutProperties(
+    assert(readText(
         R"({"sage":{"Sensor Start":{"found":true,"treatmentDate":1000000,"level":2},)"
         R"("Sensor Change":{"found":true,"treatmentDate":2000000,"level":0},"min":"Sensor Change"}})",
         NOW, v));
@@ -68,16 +88,16 @@ static void aSensorChangeIsUsedWhenItIsTheLatest() {
 
 static void anUnreadableAnswerKeepsTheValues() {
     DeviceValues v;
-    assert(readNightscoutProperties(FULL, NOW, v));
-    assert(!readNightscoutProperties("<!DOCTYPE html><html></html>", NOW + 300, v));
-    assert(!readNightscoutProperties(std::string(FULL).substr(0, 300), NOW + 300, v));
+    assert(readText(FULL, NOW, v));
+    assert(!readText("<!DOCTYPE html><html></html>", NOW + 300, v));
+    assert(!readText(std::string(FULL).substr(0, 300), NOW + 300, v));
     assert(v.updatedEpoch == NOW && v.sensor.known);
 }
 
 static void deeplyNestedPredictionsAreSkipped() {
     std::string deep = std::string(14, '[') + "1" + std::string(14, ']');
     DeviceValues v;
-    assert(readNightscoutProperties(
+    assert(readText(
         R"({"pump":{"openaps":{"suggested":)" + deep +
             R"(},"data":{"battery":{"value":50,"unit":"percent","level":-3}}}})",
         NOW, v));

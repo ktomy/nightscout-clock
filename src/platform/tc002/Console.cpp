@@ -5,14 +5,12 @@
 
 // The TC002's USB port is not a serial port, so the debug log goes to a file in memory:
 // adb shell cat /tmp/nsclock.log
-namespace {
-constexpr const char* LOG = "/tmp/nsclock.log";
-constexpr const char* OLD_LOG = "/tmp/nsclock.old.log";
-constexpr long MAX_SIZE = 256 * 1024;
+static const char* LOG = "/tmp/nsclock.log";
+static const char* OLD_LOG = "/tmp/nsclock.old.log";
+static const long MAX_SIZE = 256 * 1024;
 
-std::mutex mutex;
-FILE* file = nullptr;
-}  // namespace
+static std::mutex mutex;
+static FILE* file = nullptr;
 
 void Console::write(const char* text, size_t length) {
     std::lock_guard<std::mutex> lock(mutex);

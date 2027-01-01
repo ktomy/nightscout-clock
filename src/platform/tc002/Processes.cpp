@@ -11,15 +11,14 @@
 #include "platform/tc002/Files.h"
 #include "utilities/Common.h"
 
-namespace {
 // The system's properties are in memory shared through a file that every program inherits; its number is
 // at the start of this variable. setprop does not work without it.
-int propertyFile() {
+static int propertyFile() {
     const char* workspace = getenv("ANDROID_PROPERTY_WORKSPACE");
     return workspace != nullptr ? atoi(workspace) : -1;
 }
 
-pid_t launch(vector<string> command, string log) {
+static pid_t launch(vector<string> command, string log) {
     vector<char*> arguments;
     for (string argument : command) {
         arguments.push_back(const_cast<char*>(argument.c_str()));
@@ -48,7 +47,7 @@ pid_t launch(vector<string> command, string log) {
 }
 
 // The programs running with this name.
-vector<pid_t> processesNamed(string name) {
+static vector<pid_t> processesNamed(string name) {
     vector<pid_t> found;
     DIR* processes = opendir("/proc");
     if (processes == nullptr) {
@@ -65,7 +64,6 @@ vector<pid_t> processesNamed(string name) {
     closedir(processes);
     return found;
 }
-}  // namespace
 
 bool Processes::run(vector<string> command) {
     pid_t child = launch(command, "/dev/null");

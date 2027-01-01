@@ -28,34 +28,33 @@
 // The WiFi chip's driver, wpa_supplicant for joining networks, and hostapd and dnsmasq for the setup
 // network are part of the clock's system. This starts them, tells them what to do, and gets the clock's
 // address.
-namespace {
-constexpr const char* STATION = "wlan0";
-constexpr const char* SETUP = "p2p0";  // The chip's second interface.
-constexpr const char* POWER = "/sys/devices/soc0/soc/soc:netRF/state_wifi";
-constexpr const char* DRIVERS[] = {
+static const char* STATION = "wlan0";
+static const char* SETUP = "p2p0";  // The chip's second interface.
+static const char* POWER = "/sys/devices/soc0/soc/soc:netRF/state_wifi";
+static const char* DRIVERS[] = {
     "/lib/modules/4.9.84/aic8800_bsp.ko", "/lib/modules/4.9.84/aic8800_fdrv.ko"};
-constexpr const char* SUPPLICANT_SOCKET = "/dev/socket/wlan0";
+static const char* SUPPLICANT_SOCKET = "/dev/socket/wlan0";
 // What the clock was told to join, in memory, so that it stays there when only the firmware restarts.
-constexpr const char* JOINED_FILE = "/tmp/nsclock-joined";
+static const char* JOINED_FILE = "/tmp/nsclock-joined";
 
 // Guards all of these. Nothing waits for the network while holding it, only for the adapter's start.
-std::mutex mutex;
-Supplicant supplicant;
-string hostname;
-vector<string> joinCommands;  // For the network that was joined last.
-bool setupNetworkOpen = false;
-bool associated = false;
-uint32_t association = 0;  // Goes up with every network and access point that the station joins.
-bool hasAddress = false;
-Dhcp::Lease lease;
-string currentSsid;
-uint8_t currentBssid[6] = {};
-int currentRssi = 0;
-Wifi::ScanState scan = Wifi::ScanState::NONE;
-uint32_t scanStartedMs = 0;
-vector<Wifi::Network> scanned;
+static std::mutex mutex;
+static Supplicant supplicant;
+static string hostname;
+static vector<string> joinCommands;  // For the network that was joined last.
+static bool setupNetworkOpen = false;
+static bool associated = false;
+static uint32_t association = 0;  // Goes up with every network and access point that the station joins.
+static bool hasAddress = false;
+static Dhcp::Lease lease;
+static string currentSsid;
+static uint8_t currentBssid[6] = {};
+static int currentRssi = 0;
+static Wifi::ScanState scan = Wifi::ScanState::NONE;
+static uint32_t scanStartedMs = 0;
+static vector<Wifi::Network> scanned;
 
-bool waitFor(uint32_t ms, bool condition()) {
+static bool waitFor(uint32_t ms, bool condition()) {
     uint32_t start = System::millis();
     while (!condition()) {
         if (System::millis() - start > ms) {
@@ -66,9 +65,9 @@ bool waitFor(uint32_t ms, bool condition()) {
     return true;
 }
 
-bool hasStation() { return Interfaces::hasInterface(STATION); }
+static bool hasStation() { return Interfaces::hasInterface(STATION); }
 
-bool startAdapter() {
+static bool startAdapter() {
     if (!Interfaces::hasInterface(STATION)) {
         Files::tell(POWER, "on");
         for (const char* driver : DRIVERS) {
@@ -83,11 +82,11 @@ bool startAdapter() {
 }
 
 // With the mutex held, like everything here that uses the supplicant.
-bool connectToSupplicant() { return supplicant.connect(SUPPLICANT_SOCKET); }
+static bool connectToSupplicant() { return supplicant.connect(SUPPLICANT_SOCKET); }
 
-bool supplicantEnded() { return !Processes::isRunning("wpa_supplicant"); }
+static bool supplicantEnded() { return !Processes::isRunning("wpa_supplicant"); }
 
-bool startSupplicant() {
+static bool startSupplicant() {
     if (supplicant.isConnected() && supplicant.ask("PING") == "PONG\n") {
         return true;
     }
@@ -109,7 +108,7 @@ bool startSupplicant() {
     return true;
 }
 
-void forgetAddress() {
+static void forgetAddress() {
     hasAddress = false;
     lease = {};
     Interfaces::setAddress(STATION, in_addr{}, in_addr{});
@@ -117,7 +116,7 @@ void forgetAddress() {
 
 // Ends every connection and restarts the WiFi chip. It has one radio: while the station is in a network,
 // even one that it is leaving, the setup network cannot open on another channel.
-void switchAdapterOff() {
+static void switchAdapterOff() {
     supplicant.disconnect();
     Processes::setProperty("ctl.stop", "wpa_supplicant");
     waitFor(3000, supplicantEnded);
@@ -133,7 +132,7 @@ void switchAdapterOff() {
     System::delay(500);
 }
 
-void applyJoin() {
+static void applyJoin() {
     supplicant.tell("DISCONNECT");
     supplicant.tell("REMOVE_NETWORK all");
     supplicant.ask("ADD_NETWORK");
@@ -147,9 +146,9 @@ void applyJoin() {
 }
 
 // A value in quotes, which end at the last one, so that it can have quotes itself.
-string quoted(string text) { return "\"" + text + "\""; }
+static string quoted(string text) { return "\"" + text + "\""; }
 
-void joinWith(string ssid, vector<string> settings) {
+static void joinWith(string ssid, vector<string> settings) {
     std::lock_guard<std::mutex> lock(mutex);
     joinCommands = {"SET_NETWORK 0 ssid " + Supplicant::hex(ssid), "SET_NETWORK 0 scan_ssid 1"};
     for (string setting : settings) {
@@ -174,7 +173,7 @@ void joinWith(string ssid, vector<string> settings) {
 }
 
 // Asks wpa_supplicant how it is, with the mutex held.
-void updateStation() {
+static void updateStation() {
     string status = supplicant.ask("STATUS");
     if (status.empty()) {
         associated = false;
@@ -202,7 +201,7 @@ void updateStation() {
     }
 }
 
-void updateScan() {
+static void updateScan() {
     if (scan != Wifi::ScanState::RUNNING) {
         return;
     }
@@ -217,7 +216,7 @@ void updateScan() {
     scan = Wifi::ScanState::DONE;
 }
 
-void takeLease(const Dhcp::Lease& found) {
+static void takeLease(const Dhcp::Lease& found) {
     lease = found;
     bool ok = Interfaces::setAddress(STATION, lease.address, lease.netmask);
     if (lease.router.s_addr != 0) {
@@ -233,7 +232,7 @@ void takeLease(const Dhcp::Lease& found) {
 }
 
 // Keeps the station's state, its address and the scan up to date.
-void keepStation() {
+static void keepStation() {
     uint32_t addressFor = 0;  // The association that the address belongs to.
     uint32_t leasedMs = 0;
     uint32_t askedMs = 0;
@@ -284,20 +283,20 @@ void keepStation() {
     }
 }
 
-void startKeepingStation() { std::thread(keepStation).detach(); }
+static void startKeepingStation() { std::thread(keepStation).detach(); }
 
-void startThread() {
+static void startThread() {
     static std::once_flag once;
     std::call_once(once, startKeepingStation);
 }
 
-std::mutex internetMutex;
-std::condition_variable internetCheckWanted;
-bool checkWanted = false;
-std::atomic<bool> internetReachable{false};
-std::atomic<uint32_t> lastInternetCheckMs{0};
+static std::mutex internetMutex;
+static std::condition_variable internetCheckWanted;
+static bool checkWanted = false;
+static std::atomic<bool> internetReachable{false};
+static std::atomic<uint32_t> lastInternetCheckMs{0};
 
-bool canReachInternet() {
+static bool canReachInternet() {
     if (!Wifi::isConnected()) {
         return false;
     }
@@ -313,7 +312,7 @@ bool canReachInternet() {
     return answered && (strstr(answer, "204") != nullptr || strstr(answer, "200") != nullptr);
 }
 
-void checkInternet() {
+static void checkInternet() {
     while (true) {
         {
             std::unique_lock<std::mutex> lock(internetMutex);
@@ -325,10 +324,9 @@ void checkInternet() {
         internetReachable = canReachInternet();
     }
 }
-void startCheckingInternet() { std::thread(checkInternet).detach(); }
+static void startCheckingInternet() { std::thread(checkInternet).detach(); }
 
-bool scanEnded() { return Wifi::scanState() != Wifi::ScanState::RUNNING; }
-}  // namespace
+static bool scanEnded() { return Wifi::scanState() != Wifi::ScanState::RUNNING; }
 
 bool Wifi::isManagedBySystem() { return false; }
 
@@ -440,7 +438,7 @@ void Wifi::startSetupNetwork(string ssid, string password, string address, strin
     if (!password.empty()) {
         config += "wpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=" + password + "\n";
     }
-    constexpr const char* CONFIG = "/tmp/nsclock-hostapd.conf";
+    const char* CONFIG = "/tmp/nsclock-hostapd.conf";
     Files::write(CONFIG, config);
     Processes::start({"/bin/hostapd", CONFIG}, "/tmp/nsclock-hostapd.log");
     System::delay(1000);

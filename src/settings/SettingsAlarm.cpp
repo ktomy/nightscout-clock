@@ -4,9 +4,8 @@
 #include "settings/SettingsTime.h"
 #include "utilities/Common.h"
 
-namespace {
 // Days use tm_wday numbering: "12345" means Monday to Friday.
-bool parseAlertWindowDays(string value, AlertWindow& window) {
+static bool parseAlertWindowDays(string value, AlertWindow& window) {
     if (value.length() == 0 || value.length() > 7) {
         return false;
     }
@@ -26,7 +25,7 @@ bool parseAlertWindowDays(string value, AlertWindow& window) {
     return true;
 }
 
-string alertWindowDaysAsString(AlertWindow window) {
+static string alertWindowDaysAsString(AlertWindow window) {
     string value = "";
     for (int day = 0; day < 7; day++) {
         if (window.days[day]) {
@@ -35,8 +34,6 @@ string alertWindowDaysAsString(AlertWindow window) {
     }
     return value;
 }
-
-}  // namespace
 
 vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
     vector<AlertWindow> windows;

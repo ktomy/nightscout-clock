@@ -17,11 +17,10 @@ WifiManager_& WifiManager_::getInstance() {
 // Initialize the global shared instance
 WifiManager_& WifiManager = WifiManager.getInstance();
 
-namespace {
 // Scan results older than this are discarded instead of being returned to the page
-constexpr uint32_t SCAN_RESULTS_TTL_MS = 30 * 1000;
+static const uint32_t SCAN_RESULTS_TTL_MS = 30 * 1000;
 
-bool waitUntilConnected() {
+static bool waitUntilConnected() {
     uint32_t startTime = System::millis();
     while (!Wifi::isConnected()) {
         System::delay(300);
@@ -32,7 +31,7 @@ bool waitUntilConnected() {
     return true;
 }
 
-bool tryConnectToWiFi(string wifi_type, string ssid, string username, string password) {
+static bool tryConnectToWiFi(string wifi_type, string ssid, string username, string password) {
     if (ssid == "") {
         DEBUG_PRINTLN("SSID is empty, cannot connect to WiFi");
         return false;
@@ -61,7 +60,6 @@ bool tryConnectToWiFi(string wifi_type, string ssid, string username, string pas
 
     return waitUntilConnected();
 }
-}  // namespace
 
 void WifiManager_::setup() {
     string hostname = getHostname();
