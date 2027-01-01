@@ -55,10 +55,12 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = false;
     faceCycleTimerStarted = false;
 
-    vector<string> activeIds = SettingsManager.settings.active_faces;
     for (int index = 0; static_cast<size_t>(index) < faces.size(); index++) {
-        if (std::find(activeIds.begin(), activeIds.end(), faces[index].id) != activeIds.end()) {
-            activeFaces.push_back(index);
+        for (string id : SettingsManager.settings.active_faces) {
+            if (id == faces[index].id) {
+                activeFaces.push_back(index);
+                break;
+            }
         }
     }
 
@@ -78,8 +80,16 @@ void BGDisplayManager_::configureActiveFaces() {
 
 const vector<RegisteredClockFace>& BGDisplayManager_::getFaces() { return faces; }
 
-bool BGDisplayManager_::isFaceActive(int index) {
-    return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
+bool BGDisplayManager_::isFaceActive(int index) { return placeAmongActive(index) >= 0; }
+
+// Where the face is among the active ones, or -1.
+int BGDisplayManager_::placeAmongActive(int index) {
+    for (size_t place = 0; place < activeFaces.size(); place++) {
+        if (activeFaces[place] == index) {
+            return static_cast<int>(place);
+        }
+    }
+    return -1;
 }
 
 string BGDisplayManager_::getCurrentFaceId() { return faces[currentFaceIndex].id; }
@@ -143,14 +153,12 @@ void BGDisplayManager_::showNextFace() {
         return;
     }
 
-    auto current = std::find(activeFaces.begin(), activeFaces.end(), currentFaceIndex);
-    if (current == activeFaces.end()) {
+    int current = placeAmongActive(currentFaceIndex);
+    if (current < 0 || current + 1 == static_cast<int>(activeFaces.size())) {
         setFaceByIndex(activeFaces.front());
-        return;
+    } else {
+        setFaceByIndex(activeFaces[current + 1]);
     }
-
-    current++;
-    setFaceByIndex(current == activeFaces.end() ? activeFaces.front() : *current);
 }
 
 void BGDisplayManager_::showPreviousFace() {
@@ -158,11 +166,11 @@ void BGDisplayManager_::showPreviousFace() {
         return;
     }
 
-    auto current = std::find(activeFaces.begin(), activeFaces.end(), currentFaceIndex);
-    if (current == activeFaces.end() || current == activeFaces.begin()) {
+    int current = placeAmongActive(currentFaceIndex);
+    if (current <= 0) {
         setFaceByIndex(activeFaces.back());
     } else {
-        setFaceByIndex(*--current);
+        setFaceByIndex(activeFaces[current - 1]);
     }
 }
 

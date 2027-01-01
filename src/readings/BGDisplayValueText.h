@@ -1,7 +1,8 @@
 #ifndef BGDisplayValueText_h
 #define BGDisplayValueText_h
 
-#include <cmath>
+#include <math.h>
+
 #include <cstdint>
 #include <cstdio>
 
@@ -13,7 +14,7 @@
 // would turn -2.5 into -3 where Nightscout shows -2. All maths uses double, as JavaScript does.
 
 // A mg/dL value in mmol/L, rounded to one decimal place.
-inline double toMmol(double mgdl) { return std::floor(mgdl / MGDL_PER_MMOL * 10 + 0.5) / 10; }
+inline double toMmol(double mgdl) { return floor(mgdl / MGDL_PER_MMOL * 10 + 0.5) / 10; }
 
 // A reading's sgv is always raw mg/dL. This value is local to display code: whole mg/dL, or tenths
 // of a mmol/L, so readings can be compared the way they are shown. For example, 193 is 107 in mmol/L.
@@ -21,7 +22,7 @@ inline int toDisplayTenths(int sgv, bool mmol) {
     if (!mmol) {
         return sgv;
     }
-    return (int)std::floor(sgv / MGDL_PER_MMOL * 10 + 0.5);
+    return (int)floor(sgv / MGDL_PER_MMOL * 10 + 0.5);
 }
 
 // The on-screen text of a toDisplayTenths() value.
@@ -66,7 +67,7 @@ inline bool isSurpriseReading(int sgv, bool mmol) {
 // A rounded delta with its sign: +5 and -12 in mg/dL, +0.2 and -1.0 in mmol/L. Zero is never -0.
 inline string formatDelta(double delta, bool mmol) {
     char value[16];
-    snprintf(value, sizeof(value), mmol ? "%.1f" : "%.0f", std::fabs(delta));
+    snprintf(value, sizeof(value), mmol ? "%.1f" : "%.0f", fabs(delta));
     return string(delta < 0 ? "-" : "+") + value;
 }
 

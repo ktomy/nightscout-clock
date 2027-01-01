@@ -1,7 +1,8 @@
 #ifndef DeviceValues_h
 #define DeviceValues_h
 
-#include <cmath>
+#include <math.h>
+
 #include <cstdint>
 #include <cstdio>
 
@@ -69,34 +70,32 @@ inline string ageText(DeviceAge age, unsigned long long nowEpoch) {
     unsigned days = hours / 24;
     char text[16];
     if (days == 0) {
-        std::snprintf(text, sizeof(text), "%uh", hours);
+        snprintf(text, sizeof(text), "%uh", hours);
     } else if (days < 10) {
-        std::snprintf(text, sizeof(text), "%ud%uh", days, hours % 24);
+        snprintf(text, sizeof(text), "%ud%uh", days, hours % 24);
     } else {
-        std::snprintf(text, sizeof(text), "%ud", days);
+        snprintf(text, sizeof(text), "%ud", days);
     }
     return text;
 }
 
 // Units with one decimal, or none from 10 units up, which leaves room for three-digit carbs.
 inline string iobText(float iob) {
-    if (std::isnan(iob)) {
+    if (isnan(iob)) {
         return MISSING_VALUE_TEXT;
     }
-    long tenths = std::lround(iob * 10);
+    long tenths = lround(iob * 10);
     if (tenths >= 100 || tenths <= -100) {
-        return to_string(std::lround(iob));
+        return to_string(lround(iob));
     }
     char text[8];
     long size = tenths < 0 ? -tenths : tenths;
-    std::snprintf(text, sizeof(text), "%s%ld.%ld", tenths < 0 ? "-" : "", size / 10, size % 10);
+    snprintf(text, sizeof(text), "%s%ld.%ld", tenths < 0 ? "-" : "", size / 10, size % 10);
     return text;
 }
 
 // Whole grams.
-inline string cobText(float cob) {
-    return std::isnan(cob) ? MISSING_VALUE_TEXT : to_string(std::lround(cob));
-}
+inline string cobText(float cob) { return isnan(cob) ? MISSING_VALUE_TEXT : to_string(lround(cob)); }
 
 // How many of `width` pixels of the battery bar are lit: none without a battery, and at least one with
 // it. A battery in volts lights them all, so only their color tells its state.

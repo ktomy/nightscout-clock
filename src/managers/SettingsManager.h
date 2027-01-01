@@ -3,8 +3,6 @@
 
 #include <ArduinoJson.h>
 
-#include <memory>
-
 #include "enums.h"
 #include "settings/Settings.h"
 #include "utilities/Common.h"
@@ -12,8 +10,8 @@
 class SettingsManager_ {
 private:
     SettingsManager_() = default;
-    // The settings as saved, laid over the factory ones; null when they cannot be read.
-    std::unique_ptr<JsonDocument> readConfigJsonFile();
+    // The settings as saved, laid over the factory ones; false when they cannot be read.
+    bool readConfigJsonFile(JsonDocument& doc);
 
 public:
     static SettingsManager_& getInstance();

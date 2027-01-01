@@ -202,7 +202,7 @@ test("the page, the firmware and the API offer the same repeat intervals", () =>
     assert.deepEqual([...validator.matchAll(/case (\d+):/g)].map(m => Number(m[1])), OFFERED_REPEATS)
     for (const t of ALERTS) {
         assert.match(read("openapi.yaml"), new RegExp(`alarm_${t}_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
-        assert.match(read("src/managers/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(\\(\\*doc\\)\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
+        assert.match(read("src/managers/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(doc\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
     }
     const config = validConfig(allAlertsOn)
     for (const seconds of OFFERED_REPEATS) {
@@ -409,9 +409,9 @@ test("a settings file takes the no-data alert's offered times and keeps the cloc
 test("the firmware reads the no-data alert's settings", () => {
     const manager = read("src/managers/SettingsManager.cpp")
     for (const key of ["enabled", "minutes", "snooze_interval", "repeat_interval_seconds", "melody"]) {
-        assert.match(manager, new RegExp(`\\(\\*doc\\)\\["alarm_no_data_${key}"\\]`))
+        assert.match(manager, new RegExp(`doc\\["alarm_no_data_${key}"\\]`))
     }
-    assert.match(manager, /readAlertWindows\(\(\*doc\)\["alarm_no_data_alert_windows"\]\)/)
+    assert.match(manager, /readAlertWindows\(doc\["alarm_no_data_alert_windows"\]\)/)
     assert.match(read("openapi.yaml"), new RegExp(`alarm_no_data_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
 })
 

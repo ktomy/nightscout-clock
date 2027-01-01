@@ -33,7 +33,7 @@ static int bandOf(char cell) {
     if (cell >= '0' && cell <= '5') {
         return cell - '0';
     }
-    const char* tip = cell == '\0' ? nullptr : std::strchr(TIPS, cell);
+    const char* tip = cell == '\0' ? nullptr : strchr(TIPS, cell);
     return tip != nullptr ? static_cast<int>(tip - TIPS) : -1;
 }
 

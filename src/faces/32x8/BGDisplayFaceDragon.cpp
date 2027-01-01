@@ -1,7 +1,8 @@
 #include "faces/32x8/BGDisplayFaceDragon.h"
 
+#include <math.h>
+
 #include <algorithm>
-#include <cmath>
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
@@ -83,7 +84,7 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) {
             // Layers 0-2 are the flame from the core out and 3 is a tip; some pixels flicker a layer
             // hotter or cooler, and a pixel cooler than a tip goes out.
             int layer = cell == 't' ? 3 : ((cell - '0' - roll) % 3 + 3) % 3;
-            float flicker = std::sin(phase - col * 0.9f + row * 1.3f);
+            float flicker = sin(phase - col * 0.9f + row * 1.3f);
             if (flicker > 0.7f) {
                 layer = max(0, layer - 1);
             } else if (flicker < -0.7f) {
@@ -95,7 +96,7 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) {
 
             int drawRow = row;
             if (layer == 3) {
-                float bob = std::sin(phase - col * 0.8f - row);
+                float bob = sin(phase - col * 0.8f - row);
                 int shift = bob > 0.5f ? -1 : bob < -0.5f ? 1 : 0;
                 drawRow = min(SPRITE_HEIGHT - 1, max(0, row + shift));
             }

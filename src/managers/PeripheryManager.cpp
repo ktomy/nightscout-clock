@@ -1,7 +1,8 @@
 #include "managers/PeripheryManager.h"
 
+#include <math.h>
+
 #include <algorithm>
-#include <cmath>
 
 #include "globals.h"
 #include "managers/BGAlarmManager.h"

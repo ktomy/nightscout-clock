@@ -70,7 +70,7 @@ public:
 
     // Glucose is in the range of `alarm`, which has `timing`. Returns true when its sound should play
     // now. With mayStart false, as on a face that keeps new alerts quiet, no alert starts.
-    bool update(int alarm, const BGAlarmTiming& timing, unsigned long now, bool mayStart) {
+    bool update(int alarm, BGAlarmTiming timing, unsigned long now, bool mayStart) {
         // Glucose moved into another alert's range: the sounding alert's snooze and repeat time end,
         // and the new alert starts fresh with its own.
         if (sounding && alarm != soundingAlarm) {

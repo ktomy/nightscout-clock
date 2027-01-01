@@ -1,7 +1,8 @@
 #include "faces/52x16/BGDisplayFaceGraph.h"
 
+#include <math.h>
+
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 
 #include "fonts/PixelFonts.h"
@@ -46,7 +47,8 @@ static float depthOf(float value, GlucoseBands bands) {
 }
 
 static int rowOf(float value, GlucoseBands bands, int height) {
-    return std::clamp(static_cast<int>(depthOf(value, bands) * height), 0, height - 1);
+    int row = static_cast<int>(depthOf(value, bands) * height);
+    return min(max(row, 0), height - 1);
 }
 
 // The glucose at a time between two readings; below zero where there is none.
@@ -109,9 +111,9 @@ void BGDisplayFaceGraph::drawGraph(
             continue;
         }
         int row = rowOf(value, bands, height);
-        uint16_t color = getBandColor(bands.level(static_cast<int>(std::lround(value))));
+        uint16_t color = getBandColor(bands.level(static_cast<int>(lround(value))));
         int from = row;
-        if (previous >= 0 && std::abs(row - previous) > 1) {
+        if (previous >= 0 && abs(row - previous) > 1) {
             from = row > previous ? previous + 1 + (row - previous) / 2
                                   : previous - 1 - (previous - row) / 2;
             // The previous column's half.

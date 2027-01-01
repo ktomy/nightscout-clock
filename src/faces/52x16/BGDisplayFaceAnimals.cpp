@@ -1,7 +1,8 @@
 #include "faces/52x16/BGDisplayFaceAnimals.h"
 
+#include <math.h>
+
 #include <algorithm>
-#include <cmath>
 
 #include "faces/52x16/Sprites.h"
 #include "fonts/PixelFonts.h"
@@ -16,7 +17,7 @@ static const float PI = 3.14159265f;
 static uint16_t mixChannel(uint16_t from, uint16_t to, float share, int shift, int mask) {
     int a = from >> shift & mask;
     int b = to >> shift & mask;
-    return static_cast<uint16_t>(static_cast<int>(std::lround(a + (b - a) * share)) << shift);
+    return static_cast<uint16_t>(static_cast<int>(lround(a + (b - a) * share)) << shift);
 }
 
 // Between two colors; `share` of the second one, 0 to 1.
@@ -34,9 +35,9 @@ static bool showsShades() {
 
 // A place in an endless row of colors that runs through them in turn and comes around.
 static uint16_t colorAlong(const uint16_t* colors, int count, float position) {
-    position = std::fmod(std::fmod(position, count) + count, count);
+    position = fmod(fmod(position, count) + count, count);
     int index = static_cast<int>(position) % count;
-    float share = position - std::floor(position);
+    float share = position - floor(position);
     if (!showsShades()) {
         return colors[share < 0.5f ? index : (index + 1) % count];
     }
@@ -81,7 +82,9 @@ uint16_t BGDisplayFaceUnicorn::maneColor(
     // The colors in the order they follow each other.
     uint16_t colors[6];
     if (level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID) {
-        std::copy(std::begin(IN_RANGE_COLORS), std::end(IN_RANGE_COLORS), colors);
+        for (int i = 0; i < 6; i++) {
+            colors[i] = IN_RANGE_COLORS[i];
+        }
     } else {
         // Shades of the range's color, so the mane keeps its strands; near urgent that color comes in.
         uint16_t color = getBandColor(level);
@@ -104,7 +107,7 @@ uint16_t BGDisplayFaceUnicorn::maneColor(
             return colorAlong(colors, 6, (static_cast<float>(column) - step) / 4 + band * 0.5f);
         case MANE_FLOW::RUN: {
             // The strands keep their colors while a light runs along each, at its own times.
-            float place = std::fmod(step * (0.8f + 0.1f * (band * 2 % 3)) + band * 11, 30.0f);
+            float place = fmod(step * (0.8f + 0.1f * (band * 2 % 3)) + band * 11, 30.0f);
             float distance = static_cast<float>(column) - 8 - place;
             float light = distance > 0 ? 1 - distance : 1 + distance / 5;  // with a tail behind it
             return light > 0 ? mix(colors[band], lighten(colors[band]), light * 0.8f) : colors[band];
@@ -193,18 +196,19 @@ void BGDisplayFaceDragon::drawFlame(GlucoseReading reading, unsigned long frame)
     for (int column = MOUTH_X; column < PICTURE_WIDTH; column++) {
         float along = (static_cast<float>(column - MOUTH_X) + 0.5f) / LENGTH;
         // It opens from the mouth, and its end licks up and down.
-        float axis = AXIS + std::sin(phase - along * 4) * 1.3f * along;
-        float length = 1 - along * (0.86f + 0.14f * std::sin(phase * 2 + 1));
+        float axis = AXIS + sin(phase - along * 4) * 1.3f * along;
+        float length = 1 - along * (0.86f + 0.14f * sin(phase * 2 + 1));
         float half = (0.7f + 4.6f * along) * min(1.0f, 2.2f * length);
         for (int row = 0; row < MATRIX_HEIGHT; row++) {
-            float off = std::fabs(static_cast<float>(row) + 0.5f - axis);
+            float off = fabs(static_cast<float>(row) + 0.5f - axis);
             // A pixel is lit when the fire covers most of it.
             if (half - off + 0.5f < 0.5f) {
                 continue;
             }
-            float flicker = 0.5f * std::sin(phase - column * 0.9f + row * 1.3f);
+            float flicker = 0.5f * sin(phase - column * 0.9f + row * 1.3f);
             // 0 is the hot core, and 3 the edge and the end.
-            float heat = std::clamp(2.4f * off / max(half, 0.5f) + 1.6f * along + flicker, 0.0f, 3.0f);
+            float heat = 2.4f * off / max(half, 0.5f) + 1.6f * along + flicker;
+            heat = min(max(heat, 0.0f), 3.0f);
             uint16_t color = inRange
                                  ? colorAlong(IN_RANGE_COLORS, 6, heat)
                                  : getMotionColor(level, quarter, (PICTURE_WIDTH - column) / 2, frame);
@@ -384,10 +388,10 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
     int rainbowX = x - RAINBOW_LENGTH + 4;
     for (int column = max(0, rainbowX); column < min(MATRIX_WIDTH, x + 4); column++) {
         // The whole rainbow waves.
-        float top = 2.0f + 0.9f * std::sin((column + trot * 2) * 0.8f);
+        float top = 2.0f + 0.9f * sin((column + trot * 2) * 0.8f);
         for (int row = 0; row < MATRIX_HEIGHT; row++) {
             float place = (static_cast<float>(row) + 0.5f - top) / 2;
-            int band = static_cast<int>(std::floor(place));
+            int band = static_cast<int>(floor(place));
             if (place >= 0 && band < 6) {
                 DisplayManager.blendPixel(column, row, RAINBOW[band], 15);
             }

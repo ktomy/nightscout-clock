@@ -1,7 +1,8 @@
 #ifndef GLUCOSEDELTA_H
 #define GLUCOSEDELTA_H
 
-#include <cmath>
+#include <math.h>
+
 #include <cstdint>
 
 #include "readings/BGDisplayValueText.h"
@@ -88,8 +89,8 @@ inline DeltaResult calculateDelta(const GlucoseReadings& readings, int64_t nowEp
 
     return {
         true,
-        std::floor(recentMean - mean5MinsAgo + 0.5),
-        std::floor((toMmol(recentMean) - toMmol(mean5MinsAgo)) * 10 + 0.5) / 10,
+        floor(recentMean - mean5MinsAgo + 0.5),
+        floor((toMmol(recentMean) - toMmol(mean5MinsAgo)) * 10 + 0.5) / 10,
         interpolated,
     };
 }
@@ -102,7 +103,7 @@ inline string formatDiff(const GlucoseReadings& readings, bool mmol, int64_t now
         return "?";
     }
     double value = mmol ? delta.mmol : delta.mgdl;
-    if (std::fabs(value) >= (mmol ? 10.0 : 100.0)) {
+    if (fabs(value) >= (mmol ? 10.0 : 100.0)) {
         return "?";
     }
     return formatDelta(value, mmol);

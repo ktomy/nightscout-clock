@@ -22,7 +22,11 @@ static Rgb expand(uint16_t color) {
     return {GAMMA_5[color >> 11], GAMMA_6[(color >> 5) & 0x3F], GAMMA_5[color & 0x1F]};
 }
 
-void Canvas::clear() { std::fill(std::begin(frame), std::end(frame), Rgb{0, 0, 0}); }
+void Canvas::clear() {
+    for (int i = 0; i < MATRIX_WIDTH * MATRIX_HEIGHT; i++) {
+        frame[i] = {0, 0, 0};
+    }
+}
 
 void Canvas::drawPixel(int x, int y, uint16_t color) {
     if (x >= 0 && y >= 0 && x < MATRIX_WIDTH && y < MATRIX_HEIGHT) {

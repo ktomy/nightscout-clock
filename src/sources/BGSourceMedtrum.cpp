@@ -2,9 +2,9 @@
 #include "sources/BGSourceMedtrum.h"
 
 #include <ArduinoJson.h>
+#include <math.h>
 
 #include <algorithm>
-#include <cmath>
 
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
@@ -183,7 +183,7 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(string& username, bool& ok) {
         doc["monitorlist"][0]["sensor_status"]["updateTime"].as<unsigned long long>();
     int glucosemgdl;
     if (glucose < 30.0) {
-        glucosemgdl = (int)std::floor(glucose * MGDL_PER_MMOL + 0.5);
+        glucosemgdl = (int)floor(glucose * MGDL_PER_MMOL + 0.5);
     } else {
         glucosemgdl = int(glucose);
     }
@@ -240,7 +240,7 @@ list<GlucoseReading> BGSourceMedtrum::getHistory(string username, time_t from, t
         double g = entry[3].as<double>();
         int mgdl;
         if (g < 30.0)
-            mgdl = (int)std::floor(g * MGDL_PER_MMOL + 0.5);
+            mgdl = (int)floor(g * MGDL_PER_MMOL + 0.5);
         else
             mgdl = int(g);
         GlucoseReading r;

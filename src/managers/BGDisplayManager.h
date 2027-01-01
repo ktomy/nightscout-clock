@@ -37,6 +37,7 @@ private:
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
     int findFaceIndex(string id);
+    int placeAmongActive(int index);
     void setFaceByIndex(int index);
     void configureActiveFaces();
     void updateFaceCycle();

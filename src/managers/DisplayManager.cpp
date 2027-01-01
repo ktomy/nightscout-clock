@@ -1,8 +1,9 @@
 #include "managers/DisplayManager.h"
 
+#include <math.h>
+
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <cstring>
 
 #include "faces/DisplayStyle.h"
@@ -46,7 +47,7 @@ void DisplayManager_::setup() {
 // The LEDs' brightness for a manual level, 0 to 10.
 static int brightnessOf(int level) {
     // make brightness grow logarithmically
-    float t = std::clamp(level / 10.0f, 0.0f, 1.0f);
+    float t = min(max(level / 10.0f, 0.0f), 1.0f);
     float gamma = 2.2f;             // raise to 2.4–2.6 for darker lows
     float curved = powf(t, gamma);  // 0..1, biased toward 0
 
@@ -566,7 +567,7 @@ void DisplayManager_::turnKnob(int steps) {
     } else if (now.kind != BrightnessValue::MANUAL) {
         level = levelOf(currentBrightness) + steps;
     }
-    applyBrightnessValue({BrightnessValue::MANUAL, std::clamp(level, 0, 10)});
+    applyBrightnessValue({BrightnessValue::MANUAL, min(max(level, 0), 10)});
     knobBrightnessUnsaved = true;
     knobTurnedAt = System::millis();
 }

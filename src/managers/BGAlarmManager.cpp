@@ -1,6 +1,6 @@
 #include "managers/BGAlarmManager.h"
 
-#include <limits>
+#include <climits>
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
@@ -59,7 +59,7 @@ void BGAlarmManager_::setup() {
         AlarmData alarmData;
         alarmData.bottom = toDisplayTenths(SettingsManager.settings.alarm_high_mgdl, mmol);
         // No upper end, so a reading above the sensor's range still alerts.
-        alarmData.top = std::numeric_limits<int>::max();
+        alarmData.top = INT_MAX;
         alarmData.timing = makeAlarmTiming(
             SettingsManager.settings.alarm_high_repeat_seconds,
             SettingsManager.settings.alarm_high_snooze_minutes, intensive);
@@ -172,7 +172,7 @@ void BGAlarmManager_::tick() {
     }
 
     bool noData = alarm == noDataAlarm;
-    const BGAlarmTiming& timing = noData ? noDataTiming : enabledAlarms[alarm].timing;
+    BGAlarmTiming timing = noData ? noDataTiming : enabledAlarms[alarm].timing;
     if (schedule.update(
             alarm, timing, ServerManager.getUtcEpoch(), !bgDisplayManager.suppressesNewAlarms())) {
         PeripheryManager.playRTTTLString(noData ? noDataSound : enabledAlarms[alarm].alarmSound);
