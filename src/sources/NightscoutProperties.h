@@ -20,7 +20,7 @@ inline float readNightscoutNumber(JsonVariantConst value) {
 // One of the ages: {"found": true, "treatmentDate": <ms>, "level": <level>}.
 inline DeviceAge readNightscoutAge(JsonVariantConst source) {
     DeviceAge age;
-    const unsigned long long changedMillis = source["treatmentDate"] | 0ULL;
+    unsigned long long changedMillis = source["treatmentDate"] | 0ULL;
     age.known = (source["found"] | false) && changedMillis > 0;
     if (age.known) {
         age.changedEpoch = changedMillis / 1000;
@@ -38,7 +38,7 @@ inline DeviceBattery readNightscoutBattery(
     battery.kind = isPercent ? BatteryKind::PERCENT : BatteryKind::VOLTS;
     battery.level = deviceLevel(level | 0);
     if (isPercent) {
-        const float percent = value.as<float>();
+        float percent = value.as<float>();
         battery.percent = percent <= 0 ? 0 : percent >= 100 ? 100 : static_cast<uint8_t>(percent + 0.5f);
     }
     return battery;

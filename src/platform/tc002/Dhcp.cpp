@@ -103,13 +103,13 @@ vector<uint8_t> Dhcp::buildPacket(
     memset(ip + 16, 0xFF, 4);
     put16(ip + 10, checksum(ip, IP_SIZE));
     uint8_t* udp = ip + IP_SIZE;
-    const size_t udpSize = packet.size() - IP_SIZE;
+    size_t udpSize = packet.size() - IP_SIZE;
     put16(udp, CLIENT_PORT);
     put16(udp + 2, SERVER_PORT);
     put16(udp + 4, udpSize);
     // The sum takes in the two addresses, the protocol and the size.
-    const uint32_t start = static_cast<uint16_t>(~checksum(ip + 12, 8)) + IPPROTO_UDP + udpSize;
-    const uint16_t sum = checksum(udp, udpSize, start);
+    uint32_t start = static_cast<uint16_t>(~checksum(ip + 12, 8)) + IPPROTO_UDP + udpSize;
+    uint16_t sum = checksum(udp, udpSize, start);
     put16(udp + 6, sum == 0 ? 0xFFFF : sum);
     return packet;
 }
@@ -117,8 +117,8 @@ vector<uint8_t> Dhcp::buildPacket(
 bool Dhcp::parsePacket(
     const uint8_t* packet, size_t size, uint32_t number, const uint8_t (&mac)[6], Message& type,
     Lease& lease) {
-    const size_t ipSize = size > 0 ? (packet[0] & 0x0F) * 4U : 0;
-    const size_t start = ipSize + UDP_SIZE + BOOTP_SIZE + sizeof(MAGIC);
+    size_t ipSize = size > 0 ? (packet[0] & 0x0F) * 4U : 0;
+    size_t start = ipSize + UDP_SIZE + BOOTP_SIZE + sizeof(MAGIC);
     if (ipSize < IP_SIZE || size < start || packet[0] >> 4 != 4 || packet[9] != IPPROTO_UDP) {
         return false;
     }
@@ -137,7 +137,7 @@ bool Dhcp::parsePacket(
             at++;
             continue;
         }
-        const uint8_t length = packet[at + 1];
+        uint8_t length = packet[at + 1];
         const uint8_t* value = packet + at + 2;
         if (at + 2 + length > size) {
             return false;
@@ -179,22 +179,22 @@ Dhcp::Result exchange(
     Message type, Message wanted, bool renew, Lease& lease) {
     uint32_t number;
     System::fillRandom(reinterpret_cast<uint8_t*>(&number), sizeof(number));
-    const vector<uint8_t> packet = Dhcp::buildPacket(type, number, mac, hostname, lease, renew);
-    for (const int waitMs : {1000, 2000, 2000, 3000}) {
+    vector<uint8_t> packet = Dhcp::buildPacket(type, number, mac, hostname, lease, renew);
+    for (int waitMs : {1000, 2000, 2000, 3000}) {
         sendto(
             connection, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*>(&everybody),
             sizeof(everybody));
-        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
+        auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
         while (true) {
-            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                  until - std::chrono::steady_clock::now())
-                                  .count();
+            auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            until - std::chrono::steady_clock::now())
+                            .count();
             pollfd wait = {connection, POLLIN, 0};
             if (left <= 0 || poll(&wait, 1, static_cast<int>(left)) <= 0) {
                 break;
             }
             uint8_t answer[1600];
-            const ssize_t size = recv(connection, answer, sizeof(answer), 0);
+            ssize_t size = recv(connection, answer, sizeof(answer), 0);
             Message received;
             Lease found;
             if (size <= 0 ||
@@ -216,7 +216,7 @@ Dhcp::Result exchange(
 
 Dhcp::Result Dhcp::request(const string& interface, const string& hostname, bool renew, Lease& lease) {
     // Below the system's UDP, which takes no packets before the interface has an address.
-    const int connection = socket(AF_PACKET, SOCK_DGRAM | SOCK_CLOEXEC, htons(ETH_P_IP));
+    int connection = socket(AF_PACKET, SOCK_DGRAM | SOCK_CLOEXEC, htons(ETH_P_IP));
     ifreq query = {};
     strncpy(query.ifr_name, interface.c_str(), IFNAMSIZ - 1);
     sockaddr_ll everybody = {};
@@ -241,7 +241,7 @@ Dhcp::Result Dhcp::request(const string& interface, const string& hostname, bool
             connection, everybody, mac, hostname, Message::DISCOVER, Message::OFFER, false, lease);
     }
     if (result == Result::OK) {
-        const in_addr server = lease.server;
+        in_addr server = lease.server;
         result =
             exchange(connection, everybody, mac, hostname, Message::REQUEST, Message::ACK, renew, lease);
         if (lease.server.s_addr == 0) {

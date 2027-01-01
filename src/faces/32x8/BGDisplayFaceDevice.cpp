@@ -21,10 +21,10 @@ void BGDisplayFaceDevice::showDevice(
     if (battery.kind == BatteryKind::NONE) {
         return;
     }
-    const int lit = batteryBarLength(battery, BATTERY_BAR_WIDTH);
-    const uint16_t color = getValueColor(battery.level, getBandColor(BG_LEVEL::NORMAL), old);
+    int lit = batteryBarLength(battery, BATTERY_BAR_WIDTH);
+    uint16_t color = getValueColor(battery.level, getBandColor(BG_LEVEL::NORMAL), old);
     // The old-data color can be the gray of the unlit part, which then stays dark.
-    const int drawn = old ? lit : BATTERY_BAR_WIDTH;
+    int drawn = old ? lit : BATTERY_BAR_WIDTH;
     for (int i = 0; i < drawn; i++) {
         DisplayManager.drawPixel(BATTERY_BAR_X + i, BATTERY_BAR_Y, i < lit ? color : COLOR_GRAY);
     }

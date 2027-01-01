@@ -33,9 +33,9 @@ unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() {
 }
 
 void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame) {
-    const uint16_t stale = getDataOldColor();
-    const BG_LEVEL level = dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseBands().level(sgv);
-    const int quarter = dataIsOld ? 0 : getWarningQuarter(sgv, level);
+    uint16_t stale = getDataOldColor();
+    BG_LEVEL level = dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseBands().level(sgv);
+    int quarter = dataIsOld ? 0 : getWarningQuarter(sgv, level);
 
     DisplayManager.clearMatrixPart(0, 0, AREA_WIDTH, AREA_HEIGHT);
     // Old data draws every other pixel of the race in the old-data color, so it looks faded in any of
@@ -66,7 +66,7 @@ void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame
 
     for (int row = 0; row < 3; row++) {
         for (int col = 0; CAR_ART[row][col] != '\0'; col++) {
-            const char cell = CAR_ART[row][col];
+            char cell = CAR_ART[row][col];
             if (cell == '.') {
                 continue;
             }
@@ -74,7 +74,7 @@ void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame
         }
     }
 
-    const bool spin = frame % 2 == 1;
+    bool spin = frame % 2 == 1;
     for (int wheel : WHEELS) {
         put(wheel, CAR_Y + 3, spin ? SPOKE : WHEEL);
         put(wheel + 1, CAR_Y + 3, spin ? WHEEL : SPOKE);

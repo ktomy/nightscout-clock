@@ -35,9 +35,9 @@ void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) {
     DisplayManager.printText(
         SMALL_ICON_WIDTH + 1, 6, iobText(values.iob).c_str(), TEXT_ALIGNMENT::LEFT, 2);
 
-    const string carbs = cobText(values.cob);
-    const int carbsIconX = RIGHT_EDGE - static_cast<int>(DisplayManager.getTextWidth(carbs.c_str(), 2)) -
-                           SMALL_ICON_WIDTH - 1;
+    string carbs = cobText(values.cob);
+    int carbsIconX = RIGHT_EDGE - static_cast<int>(DisplayManager.getTextWidth(carbs.c_str(), 2)) -
+                     SMALL_ICON_WIDTH - 1;
     DisplayManager.drawIndexedSprite(
         carbsIconX, SMALL_ICON_Y, CARBS_ICON, SMALL_ICON_WIDTH, SMALL_ICON_HEIGHT, ICON_PALETTE);
     DisplayManager.setTextColor(

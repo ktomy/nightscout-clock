@@ -16,7 +16,7 @@ namespace {
 string inputLine;
 
 void answer(const string& line) {
-    const string text = line + "\n";
+    string text = line + "\n";
     Console::write(text.data(), text.size());
 }
 
@@ -79,13 +79,13 @@ void printScreen() {
 }
 
 void runCommand(const string& input) {
-    const string line = Text::trim(input);
+    string line = Text::trim(input);
     if (line.empty()) {
         return;
     }
-    const size_t space = line.find(' ');
-    const string command = line.substr(0, space);
-    const string arguments = space == string::npos ? "" : line.substr(space + 1);
+    size_t space = line.find(' ');
+    string command = line.substr(0, space);
+    string arguments = space == string::npos ? "" : line.substr(space + 1);
 
     if (command == "bg") {
         addReading(arguments);
@@ -102,7 +102,7 @@ void runCommand(const string& input) {
 
 void wokwiConsoleTick() {
     for (int next = Console::read(); next >= 0; next = Console::read()) {
-        const char c = static_cast<char>(next);
+        char c = static_cast<char>(next);
         if (c == '\n' || c == '\r') {
             runCommand(inputLine);
             inputLine = "";

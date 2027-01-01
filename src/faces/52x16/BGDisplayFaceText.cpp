@@ -17,7 +17,7 @@ bool showsMmol() { return SettingsManager.settings.bg_units != BG_UNIT::MGDL; }
 
 void drawCharacters(const string& text, int x, int y, const TextStyle& style) {
     DisplayManager.setFont(*style.font);
-    for (const char character : text) {
+    for (char character : text) {
         const char one[] = {character, '\0'};
         DisplayManager.printText(x, y + style.font->capitalHeight, one, TEXT_ALIGNMENT::LEFT, 2);
         x += style.font->widthOf(character) + style.tracking;
@@ -63,7 +63,7 @@ void BGDisplayFaceText::drawText(
 }
 
 void BGDisplayFaceText::drawRainbowText(const string& text, int x, int y, const TextStyle& style) {
-    const int moved = static_cast<int>(System::millis() / 20 % 256);
+    int moved = static_cast<int>(System::millis() / 20 % 256);
     DisplayManager.setTextColors([moved](int column) {
         return getRainbowColor(static_cast<uint8_t>(moved + column * 255 / MATRIX_WIDTH));
     });
@@ -89,7 +89,7 @@ const ClockFont& BGDisplayFaceText::arrowsFor(const ClockFont& font) {
 
 void BGDisplayFaceText::drawArrow(
     GlucoseReading reading, int x, int y, const ClockFont& arrows, bool dataIsOld, uint16_t freshColor) {
-    const char trend = dataIsOld ? 'X' : static_cast<char>('0' + static_cast<int>(reading.trend));
+    char trend = dataIsOld ? 'X' : static_cast<char>('0' + static_cast<int>(reading.trend));
     drawText(string(1, trend), x, y, arrows, dataIsOld ? getDataOldColor() : freshColor);
 }
 
@@ -109,7 +109,7 @@ BGDisplayFaceText::ValueWithArrow BGDisplayFaceText::placeWithArrow(
             break;
         }
     }
-    const int height = place.style.font->capitalHeight;
+    int height = place.style.font->capitalHeight;
     place.x = centered(width, from, to);
     place.y = (MATRIX_HEIGHT - height) / 2;
     place.arrowX = place.x + widthOf(text, place.style) + ARROW_GAP;
@@ -128,26 +128,26 @@ void BGDisplayFaceText::drawValueWithArrow(
     if (place.y + place.style.font->capitalHeight < MATRIX_HEIGHT - 1) {
         drawAgeBar(reading, place.x, place.x + widthOf(textOf(reading), place.style));
     } else {
-        const int x = place.arrowX + (place.arrows->capitalHeight - 9) / 2;
+        int x = place.arrowX + (place.arrows->capitalHeight - 9) / 2;
         drawAgeBar(reading, x, x + 9);
     }
 }
 
 void BGDisplayFaceSimple::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     GlucoseReading reading = readings.back();
-    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_LARGE);
+    ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_LARGE);
     drawValueWithArrow(reading, place, colorOf(reading, dataIsOld), dataIsOld, true);
 }
 
 uint16_t BGDisplayFaceSimpleDark::darkColorOf(
     GlucoseReading reading, bool dataIsOld, DISPLAY_COLOR color) {
-    const bool urgent = isUrgent(bgDisplayManager.getGlucoseBands().level(reading.sgv));
+    bool urgent = isUrgent(bgDisplayManager.getGlucoseBands().level(reading.sgv));
     return dataIsOld ? getDataOldColor() : urgent ? colorOf(reading) : static_cast<uint16_t>(color);
 }
 
 void BGDisplayFaceSimpleDark::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     GlucoseReading reading = readings.back();
-    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_LARGE);
+    ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_LARGE);
     drawValueWithArrow(
         reading, place,
         darkColorOf(reading, dataIsOld, SettingsManager.settings.face_simple_dark.value_color),
@@ -161,7 +161,7 @@ RenderDecision BGDisplayFaceSimpleDark::getRenderDecision(const RenderContext& c
 void BGDisplayFaceBigText::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     const auto& settings = SettingsManager.settings.face_big_text;
     GlucoseReading reading = readings.back();
-    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
+    ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
     drawValueWithArrow(
         reading, place,
         isEarlyStale(reading, dataIsOld) ? static_cast<uint16_t>(settings.early_stale_color)
@@ -185,7 +185,7 @@ RenderDecision BGDisplayFaceBigText::getRenderDecision(const RenderContext& ctx)
 // An urgent reading is never shown as late, so it keeps its glucose color.
 bool BGDisplayFaceBigText::isEarlyStale(GlucoseReading reading, bool dataIsOld) {
     const auto& settings = SettingsManager.settings.face_big_text;
-    const bool urgent = isUrgent(bgDisplayManager.getGlucoseBands().level(reading.sgv));
+    bool urgent = isUrgent(bgDisplayManager.getGlucoseBands().level(reading.sgv));
     return settings.early_stale_enabled && !dataIsOld && !urgent &&
            reading.getSecondsAgo() >= 60 * settings.early_stale_minutes;
 }
@@ -193,7 +193,7 @@ bool BGDisplayFaceBigText::isEarlyStale(GlucoseReading reading, bool dataIsOld) 
 void BGDisplayFaceBigTextDark::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     const auto& settings = SettingsManager.settings.face_big_text_dark;
     GlucoseReading reading = readings.back();
-    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
+    ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
     drawValueWithArrow(
         reading, place, darkColorOf(reading, dataIsOld, settings.value_color), dataIsOld,
         settings.age_dots, colorOf(reading));
@@ -211,7 +211,7 @@ void BGDisplayFaceBigTextRainbow::showReadings(const GlucoseReadings& readings, 
         return;
     }
     GlucoseReading reading = readings.back();
-    const ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
+    ValueWithArrow place = placeWithArrow(textOf(reading), 0, MATRIX_WIDTH, FROM_HUGE);
     drawValueWithArrow(reading, place, getDataOldColor(), true, false);
 }
 
@@ -224,8 +224,8 @@ unsigned long BGDisplayFaceBigTextRainbow::getAnimationStepMillis() { return RAI
 void BGDisplayFaceBigTextRainbow::showAnimationFrame(
     const GlucoseReadings& readings, unsigned long /*frame*/) {
     GlucoseReading reading = readings.back();
-    const string text = textOf(reading);
-    const ValueWithArrow place = placeWithArrow(text, 0, MATRIX_WIDTH, FROM_HUGE);
+    string text = textOf(reading);
+    ValueWithArrow place = placeWithArrow(text, 0, MATRIX_WIDTH, FROM_HUGE);
     DisplayManager.clearMatrix();
     drawRainbowText(text, place.x, place.y, place.style);
     drawArrow(reading, place.arrowX, place.arrowY, *place.arrows, false, colorOf(reading));
@@ -235,14 +235,14 @@ void BGDisplayFaceBigTextRainbow::showAnimationFrame(
 // under the reading, as wide as the room it has.
 void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     GlucoseReading reading = readings.back();
-    const string text = textOf(reading);
-    const string diff = formatDiff(readings, showsMmol(), ServerManager.getUtcEpoch());
-    const int sideWidth = max<int>(widthOf(diff, textFont), trendArrows7.capitalHeight);
-    const int sideX = MATRIX_WIDTH - sideWidth;
-    const TextStyle style = fitting(text, sideX - ARROW_GAP, FROM_LARGE);
-    const int height = style.font->capitalHeight;
-    const int x = centered(widthOf(text, style), 0, sideX - ARROW_GAP);
-    const int y = (MATRIX_HEIGHT - 1 - height) / 2;
+    string text = textOf(reading);
+    string diff = formatDiff(readings, showsMmol(), ServerManager.getUtcEpoch());
+    int sideWidth = max<int>(widthOf(diff, textFont), trendArrows7.capitalHeight);
+    int sideX = MATRIX_WIDTH - sideWidth;
+    TextStyle style = fitting(text, sideX - ARROW_GAP, FROM_LARGE);
+    int height = style.font->capitalHeight;
+    int x = centered(widthOf(text, style), 0, sideX - ARROW_GAP);
+    int y = (MATRIX_HEIGHT - 1 - height) / 2;
     drawText(text, x, y, style, colorOf(reading, dataIsOld));
     drawText(diff, sideX, 0, textFont, dataIsOld ? getDataOldColor() : COLOR_WHITE);
     drawArrow(

@@ -12,11 +12,11 @@ void BGDisplayFaceSimpleDark::showReadings(const GlucoseReadings& readings, bool
 void BGDisplayFaceSimpleDark::showDarkReading(
     GlucoseReading reading, bool dataIsOld, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
     FONT_TYPE font, DISPLAY_COLOR numberColor) {
-    const uint16_t bandColor = getColorByBGValue(reading);
-    const auto level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
+    uint16_t bandColor = getColorByBGValue(reading);
+    auto level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     // An urgent number takes the urgent color, so it stays obvious even without a trend arrow.
-    const bool urgent = isUrgent(level);
-    const uint16_t valueColor = urgent ? bandColor : static_cast<uint16_t>(numberColor);
+    bool urgent = isUrgent(level);
+    uint16_t valueColor = urgent ? bandColor : static_cast<uint16_t>(numberColor);
     DisplayManager.setTextColor(dataIsOld ? getDataOldColor() : valueColor);
     printReading(reading, x, y, alignment, font);
 

@@ -46,18 +46,18 @@ void savePicture(const uint8_t (&frame)[FRAME_BYTES]) {
 #endif
 
 void sendFrames() {
-    const int spi = open("/dev/spidev0.0", O_RDWR | O_CLOEXEC);
-    const int pin = open(PIN, O_WRONLY | O_CLOEXEC);
-    const uint8_t mode = SPI_MODE_0;
-    const uint8_t bits = 8;
-    const uint32_t speed = 10000000;
+    int spi = open("/dev/spidev0.0", O_RDWR | O_CLOEXEC);
+    int pin = open(PIN, O_WRONLY | O_CLOEXEC);
+    uint8_t mode = SPI_MODE_0;
+    uint8_t bits = 8;
+    uint32_t speed = 10000000;
     if (spi < 0 || pin < 0 || ioctl(spi, SPI_IOC_WR_MODE, &mode) < 0 ||
         ioctl(spi, SPI_IOC_WR_BITS_PER_WORD, &bits) < 0 ||
         ioctl(spi, SPI_IOC_WR_MAX_SPEED_HZ, &speed) < 0) {
         DEBUG_PRINTLN("The display cannot be opened");
         return;
     }
-    const auto setPin = [pin](const char* level) {
+    auto setPin = [pin](const char* level) {
         if (pwrite(pin, level, strlen(level), 0) < 0) {
             DEBUG_PRINTLN("The display's pin cannot be set");
         }
@@ -71,7 +71,7 @@ void sendFrames() {
             sendsLeft--;
             memcpy(frame, latest, sizeof(frame));
         }
-        const auto next = std::chrono::steady_clock::now() + FRAME_INTERVAL;
+        auto next = std::chrono::steady_clock::now() + FRAME_INTERVAL;
         setPin("low");
         if (write(spi, frame, sizeof(frame)) != sizeof(frame)) {
             DEBUG_PRINTLN("A frame was not sent to the display");
@@ -99,8 +99,8 @@ void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t br
     lastShown = std::chrono::steady_clock::now();
 
     uint8_t bytes[FRAME_BYTES] = {};
-    const auto dim = [brightness](uint8_t value) {
-        const int dimmed = (value * brightness + 127) / 255;
+    auto dim = [brightness](uint8_t value) {
+        int dimmed = (value * brightness + 127) / 255;
         // The strong part of a color stays on at the lowest brightness.
         return static_cast<uint8_t>(dimmed == 0 && value >= 128 && brightness > 0 ? 1 : dimmed);
     };

@@ -48,7 +48,7 @@ namespace {
 int brightnessOf(int level) {
     // make brightness grow logarithmically
     float t = std::clamp(level / 10.0f, 0.0f, 1.0f);
-    const float gamma = 2.2f;       // raise to 2.4–2.6 for darker lows
+    float gamma = 2.2f;             // raise to 2.4–2.6 for darker lows
     float curved = powf(t, gamma);  // 0..1, biased toward 0
 
     return (int)lroundf(MIN_BRIGHTNESS + curved * (MAX_BRIGHTNESS - MIN_BRIGHTNESS));
@@ -74,7 +74,7 @@ void DisplayManager_::applySettings() {
         return;
     }
 
-    const int displayBrightness = brightnessOf(SettingsManager.settings.brightness_level);
+    int displayBrightness = brightnessOf(SettingsManager.settings.brightness_level);
 
 #ifdef DEBUG_BRIGHTNESS
     DEBUG_PRINTLN(
@@ -107,12 +107,12 @@ string DisplayManager_::brightnessOverlayText() {
         default:
             break;
     }
-    const int level = SettingsManager.settings.brightness_level;
+    int level = SettingsManager.settings.brightness_level;
     return level == 0 ? string("MIN") : to_string(level * 10) + "%";
 }
 
 void DisplayManager_::showBrightnessOverlay() {
-    const uint32_t elapsed = System::millis() - brightnessOverlayStarted;
+    uint32_t elapsed = System::millis() - brightnessOverlayStarted;
     if (elapsed >= 2500) {
         brightnessOverlayActive = false;
         if (powerOffAfterBrightnessOverlay) {
@@ -143,10 +143,10 @@ void DisplayManager_::showBrightnessOverlay() {
         intensity = static_cast<uint8_t>(255 - ((elapsed - 2000) * 255 / 500));
     }
 
-    const uint16_t color = ((intensity >> 3) << 11) | ((intensity >> 2) << 5) | (intensity >> 3);
+    uint16_t color = ((intensity >> 3) << 11) | ((intensity >> 2) << 5) | (intensity >> 3);
     clearMatrix();
-    const FONT_TYPE selectedFont = currentFontType;
-    const BrightnessValue shown = getBrightnessValue();
+    FONT_TYPE selectedFont = currentFontType;
+    BrightnessValue shown = getBrightnessValue();
     DisplayStyle::drawBrightness(
         brightnessOverlayText(), shown.kind == BrightnessValue::MANUAL ? shown.level : -1, color);
     setFont(selectedFont);
@@ -208,7 +208,7 @@ void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
 }
 
 void DisplayManager_::tick() {
-    const int brightnessValue = pendingBrightnessValue.exchange(-1);
+    int brightnessValue = pendingBrightnessValue.exchange(-1);
     if (brightnessValue >= 0) {
         applyBrightnessValue(
             {static_cast<BrightnessValue::Kind>(brightnessValue / 16), brightnessValue % 16});
@@ -250,7 +250,7 @@ void DisplayManager_::setTextColors(std::function<uint16_t(int x)> colorAt) {
 }
 
 int16_t DisplayManager_::messageY() {
-    const int height = DisplayStyle::font(FONT_TYPE::SMALL).capitalHeight;
+    int height = DisplayStyle::font(FONT_TYPE::SMALL).capitalHeight;
     return static_cast<int16_t>((MATRIX_HEIGHT - height) / 2 + height);
 }
 
@@ -324,7 +324,7 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
         canvas.clear();
     static uint8_t hueOffset = 0;
     uint16_t xpos = 0;
-    const size_t len = strlen(text);
+    size_t len = strlen(text);
     for (size_t i = 0; i < len; i++) {
         uint8_t hue = mapRange(i, 0, len, 0, 255) + hueOffset;
         uint16_t textColor = hsvToRgb565(hue, 255, 255);
@@ -551,7 +551,7 @@ void DisplayManager_::selectButtonPrevious() {
 
 void DisplayManager_::turnKnob(int steps) {
     Settings& settings = SettingsManager.settings;
-    const BrightnessValue now = getBrightnessValue();
+    BrightnessValue now = getBrightnessValue();
     int level = settings.brightness_level + steps;
     if (now.kind == BrightnessValue::OFF) {
         if (steps < 0) {

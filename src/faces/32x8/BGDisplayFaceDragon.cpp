@@ -53,10 +53,10 @@ unsigned long BGDisplayFaceDragon::getAnimationStepMillis() {
 }
 
 void BGDisplayFaceDragon::drawDragon(bool dataIsOld) {
-    const uint16_t staleColor = getDataOldColor();
+    uint16_t staleColor = getDataOldColor();
     for (int row = 0; row < SPRITE_HEIGHT; row++) {
         for (int col = 0; col < SPRITE_WIDTH; col++) {
-            const char cell = DRAGON_ART[row][col];
+            char cell = DRAGON_ART[row][col];
             if (cell == '.' || cell == 't' || (cell >= '0' && cell <= '2')) {
                 continue;
             }
@@ -71,23 +71,23 @@ void BGDisplayFaceDragon::drawDragon(bool dataIsOld) {
 }
 
 void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
-    const int quarter = getWarningQuarter(sgv, level);
-    const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
+    BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
+    int quarter = getWarningQuarter(sgv, level);
+    bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     // Fire rolls out one layer every two steps and flickers over twelve, so the loop is twelve steps.
-    const int roll = (frame / 2) % 3;
-    const float phase = (frame % 12) * (2 * 3.14159265f / 12);
+    int roll = (frame / 2) % 3;
+    float phase = (frame % 12) * (2 * 3.14159265f / 12);
 
     for (int row = 0; row < SPRITE_HEIGHT; row++) {
         for (int col = 0; col < SPRITE_WIDTH; col++) {
-            const char cell = DRAGON_ART[row][col];
+            char cell = DRAGON_ART[row][col];
             if (cell != 't' && (cell < '0' || cell > '2')) {
                 continue;
             }
             // Layers 0-2 are the flame from the core out and 3 is a tip; some pixels flicker a layer
             // hotter or cooler, and a pixel cooler than a tip goes out.
             int layer = cell == 't' ? 3 : ((cell - '0' - roll) % 3 + 3) % 3;
-            const float flicker = std::sin(phase - col * 0.9f + row * 1.3f);
+            float flicker = std::sin(phase - col * 0.9f + row * 1.3f);
             if (flicker > 0.7f) {
                 layer = max(0, layer - 1);
             } else if (flicker < -0.7f) {
@@ -99,15 +99,15 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) {
 
             int drawRow = row;
             if (layer == 3) {
-                const float bob = std::sin(phase - col * 0.8f - row);
-                const int shift = bob > 0.5f ? -1 : bob < -0.5f ? 1 : 0;
+                float bob = std::sin(phase - col * 0.8f - row);
+                int shift = bob > 0.5f ? -1 : bob < -0.5f ? 1 : 0;
                 drawRow = min(SPRITE_HEIGHT - 1, max(0, row + shift));
             }
             // In range the fire is the first four in-range colors, magenta at the core out to violet.
             // Out of range the motion colors are counted back from the end of the flame, so they run out
             // of the mouth.
-            const uint16_t color = inRange ? IN_RANGE_COLORS[layer]
-                                           : getMotionColor(level, quarter, FLAME_END - col, frame);
+            uint16_t color = inRange ? IN_RANGE_COLORS[layer]
+                                     : getMotionColor(level, quarter, FLAME_END - col, frame);
             DisplayManager.drawPixel(col, drawRow, color);
         }
     }

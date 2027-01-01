@@ -121,7 +121,7 @@ void Wifi::serveSetupNetwork() { dnsServer.processNextRequest(); }
 bool Wifi::startScan() { return WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING; }
 
 Wifi::ScanState Wifi::scanState() {
-    const int16_t count = WiFi.scanComplete();
+    int16_t count = WiFi.scanComplete();
     if (count == WIFI_SCAN_RUNNING) {
         return ScanState::RUNNING;
     }
@@ -134,10 +134,10 @@ void Wifi::clearScanResults() { WiFi.scanDelete(); }
 
 vector<Wifi::Network> Wifi::scanNow() {
     // Scanning needs the station interface; keep the setup access point up if it is running.
-    const wifi_mode_t previousMode = WiFi.getMode();
+    wifi_mode_t previousMode = WiFi.getMode();
     WiFi.mode(previousMode == WIFI_AP || previousMode == WIFI_AP_STA ? WIFI_AP_STA : WIFI_STA);
     WiFi.disconnect();
-    const vector<Network> networks = readScanResults(WiFi.scanNetworks());
+    vector<Network> networks = readScanResults(WiFi.scanNetworks());
     WiFi.mode(previousMode);
     return networks;
 }
@@ -153,7 +153,7 @@ static bool canReachInternet() {
 
     WiFiClient client;
     const char* host = "www.google.com";
-    const uint16_t port = 80;
+    uint16_t port = 80;
     if (!client.connect(host, port, 2000)) {
         DEBUG_PRINTLN("Internet not reachable (connect failed)");
         client.stop();

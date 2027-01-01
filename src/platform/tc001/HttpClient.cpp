@@ -51,7 +51,7 @@ public:
         }
         Url server = url;
         server.target.clear();
-        const string origin = server.toString();
+        string origin = server.toString();
         // HTTPClient would reuse a connection to another port, or of the other kind.
         if (origin != currentOrigin) {
             close();

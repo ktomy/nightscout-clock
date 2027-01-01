@@ -22,7 +22,7 @@ namespace {
 constexpr uint32_t SCAN_RESULTS_TTL_MS = 30 * 1000;
 
 bool waitUntilConnected() {
-    const uint32_t startTime = System::millis();
+    uint32_t startTime = System::millis();
     while (!Wifi::isConnected()) {
         System::delay(300);
         if (System::millis() - startTime > WIFI_CONNECT_TIMEOUT) {
@@ -65,7 +65,7 @@ bool tryConnectToWiFi(
 }  // namespace
 
 void WifiManager_::setup() {
-    const string hostname = getHostname();
+    string hostname = getHostname();
     if (Wifi::isManagedBySystem()) {
         waitUntilConnected();
         followSystem();
@@ -189,7 +189,7 @@ void WifiManager_::keepConnected() {
         roamIfWeak();
         return;
     }
-    const uint32_t now = System::millis();
+    uint32_t now = System::millis();
     if (lostMs == 0) {
         lostMs = now;
         retryMs = now;
@@ -209,7 +209,7 @@ void WifiManager_::keepConnected() {
 // and reconnects when one is 10 dB stronger; a connection joins the strongest.
 void WifiManager_::roamIfWeak() {
     if (roamScanning) {
-        const Wifi::ScanState state = Wifi::scanState();
+        Wifi::ScanState state = Wifi::scanState();
         if (state == Wifi::ScanState::RUNNING) {
             return;
         }
@@ -217,10 +217,10 @@ void WifiManager_::roamIfWeak() {
         if (state == Wifi::ScanState::NONE || !Wifi::isConnected()) {
             return;
         }
-        const string ssid = Wifi::ssid();
+        string ssid = Wifi::ssid();
         uint8_t current[6];
         Wifi::bssid(current);
-        const int rssi = Wifi::rssi();
+        int rssi = Wifi::rssi();
         int best = -127;
         for (const Wifi::Network& network : Wifi::scanResults()) {
             if (network.ssid == ssid && memcmp(network.bssid, current, sizeof(current)) != 0) {
@@ -236,7 +236,7 @@ void WifiManager_::roamIfWeak() {
         }
         return;
     }
-    const uint32_t now = System::millis();
+    uint32_t now = System::millis();
     if (now - roamCheckMs < 5 * 60 * 1000) {
         return;
     }
@@ -251,7 +251,7 @@ WifiManager_::ScanAnswer WifiManager_::scanForNetworks(vector<Wifi::Network>& ne
     if (Wifi::isManagedBySystem()) {
         return ScanAnswer::FAILED;
     }
-    const Wifi::ScanState state = Wifi::scanState();
+    Wifi::ScanState state = Wifi::scanState();
     if (state == Wifi::ScanState::RUNNING) {
         return ScanAnswer::RUNNING;
     }

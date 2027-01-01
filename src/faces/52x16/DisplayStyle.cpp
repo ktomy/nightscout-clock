@@ -23,11 +23,11 @@ void DisplayStyle::drawBrightness(const string& text, int level, uint16_t color)
         "....#....", ".#.....#.", "...###...", "..#####..", "#.#####.#",
         "..#####..", "...###...", ".#.....#.", "....#....",
     };
-    const bool bar = level >= 0;
+    bool bar = level >= 0;
     DisplayManager.setFont(FONT_TYPE::SMALL);
-    const int textWidth = static_cast<int>(DisplayManager.getTextWidth(text.c_str(), 0)) - 1;
-    const int x = (MATRIX_WIDTH - SUN - GAP - textWidth) / 2;
-    const int y = bar ? 1 : 3;
+    int textWidth = static_cast<int>(DisplayManager.getTextWidth(text.c_str(), 0)) - 1;
+    int x = (MATRIX_WIDTH - SUN - GAP - textWidth) / 2;
+    int y = bar ? 1 : 3;
     for (int row = 0; row < SUN; row++) {
         for (int column = 0; column < SUN; column++) {
             if (ICON[row][column] == '#') {
@@ -42,7 +42,7 @@ void DisplayStyle::drawBrightness(const string& text, int level, uint16_t color)
     }
     constexpr int STEPS = 10;
     constexpr int STEP_WIDTH = 4;
-    const int left = (MATRIX_WIDTH - STEPS * (STEP_WIDTH + 1) + 1) / 2;
+    int left = (MATRIX_WIDTH - STEPS * (STEP_WIDTH + 1) + 1) / 2;
     for (int step = 0; step < STEPS; step++) {
         for (int i = 0; i < STEP_WIDTH; i++) {
             DisplayManager.blendPixel(

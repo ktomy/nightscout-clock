@@ -80,7 +80,7 @@ private:
             }
 #ifdef DEBUG_MEMORY
             if (++steps % 64 == 0 || pending.size() > 1) {
-                const size_t free = Memory::freeNow();
+                size_t free = Memory::freeNow();
                 if (free < lowestFreeHeap) {
                     lowestFreeHeap = free;
                     tlsAtLowest = Memory::heldByConnections();
@@ -220,7 +220,7 @@ string BGSourceMedtronic::startSignIn() {
     System::fillRandom(random, sizeof(random));
     string verifier = CareLinkText::base64Url(random, 32);
     string state = CareLinkText::base64Url(random + 32, 16);
-    const auto digest = sha256(verifier);
+    auto digest = sha256(verifier);
     string challenge = CareLinkText::base64Url(digest.data(), digest.size());
 
     const Region& r = region();

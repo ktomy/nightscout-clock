@@ -32,7 +32,7 @@ inline long long wallClockToEpoch(const char* text) {
 // quarter of an hour, is the zone's offset. Returns false when either is missing, or when the
 // difference is no zone.
 inline bool roundedUtcOffset(long long difference, long long& offset) {
-    const long long quarter = 15 * 60;
+    long long quarter = 15 * 60;
     offset = (difference >= 0 ? difference + quarter / 2 : difference - quarter / 2) / quarter * quarter;
     // UTC-12 to UTC+14; anything else is not a zone.
     return offset >= -12 * 3600 && offset <= 14 * 3600;

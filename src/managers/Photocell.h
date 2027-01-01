@@ -26,7 +26,7 @@ public:
         if (raw == 0) {
             return 0;  // No light the sensor could measure.
         }
-        const double ohms = 10000.0 * (1024.0 / raw - 1.0);
+        double ohms = 10000.0 * (1024.0 / raw - 1.0);
         return static_cast<float>(29634400.0 / std::pow(ohms, 1.6689));
     }
 

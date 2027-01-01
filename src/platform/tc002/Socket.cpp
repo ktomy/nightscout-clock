@@ -54,7 +54,7 @@ int Socket::connect(const string& host, uint16_t port, int timeoutMs) {
     freeaddrinfo(addresses);
     errno = failure;
     if (connection >= 0) {
-        const int yes = 1;
+        int yes = 1;
         setsockopt(connection, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
     }
     return connection;
@@ -62,7 +62,7 @@ int Socket::connect(const string& host, uint16_t port, int timeoutMs) {
 
 bool Socket::sendAll(int connection, const char* data, size_t size, int timeoutMs) {
     while (size > 0) {
-        const ssize_t sent = send(connection, data, size, MSG_NOSIGNAL);
+        ssize_t sent = send(connection, data, size, MSG_NOSIGNAL);
         if (sent > 0) {
             data += sent;
             size -= static_cast<size_t>(sent);
@@ -77,7 +77,7 @@ bool Socket::sendAll(int connection, const char* data, size_t size, int timeoutM
 
 size_t Socket::receive(int connection, char* buffer, size_t size, int timeoutMs) {
     while (true) {
-        const ssize_t got = recv(connection, buffer, size, MSG_DONTWAIT);
+        ssize_t got = recv(connection, buffer, size, MSG_DONTWAIT);
         if (got >= 0) {
             return static_cast<size_t>(got);
         }
@@ -89,6 +89,6 @@ size_t Socket::receive(int connection, char* buffer, size_t size, int timeoutMs)
 
 bool Socket::isClosed(int connection) {
     char byte;
-    const ssize_t got = recv(connection, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+    ssize_t got = recv(connection, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
     return got == 0 || (got < 0 && errno != EAGAIN && errno != EINTR);
 }

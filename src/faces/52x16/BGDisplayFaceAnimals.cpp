@@ -15,9 +15,9 @@ constexpr float PI = 3.14159265f;
 
 // Between two colors; `share` of the second one, 0 to 1.
 uint16_t mix(uint16_t from, uint16_t to, float share) {
-    const auto channel = [&](int shift, int mask) {
-        const int a = from >> shift & mask;
-        const int b = to >> shift & mask;
+    auto channel = [&](int shift, int mask) {
+        int a = from >> shift & mask;
+        int b = to >> shift & mask;
         return static_cast<uint16_t>(static_cast<int>(std::lround(a + (b - a) * share)) << shift);
     };
     return channel(11, 0x1F) | channel(5, 0x3F) | channel(0, 0x1F);
@@ -33,8 +33,8 @@ bool showsShades() {
 // A place in an endless row of colors that runs through them in turn and comes around.
 uint16_t colorAlong(const uint16_t* colors, int count, float position) {
     position = std::fmod(std::fmod(position, count) + count, count);
-    const int index = static_cast<int>(position) % count;
-    const float share = position - std::floor(position);
+    int index = static_cast<int>(position) % count;
+    float share = position - std::floor(position);
     if (!showsShades()) {
         return colors[share < 0.5f ? index : (index + 1) % count];
     }
@@ -48,13 +48,13 @@ const uint16_t PINK = 0xFB56;
 
 void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     GlucoseReading reading = readings.back();
-    const string text = textOf(reading);
+    string text = textOf(reading);
     // A fresh picture is drawn at its current step by the display manager right after this.
     drawPicture(reading, dataIsOld, 0);
     constexpr int X = PICTURE_WIDTH + 1;
-    const TextStyle style = fitting(text, MATRIX_WIDTH - X, FROM_LARGE);
-    const int width = widthOf(text, style);
-    const int x = centered(width, X, MATRIX_WIDTH);
+    TextStyle style = fitting(text, MATRIX_WIDTH - X, FROM_LARGE);
+    int width = widthOf(text, style);
+    int x = centered(width, X, MATRIX_WIDTH);
     drawText(
         text, x, (MATRIX_HEIGHT - 1 - style.font->capitalHeight) / 2, style,
         colorOf(reading, dataIsOld));
@@ -73,9 +73,9 @@ unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() {
 
 uint16_t BGDisplayFaceUnicorn::maneColor(
     GlucoseReading reading, int band, int column, unsigned long frame) {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
-    const bool moving = SettingsManager.settings.face_unicorn.mane_moving;
-    const MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;
+    BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
+    bool moving = SettingsManager.settings.face_unicorn.mane_moving;
+    MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;
 
     // The colors in the order they follow each other.
     uint16_t colors[6];
@@ -83,12 +83,11 @@ uint16_t BGDisplayFaceUnicorn::maneColor(
         std::copy(std::begin(IN_RANGE_COLORS), std::end(IN_RANGE_COLORS), colors);
     } else {
         // Shades of the range's color, so the mane keeps its strands; near urgent that color comes in.
-        const uint16_t color = getBandColor(level);
-        const bool low = level == BG_LEVEL::WARNING_LOW;
-        const bool nearUrgent = !isUrgent(level) && getWarningQuarter(reading.sgv, level) >= 2;
-        const uint16_t second = nearUrgent
-                                    ? getBandColor(low ? BG_LEVEL::URGENT_LOW : BG_LEVEL::URGENT_HIGH)
-                                    : darker(color, isUrgent(level) ? 0.35f : 0.6f);
+        uint16_t color = getBandColor(level);
+        bool low = level == BG_LEVEL::WARNING_LOW;
+        bool nearUrgent = !isUrgent(level) && getWarningQuarter(reading.sgv, level) >= 2;
+        uint16_t second = nearUrgent ? getBandColor(low ? BG_LEVEL::URGENT_LOW : BG_LEVEL::URGENT_HIGH)
+                                     : darker(color, isUrgent(level) ? 0.35f : 0.6f);
         for (int i = 0; i < 6; i++) {
             colors[i] = i % 2 == 0 ? color : second;
         }
@@ -97,16 +96,16 @@ uint16_t BGDisplayFaceUnicorn::maneColor(
     if (!moving) {
         return colors[band];
     }
-    const float step = static_cast<float>(frame % 1200);
+    float step = static_cast<float>(frame % 1200);
     switch (flow) {
         case MANE_FLOW::BACK:
             // From the crest out to the tips.
             return colorAlong(colors, 6, (static_cast<float>(column) - step) / 4 + band * 0.5f);
         case MANE_FLOW::RUN: {
             // The strands keep their colors while a light runs along each, at its own times.
-            const float place = std::fmod(step * (0.8f + 0.1f * (band * 2 % 3)) + band * 11, 30.0f);
-            const float distance = static_cast<float>(column) - 8 - place;
-            const float light = distance > 0 ? 1 - distance : 1 + distance / 5;  // with a tail behind it
+            float place = std::fmod(step * (0.8f + 0.1f * (band * 2 % 3)) + band * 11, 30.0f);
+            float distance = static_cast<float>(column) - 8 - place;
+            float light = distance > 0 ? 1 - distance : 1 + distance / 5;  // with a tail behind it
             return light > 0 ? mix(colors[band], lighten(colors[band]), light * 0.8f) : colors[band];
         }
         default:
@@ -121,7 +120,7 @@ void BGDisplayFaceUnicorn::drawPicture(GlucoseReading reading, bool dataIsOld, u
         }
         if (dataIsOld) {
             // The strands stay visible in one color.
-            const bool shaded = part >= '0' && part <= '5' && part % 2 == 1 && showsShades();
+            bool shaded = part >= '0' && part <= '5' && part % 2 == 1 && showsShades();
             return shaded ? darker(getDataOldColor(), 0.6f) : getDataOldColor();
         }
         switch (part) {
@@ -168,34 +167,33 @@ void BGDisplayFaceDragon::drawPicture(GlucoseReading reading, bool dataIsOld, un
 }
 
 void BGDisplayFaceDragon::drawFlame(GlucoseReading reading, unsigned long frame) {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
-    const int quarter = getWarningQuarter(reading.sgv, level);
-    const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
+    BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
+    int quarter = getWarningQuarter(reading.sgv, level);
+    bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     constexpr int MOUTH_X = 13;
     constexpr float AXIS = 6.5f;
     constexpr float LENGTH = PICTURE_WIDTH - MOUTH_X;
     // The fire flickers over twelve steps.
-    const float phase = static_cast<float>(frame % 12) * (2 * PI / 12);
+    float phase = static_cast<float>(frame % 12) * (2 * PI / 12);
 
     for (int column = MOUTH_X; column < PICTURE_WIDTH; column++) {
-        const float along = (static_cast<float>(column - MOUTH_X) + 0.5f) / LENGTH;
+        float along = (static_cast<float>(column - MOUTH_X) + 0.5f) / LENGTH;
         // It opens from the mouth, and its end licks up and down.
-        const float axis = AXIS + std::sin(phase - along * 4) * 1.3f * along;
-        const float length = 1 - along * (0.86f + 0.14f * std::sin(phase * 2 + 1));
-        const float half = (0.7f + 4.6f * along) * min(1.0f, 2.2f * length);
+        float axis = AXIS + std::sin(phase - along * 4) * 1.3f * along;
+        float length = 1 - along * (0.86f + 0.14f * std::sin(phase * 2 + 1));
+        float half = (0.7f + 4.6f * along) * min(1.0f, 2.2f * length);
         for (int row = 0; row < MATRIX_HEIGHT; row++) {
-            const float off = std::fabs(static_cast<float>(row) + 0.5f - axis);
+            float off = std::fabs(static_cast<float>(row) + 0.5f - axis);
             // A pixel is lit when the fire covers most of it.
             if (half - off + 0.5f < 0.5f) {
                 continue;
             }
-            const float flicker = 0.5f * std::sin(phase - column * 0.9f + row * 1.3f);
+            float flicker = 0.5f * std::sin(phase - column * 0.9f + row * 1.3f);
             // 0 is the hot core, and 3 the edge and the end.
-            const float heat =
-                std::clamp(2.4f * off / max(half, 0.5f) + 1.6f * along + flicker, 0.0f, 3.0f);
-            const uint16_t color =
-                inRange ? colorAlong(IN_RANGE_COLORS, 6, heat)
-                        : getMotionColor(level, quarter, (PICTURE_WIDTH - column) / 2, frame);
+            float heat = std::clamp(2.4f * off / max(half, 0.5f) + 1.6f * along + flicker, 0.0f, 3.0f);
+            uint16_t color = inRange
+                                 ? colorAlong(IN_RANGE_COLORS, 6, heat)
+                                 : getMotionColor(level, quarter, (PICTURE_WIDTH - column) / 2, frame);
             DisplayManager.drawPixel(column, row, color);
         }
     }
@@ -209,12 +207,12 @@ void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, u
     constexpr int CAR_X = 0;
     constexpr int CAR_Y = 2;
     constexpr int ROAD_Y = 15;
-    const BG_LEVEL level =
+    BG_LEVEL level =
         dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseBands().level(reading.sgv);
-    const int quarter = dataIsOld ? 0 : getWarningQuarter(reading.sgv, level);
-    const uint16_t stale = getDataOldColor();
+    int quarter = dataIsOld ? 0 : getWarningQuarter(reading.sgv, level);
+    uint16_t stale = getDataOldColor();
     // Old data draws every other pixel of the race in the old-data color, so it looks faded in any.
-    const auto put = [&](int x, int y, uint16_t color) {
+    auto put = [&](int x, int y, uint16_t color) {
         if (dataIsOld) {
             color = (x + y) % 2 == 0 ? stale : 0;
         }
@@ -225,7 +223,7 @@ void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, u
     const int LINES[][2] = {{0, 0}, {4, 9}, {8, 4}};
     for (const auto& line : LINES) {
         for (int x = 0; x < PICTURE_WIDTH; x++) {
-            const int place = static_cast<int>((x + frame + line[1]) % 17);
+            int place = static_cast<int>((x + frame + line[1]) % 17);
             if (place < 7) {
                 put(x, line[0], getMotionColor(level, quarter, PICTURE_WIDTH - x, frame));
             }
@@ -262,11 +260,11 @@ void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, u
         {"     ", "   | ", "  |  ", " |   ", "     "},
         {"     ", "     ", " ||| ", "     ", "     "},
         {"     ", " |   ", "  |  ", "   | ", "     "}};
-    for (const int wheelX : {CAR_X + 2, CAR_X + 15}) {
+    for (int wheelX : {CAR_X + 2, CAR_X + 15}) {
         for (int row = 0; row < 5; row++) {
             for (int column = 0; column < 5; column++) {
-                const char tire = TIRE[row][column];
-                const bool spoke = SPOKES[frame % 4][row][column] != ' ';
+                char tire = TIRE[row][column];
+                bool spoke = SPOKES[frame % 4][row][column] != ' ';
                 if (tire == ' ') {
                     continue;
                 }
@@ -284,7 +282,7 @@ constexpr int SMILEY_WIDTH = 16;
 }  // namespace
 
 void BGDisplayFaceRainbowMood::drawMood(GlucoseReading reading, bool dataIsOld) {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
+    BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     // The expression follows the range, and a fall turns the in-range smile to shock. Each expression
     // swaps between its two moments.
     char mood = 'H';
@@ -300,8 +298,8 @@ void BGDisplayFaceRainbowMood::drawMood(GlucoseReading reading, bool dataIsOld) 
     }
     drawText(string(1, mood), 0, 0, smileys, colorOf(reading, dataIsOld));
 
-    const string text = textOf(reading);
-    const ValueWithArrow place = placeWithArrow(text, SMILEY_WIDTH + 1, MATRIX_WIDTH, FROM_LARGE);
+    string text = textOf(reading);
+    ValueWithArrow place = placeWithArrow(text, SMILEY_WIDTH + 1, MATRIX_WIDTH, FROM_LARGE);
     if (dataIsOld) {
         drawText(text, place.x, place.y, place.style, getDataOldColor());
     } else {
@@ -338,24 +336,24 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
     constexpr int PAUSE_MS = 3500;
     constexpr int WIDTH = 17;
     constexpr int RAINBOW_LENGTH = 9;
-    const string text = textOf(readings.back());
-    const TextStyle style = {&largeFont};
-    const int textWidth = widthOf(text, style);
-    const int pauseX = (MATRIX_WIDTH + textWidth + 2 + RAINBOW_LENGTH - WIDTH) / 2;
-    const int elapsed = static_cast<int>(System::millis() - nyanStartedMs);
-    const int pauseAt = (pauseX + WIDTH) * STEP_MS;
-    const int moving = elapsed < pauseAt ? elapsed : max(pauseAt, elapsed - PAUSE_MS);
-    const int x = moving / STEP_MS - WIDTH;
-    const int trot = elapsed / 110;
+    string text = textOf(readings.back());
+    TextStyle style = {&largeFont};
+    int textWidth = widthOf(text, style);
+    int pauseX = (MATRIX_WIDTH + textWidth + 2 + RAINBOW_LENGTH - WIDTH) / 2;
+    int elapsed = static_cast<int>(System::millis() - nyanStartedMs);
+    int pauseAt = (pauseX + WIDTH) * STEP_MS;
+    int moving = elapsed < pauseAt ? elapsed : max(pauseAt, elapsed - PAUSE_MS);
+    int x = moving / STEP_MS - WIDTH;
+    int trot = elapsed / 110;
 
     const uint16_t RAINBOW[] = {0xF806, 0xFC60, 0xFF40, 0x07E7, 0x05FF, 0xA15F};
-    const int rainbowX = x - RAINBOW_LENGTH + 4;
+    int rainbowX = x - RAINBOW_LENGTH + 4;
     for (int column = max(0, rainbowX); column < min(MATRIX_WIDTH, x + 4); column++) {
         // The whole rainbow waves.
-        const float top = 2.0f + 0.9f * std::sin((column + trot * 2) * 0.8f);
+        float top = 2.0f + 0.9f * std::sin((column + trot * 2) * 0.8f);
         for (int row = 0; row < MATRIX_HEIGHT; row++) {
-            const float place = (static_cast<float>(row) + 0.5f - top) / 2;
-            const int band = static_cast<int>(std::floor(place));
+            float place = (static_cast<float>(row) + 0.5f - top) / 2;
+            int band = static_cast<int>(std::floor(place));
             if (place >= 0 && band < 6) {
                 DisplayManager.blendPixel(column, row, RAINBOW[band], 15);
             }
@@ -375,7 +373,7 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
         }
     });
 
-    const int textX = rainbowX - 2 - textWidth;
+    int textX = rainbowX - 2 - textWidth;
     if (dataIsOld) {
         drawText(text, textX, 2, style, getDataOldColor());
     } else {

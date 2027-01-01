@@ -12,7 +12,7 @@ struct AlertWindow {
 
 // Whether a time falls inside any of the windows. Weekday uses tm_wday numbering (0 is Sunday).
 inline bool isInsideAlertWindow(const vector<AlertWindow>& alertWindows, int nowMinutes, int weekday) {
-    const int yesterday = (weekday + 6) % 7;
+    int yesterday = (weekday + 6) % 7;
 
     for (const AlertWindow& window : alertWindows) {
         if (window.startMinutes < window.endMinutes) {

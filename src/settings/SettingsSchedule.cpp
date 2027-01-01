@@ -35,8 +35,8 @@ vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
         entry.face = readFaceId(item["face"]);
         entry.brightness = item["brightness"] | 0;
 
-        const bool brightnessIsKnown = (entry.brightness >= 1 && entry.brightness <= 10) ||
-                                       (entry.brightness >= 100 && entry.brightness <= 102);
+        bool brightnessIsKnown = (entry.brightness >= 1 && entry.brightness <= 10) ||
+                                 (entry.brightness >= 100 && entry.brightness <= 102);
         if (entry.startMinutes < 0 || !brightnessIsKnown) {
             DEBUG_PRINTLN("Ignoring a schedule row that cannot be applied");
             continue;

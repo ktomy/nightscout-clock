@@ -65,8 +65,8 @@ inline string ageText(const DeviceAge& age, unsigned long long nowEpoch) {
     if (!age.known) {
         return MISSING_VALUE_TEXT;
     }
-    const unsigned hours = nowEpoch > age.changedEpoch ? (nowEpoch - age.changedEpoch) / 3600 : 0;
-    const unsigned days = hours / 24;
+    unsigned hours = nowEpoch > age.changedEpoch ? (nowEpoch - age.changedEpoch) / 3600 : 0;
+    unsigned days = hours / 24;
     char text[16];
     if (days == 0) {
         std::snprintf(text, sizeof(text), "%uh", hours);
@@ -83,12 +83,12 @@ inline string iobText(float iob) {
     if (std::isnan(iob)) {
         return MISSING_VALUE_TEXT;
     }
-    const long tenths = std::lround(iob * 10);
+    long tenths = std::lround(iob * 10);
     if (tenths >= 100 || tenths <= -100) {
         return to_string(std::lround(iob));
     }
     char text[8];
-    const long size = tenths < 0 ? -tenths : tenths;
+    long size = tenths < 0 ? -tenths : tenths;
     std::snprintf(text, sizeof(text), "%s%ld.%ld", tenths < 0 ? "-" : "", size / 10, size % 10);
     return text;
 }
@@ -107,7 +107,7 @@ inline int batteryBarLength(const DeviceBattery& battery, int width) {
     if (battery.kind == BatteryKind::VOLTS || battery.percent >= 100) {
         return width;
     }
-    const int length = (battery.percent * width + 50) / 100;
+    int length = (battery.percent * width + 50) / 100;
     return length > 0 ? length : 1;
 }
 

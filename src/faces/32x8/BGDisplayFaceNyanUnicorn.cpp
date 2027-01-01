@@ -72,7 +72,7 @@ void BGDisplayFaceNyanUnicorn::drawNyanRainbow(int16_t startX, int16_t endX, uin
     if (endX < 0 || startX > 31)
         return;
     int16_t x0 = max((int16_t)0, startX), x1 = min((int16_t)31, endX);
-    const uint16_t nyan[5] = {
+    uint16_t nyan[5] = {
         rgb565(255, 0, 55), rgb565(255, 140, 0), rgb565(255, 235, 0), rgb565(0, 255, 60),
         rgb565(160, 40, 255)};
     for (int16_t x = x0; x <= x1; x++) {
@@ -86,7 +86,7 @@ void BGDisplayFaceNyanUnicorn::drawNyanRainbow(int16_t startX, int16_t endX, uin
 }
 
 void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
-    const uint32_t now = System::millis();
+    uint32_t now = System::millis();
     uint8_t leg = (now / 110) % 2, wave = (now / 110) % 4;
     auto lastReading = readings.back();
     string valStr = getPrintableReading(lastReading.sgv, FONT_TYPE::MEDIUM);
@@ -111,12 +111,12 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
     drawUnicorn(ux, 0, leg);
 
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
-    const uint8_t hueOffset = (now / 20) % 256;
-    const uint8_t textLength = valStr.length();
+    uint8_t hueOffset = (now / 20) % 256;
+    uint8_t textLength = valStr.length();
     int16_t curX = bgX;
     for (uint8_t i = 0; i < textLength; i++) {
         char buf[2] = {valStr[i], '\0'};
-        const uint8_t hue = mapRange(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;
+        uint8_t hue = mapRange(i, 0, max((int)textLength, 1), 0, 255) + hueOffset;
         uint16_t col = dataIsOld ? getDataOldColor() : getRainbowColor(hue);
         DisplayManager.setTextColor(col);
         DisplayManager.printText(curX, 6, buf, TEXT_ALIGNMENT::LEFT, 2);

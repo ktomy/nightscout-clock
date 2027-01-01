@@ -50,7 +50,7 @@ vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
         }
 
         AlertWindow window;
-        const bool daysAreReadable = parseAlertWindowDays(entry["days"].as<string>(), window);
+        bool daysAreReadable = parseAlertWindowDays(entry["days"].as<string>(), window);
         window.startMinutes = parseTimeOfDayMinutes(entry["from"].as<string>());
         window.endMinutes = parseTimeOfDayMinutes(entry["to"].as<string>());
 

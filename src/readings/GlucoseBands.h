@@ -36,7 +36,7 @@ struct GlucoseBands {
         if (sgv < 1) {
             return BG_LEVEL::INVALID;
         }
-        const int value = shown(sgv);
+        int value = shown(sgv);
         if (value <= shown(urgentLow)) {
             return BG_LEVEL::URGENT_LOW;
         }

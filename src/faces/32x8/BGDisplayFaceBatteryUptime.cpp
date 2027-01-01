@@ -61,7 +61,7 @@ void BGDisplayFaceBatteryUptime::showBatteryIndicator() {
 }
 
 string BGDisplayFaceBatteryUptime::formatUptime() {
-    const uint64_t uptimeMinutes = System::uptimeSeconds() / 60;
+    uint64_t uptimeMinutes = System::uptimeSeconds() / 60;
 
     if (uptimeMinutes < 100) {
         return to_string(uptimeMinutes) + "M";

@@ -21,7 +21,7 @@ const string SETTINGS_FILE = DATA_DIRECTORY "/settings.json";
 const string SECRETS_DIRECTORY = DATA_DIRECTORY "/secrets";
 
 void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
-    const DeserializationError error =
+    DeserializationError error =
         deserializeJson(doc, reinterpret_cast<const char*>(file.data), file.size);
     if (error) {
         DEBUG_PRINTF("Built-in settings could not be read: %s", error.c_str());
@@ -51,7 +51,7 @@ string ConfigStore::readSecret(const char* key) {
 }
 
 bool ConfigStore::writeSecret(const char* key, const string& value) {
-    const string path = SECRETS_DIRECTORY + "/" + key;
+    string path = SECRETS_DIRECTORY + "/" + key;
     if (value.empty()) {
         return unlink(path.c_str()) == 0 || errno == ENOENT;
     }

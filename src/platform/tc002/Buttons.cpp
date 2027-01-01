@@ -22,8 +22,8 @@ int openInput(const char* wanted) {
     DIR* directory = opendir("/dev/input");
     int found = -1;
     while (const dirent* entry = directory != nullptr ? readdir(directory) : nullptr) {
-        const string path = string("/dev/input/") + entry->d_name;
-        const int device =
+        string path = string("/dev/input/") + entry->d_name;
+        int device =
             entry->d_name[0] == '.' ? -1 : open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         char name[64] = {};
         if (device < 0) {
@@ -53,7 +53,7 @@ bool Buttons::isDown(Button button) {
     if (keys < 0 || ioctl(keys, EVIOCGKEY(sizeof(down)), down) < 0) {
         return false;
     }
-    const auto isKeyDown = [&down](int key) { return (down[key / 8] >> (key % 8) & 1) != 0; };
+    auto isKeyDown = [&down](int key) { return (down[key / 8] >> (key % 8) & 1) != 0; };
     switch (button) {
         case Button::LEFT:
             return isKeyDown(KEY_DOWN);

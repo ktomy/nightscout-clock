@@ -52,30 +52,30 @@ bool syncTime(const string& server) {
     if (getaddrinfo(server.c_str(), "123", &hints, &address) != 0) {
         return false;
     }
-    const int connection = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
-    const timeval patience = {3, 0};
+    int connection = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    timeval patience = {3, 0};
     setsockopt(connection, SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof(patience));
-    const bool connected = connect(connection, address->ai_addr, address->ai_addrlen) == 0;
+    bool connected = connect(connection, address->ai_addr, address->ai_addrlen) == 0;
     freeaddrinfo(address);
 
     uint8_t packet[48] = {0x23};  // Version 4, client.
     // The server returns this number, which tells its answer from a late one or a forged one.
     System::fillRandom(packet + 40, 8);
     uint8_t answer[48];
-    const auto sent = Clock::now();
-    const bool ok = connected && send(connection, packet, sizeof(packet), 0) == sizeof(packet) &&
-                    recv(connection, answer, sizeof(answer), 0) == sizeof(answer) &&
-                    memcmp(answer + 24, packet + 40, 8) == 0 && (answer[0] & 7) == 4 && answer[1] != 0;
-    const auto underway = std::chrono::duration<double>(Clock::now() - sent).count();
+    auto sent = Clock::now();
+    bool ok = connected && send(connection, packet, sizeof(packet), 0) == sizeof(packet) &&
+              recv(connection, answer, sizeof(answer), 0) == sizeof(answer) &&
+              memcmp(answer + 24, packet + 40, 8) == 0 && (answer[0] & 7) == 4 && answer[1] != 0;
+    auto underway = std::chrono::duration<double>(Clock::now() - sent).count();
     close(connection);
     if (!ok) {
         return false;
     }
-    const uint32_t seconds = readBigEndian(answer + 40);
+    uint32_t seconds = readBigEndian(answer + 40);
     // The 32 bits run over in 2036.
-    const int64_t since1970 =
+    int64_t since1970 =
         static_cast<int64_t>(seconds) - SECONDS_1900_TO_1970 + (seconds < 0x80000000U ? 1LL << 32 : 0);
-    const double now =
+    double now =
         static_cast<double>(since1970) + readBigEndian(answer + 44) / 4294967296.0 + underway / 2;
     timeval time;
     time.tv_sec = static_cast<time_t>(now);
@@ -90,7 +90,7 @@ void keepTime() {
             std::lock_guard<std::mutex> lock(timeMutex);
             server = timeServer;
         }
-        const bool ok = syncTime(server);
+        bool ok = syncTime(server);
         std::unique_lock<std::mutex> lock(timeMutex);
         timeServerChanged.wait_for(
             lock, std::chrono::seconds(ok ? SYNC_INTERVAL_S : RETRY_INTERVAL_S),
@@ -126,7 +126,7 @@ void System::setTimezone(const char* posixTimezone) {
 
 void System::startTimeSync(const char* server) {
     std::lock_guard<std::mutex> lock(timeMutex);
-    const bool first = timeServer.empty();
+    bool first = timeServer.empty();
     timeServer = server;
     if (first) {
         std::thread(keepTime).detach();

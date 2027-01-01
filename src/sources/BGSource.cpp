@@ -95,7 +95,7 @@ void BGSource::tick() {
         DEBUG_PRINTF("Deleted %zu old readings", deletedCount);
 #endif
 
-        const bool wasConnected = firstConnectionSuccess;
+        bool wasConnected = firstConnectionSuccess;
         if (!wasConnected) {
             DisplayManager.showMessage("TO API", COLOR_WHITE);
         }
@@ -149,7 +149,7 @@ bool BGSource::hasNewData(unsigned long long epochToCompare) {
 const GlucoseReadings& BGSource::getGlucoseData() { return glucoseReadings; }
 
 BG_TREND BGSource::parseDirection(const string& directionInput) {
-    const string direction = Text::toLower(directionInput);
+    string direction = Text::toLower(directionInput);
     BG_TREND trend = BG_TREND::NONE;
     if (direction == "doubleup") {
         trend = BG_TREND::DOUBLE_UP;

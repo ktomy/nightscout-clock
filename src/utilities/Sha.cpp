@@ -14,12 +14,12 @@ uint32_t rotateRight(uint32_t value, int bits) { return (value >> bits) | (value
 // hands each to `state.addBlock()` as sixteen big-endian words.
 template <typename State>
 void addAll(State& state, const string& data) {
-    const size_t blocks = (data.size() + 8) / BLOCK + 1;
-    const uint64_t bits = static_cast<uint64_t>(data.size()) * 8;
+    size_t blocks = (data.size() + 8) / BLOCK + 1;
+    uint64_t bits = static_cast<uint64_t>(data.size()) * 8;
     for (size_t block = 0; block < blocks; block++) {
         uint32_t words[16] = {};
         for (size_t i = 0; i < BLOCK; i++) {
-            const size_t position = block * BLOCK + i;
+            size_t position = block * BLOCK + i;
             uint8_t byte = 0;
             if (position < data.size()) {
                 byte = static_cast<uint8_t>(data[position]);
@@ -63,7 +63,7 @@ struct Sha1State {
             } else {
                 f = b ^ c ^ d, k = 0xCA62C1D6;
             }
-            const uint32_t next = rotateLeft(a, 5) + f + e + k + w[i];
+            uint32_t next = rotateLeft(a, 5) + f + e + k + w[i];
             e = d, d = c, c = rotateLeft(b, 30), b = a, a = next;
         }
         h[0] += a, h[1] += b, h[2] += c, h[3] += d, h[4] += e;
@@ -91,9 +91,8 @@ struct Sha256State {
                 w[i] = words[i];
                 continue;
             }
-            const uint32_t s0 =
-                rotateRight(w[i - 15], 7) ^ rotateRight(w[i - 15], 18) ^ (w[i - 15] >> 3);
-            const uint32_t s1 = rotateRight(w[i - 2], 17) ^ rotateRight(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            uint32_t s0 = rotateRight(w[i - 15], 7) ^ rotateRight(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            uint32_t s1 = rotateRight(w[i - 2], 17) ^ rotateRight(w[i - 2], 19) ^ (w[i - 2] >> 10);
             w[i] = w[i - 16] + s0 + w[i - 7] + s1;
         }
         uint32_t v[8];
@@ -101,11 +100,11 @@ struct Sha256State {
             v[i] = h[i];
         }
         for (int i = 0; i < 64; i++) {
-            const uint32_t s1 = rotateRight(v[4], 6) ^ rotateRight(v[4], 11) ^ rotateRight(v[4], 25);
-            const uint32_t choice = (v[4] & v[5]) ^ (~v[4] & v[6]);
-            const uint32_t t1 = v[7] + s1 + choice + SHA256_K[i] + w[i];
-            const uint32_t s0 = rotateRight(v[0], 2) ^ rotateRight(v[0], 13) ^ rotateRight(v[0], 22);
-            const uint32_t majority = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
+            uint32_t s1 = rotateRight(v[4], 6) ^ rotateRight(v[4], 11) ^ rotateRight(v[4], 25);
+            uint32_t choice = (v[4] & v[5]) ^ (~v[4] & v[6]);
+            uint32_t t1 = v[7] + s1 + choice + SHA256_K[i] + w[i];
+            uint32_t s0 = rotateRight(v[0], 2) ^ rotateRight(v[0], 13) ^ rotateRight(v[0], 22);
+            uint32_t majority = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
             for (int j = 7; j > 0; j--) {
                 v[j] = v[j - 1];
             }

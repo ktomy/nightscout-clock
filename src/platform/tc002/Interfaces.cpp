@@ -18,9 +18,9 @@
 
 namespace {
 bool control(unsigned long request, void* argument) {
-    const int connection = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
-    const bool ok = connection >= 0 && ioctl(connection, request, argument) == 0;
-    const int failure = errno;
+    int connection = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    bool ok = connection >= 0 && ioctl(connection, request, argument) == 0;
+    int failure = errno;
     if (connection >= 0) {
         close(connection);
     }
@@ -66,7 +66,7 @@ bool Interfaces::setAddress(const string& interface, in_addr address, in_addr ne
     if (address.s_addr == 0) {
         return true;
     }
-    const in_addr everybody = {address.s_addr | ~netmask.s_addr};
+    in_addr everybody = {address.s_addr | ~netmask.s_addr};
     return setOne(interface, SIOCSIFNETMASK, netmask) && setOne(interface, SIOCSIFBRDADDR, everybody);
 }
 
@@ -84,7 +84,7 @@ bool Interfaces::setMac(const string& interface, const uint8_t (&mac)[6]) {
     change.ifr_hwaddr.sa_family = ARPHRD_ETHER;
     memcpy(change.ifr_hwaddr.sa_data, mac, sizeof(mac));
     setUp(interface, false);
-    const bool ok = control(SIOCSIFHWADDR, &change);
+    bool ok = control(SIOCSIFHWADDR, &change);
     return setUp(interface, true) && ok;
 }
 

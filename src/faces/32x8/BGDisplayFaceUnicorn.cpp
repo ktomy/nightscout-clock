@@ -57,18 +57,18 @@ uint32_t scramble(uint32_t a, uint32_t b) {
 // runs at a whole or a half half-column a step, so the bands never move in step.
 int runDash(int band, int col, unsigned long frame) {
     const unsigned long SLOT = 12;
-    const unsigned long step = frame % LOOP_STEPS;
+    unsigned long step = frame % LOOP_STEPS;
     int nearest = 16;
     const unsigned long SLOTS = LOOP_STEPS / SLOT;
     for (unsigned long slot = 0; slot < SLOTS; slot++) {
-        const uint32_t h = scramble(band + 1, slot);
+        uint32_t h = scramble(band + 1, slot);
         // A slot may skip its light, but never two in a row, so no band sits still for long.
         if (h % 8 >= 5 && scramble(band + 1, (slot + SLOTS - 1) % SLOTS) % 8 < 5) {
             continue;
         }
-        const unsigned long start = slot * SLOT + (h >> 8) % SLOT;
-        const unsigned long elapsed = (step + LOOP_STEPS - start) % LOOP_STEPS;
-        const int dash = 2 * col - static_cast<int>(elapsed / (1 + (h >> 16) % 2));
+        unsigned long start = slot * SLOT + (h >> 8) % SLOT;
+        unsigned long elapsed = (step + LOOP_STEPS - start) % LOOP_STEPS;
+        int dash = 2 * col - static_cast<int>(elapsed / (1 + (h >> 16) % 2));
         if (dash >= 0 && dash < nearest) {
             nearest = dash;
         }
@@ -78,22 +78,22 @@ int runDash(int band, int col, unsigned long frame) {
 
 // The darkest shade of a color whose lit channels still light at the lowest brightness.
 uint16_t dim(uint16_t color) {
-    const uint16_t r = min<uint16_t>((color >> 11) & 0x1F, 24);
-    const uint16_t g = min<uint16_t>((color >> 5) & 0x3F, 46);
-    const uint16_t b = min<uint16_t>(color & 0x1F, 24);
+    uint16_t r = min<uint16_t>((color >> 11) & 0x1F, 24);
+    uint16_t g = min<uint16_t>((color >> 5) & 0x3F, 46);
+    uint16_t b = min<uint16_t>(color & 0x1F, 24);
     return (r << 11) | (g << 5) | b;
 }
 
 // A darker shade of a color. From a fifth of the brightness range up it is the fraction asked for; below
 // that the shade is capped so it still lights.
 uint16_t shade(uint16_t color, float fraction) {
-    const int rich = MIN_BRIGHTNESS + (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 8;
+    int rich = MIN_BRIGHTNESS + (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 8;
     if (DisplayManager.getBrightness() < rich) {
         return dim(color);
     }
-    const uint16_t r = static_cast<uint16_t>(((color >> 11) & 0x1F) * fraction);
-    const uint16_t g = static_cast<uint16_t>(((color >> 5) & 0x3F) * fraction);
-    const uint16_t b = static_cast<uint16_t>((color & 0x1F) * fraction);
+    uint16_t r = static_cast<uint16_t>(((color >> 11) & 0x1F) * fraction);
+    uint16_t g = static_cast<uint16_t>(((color >> 5) & 0x3F) * fraction);
+    uint16_t b = static_cast<uint16_t>((color & 0x1F) * fraction);
     return (r << 11) | (g << 5) | b;
 }
 
@@ -105,14 +105,14 @@ const int TWINKLE_STEPS = 4;
 
 // How many steps into a twinkle a cell is, or -1 when it is not twinkling.
 int twinkleAge(int cell, unsigned long frame) {
-    const unsigned long offset = scramble(cell, 99) % TWINKLE_PERIOD;
-    const unsigned long step = (frame % LOOP_STEPS + offset) % LOOP_STEPS;
-    const uint32_t h = scramble(cell + 7, step / TWINKLE_PERIOD);
+    unsigned long offset = scramble(cell, 99) % TWINKLE_PERIOD;
+    unsigned long step = (frame % LOOP_STEPS + offset) % LOOP_STEPS;
+    uint32_t h = scramble(cell + 7, step / TWINKLE_PERIOD);
     if (static_cast<int>(h % 8) >= TWINKLE_CHANCE) {
         return -1;
     }
-    const int age = static_cast<int>(step % TWINKLE_PERIOD) -
-                    static_cast<int>((h >> 8) % (TWINKLE_PERIOD - TWINKLE_STEPS));
+    int age = static_cast<int>(step % TWINKLE_PERIOD) -
+              static_cast<int>((h >> 8) % (TWINKLE_PERIOD - TWINKLE_STEPS));
     return age >= 0 && age < TWINKLE_STEPS ? age : -1;
 }
 
@@ -127,18 +127,15 @@ const uint16_t LOWEST_MANE[3] = {0xF81F, 0x001F, 0x07FF};
 void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     auto lastReading = readings.back();
 
-    const uint16_t staleColor = getDataOldColor();
+    uint16_t staleColor = getDataOldColor();
     for (int row = 0; row < SPRITE_HEIGHT; row++) {
         for (int col = 0; col < SPRITE_WIDTH; col++) {
-            const char cell = UNICORN_ART[row][col];
+            char cell = UNICORN_ART[row][col];
             if (cell == '.' || bandOf(cell) >= 0) {
                 continue;
             }
             // Keep the eye dark so it remains distinct from the stale-colored face.
-            const uint16_t color = cell == 'E'   ? EYE
-                                   : dataIsOld   ? staleColor
-                                   : cell == 'H' ? HORN
-                                                 : BODY;
+            uint16_t color = cell == 'E' ? EYE : dataIsOld ? staleColor : cell == 'H' ? HORN : BODY;
             DisplayManager.drawPixel(col, row, color);
         }
     }
@@ -147,9 +144,9 @@ void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool da
     // The reading sits two dark columns from the mane's tips; one too wide for that moves out to the
     // right edge. The age bars stay at the edge.
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
-    const int width =
+    int width =
         DisplayManager.getTextWidth(getPrintableReading(lastReading.sgv, FONT_TYPE::MEDIUM).c_str(), 2);
-    const bool fits = MATRIX_WIDTH - 1 - width >= SPRITE_WIDTH + 2;
+    bool fits = MATRIX_WIDTH - 1 - width >= SPRITE_WIDTH + 2;
     showReading(
         lastReading, fits ? MATRIX_WIDTH - 1 : MATRIX_WIDTH + 1, 6, TEXT_ALIGNMENT::RIGHT,
         FONT_TYPE::MEDIUM, dataIsOld);
@@ -187,11 +184,11 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
         default:
             return false;
     }
-    const int width = high - low;
+    int width = high - low;
     if (width <= 0) {
         return false;
     }
-    const int quarters = 4 * (bands.shown(sgv) - low);
+    int quarters = 4 * (bands.shown(sgv) - low);
     if (quarters < width) {
         color = getBandColor(below);
     } else if (quarters > 3 * width) {
@@ -203,17 +200,17 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
 }
 
 void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame) {
-    const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
-    const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
-    const bool urgent = isUrgent(level);
-    const MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;
-    const bool wisps = moving && !dataIsOld;
+    BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
+    bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
+    bool urgent = isUrgent(level);
+    MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;
+    bool wisps = moving && !dataIsOld;
     uint16_t neighbour = 0;
-    const bool mixes = moving && !dataIsOld && maneNeighbour(sgv, level, neighbour);
+    bool mixes = moving && !dataIsOld && maneNeighbour(sgv, level, neighbour);
     // The run flow at the lowest brightness uses its own colors for an in-range reading, and its tips
     // stay put so they leave no dark cell. Out of range keeps the glucose colors.
-    const bool lowest = moving && !dataIsOld && inRange && flow == MANE_FLOW::RUN &&
-                        DisplayManager.getBrightness() <= MIN_BRIGHTNESS;
+    bool lowest = moving && !dataIsOld && inRange && flow == MANE_FLOW::RUN &&
+                  DisplayManager.getBrightness() <= MIN_BRIGHTNESS;
 
     // Moving tips drift a row up or down into empty cells, so those cells are cleared before the mane is
     // drawn.
@@ -234,59 +231,57 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
 
     for (int row = 0; row < SPRITE_HEIGHT; row++) {
         for (int col = 0; col < SPRITE_WIDTH; col++) {
-            const char cell = UNICORN_ART[row][col];
-            const int band = bandOf(cell);
+            char cell = UNICORN_ART[row][col];
+            int band = bandOf(cell);
             if (band < 0) {
                 continue;
             }
             // Counted from the bottom band, so the colors flow down the mane.
-            const int index = MANE_BANDS - 1 - band;
+            int index = MANE_BANDS - 1 - band;
             uint16_t color;
             if (dataIsOld) {
                 color = getDataOldColor();
             } else if (moving && flow == MANE_FLOW::RUN) {
-                const int cellId = row * SPRITE_WIDTH + col;
+                int cellId = row * SPRITE_WIDTH + col;
                 if (lowest) {
                     // The lowest-brightness colors, twinkling; two in five twinkles flash the glucose
                     // band's color.
-                    const int age = twinkleAge(cellId, frame);
-                    const bool banded =
-                        scramble(cellId + 11, (frame % LOOP_STEPS) / TWINKLE_PERIOD) % 5 < 2;
+                    int age = twinkleAge(cellId, frame);
+                    bool banded = scramble(cellId + 11, (frame % LOOP_STEPS) / TWINKLE_PERIOD) % 5 < 2;
                     color = age < 0 || age >= 2 ? LOWEST_MANE[band / 2]
                             : banded            ? getBandColor(level)
                                                 : LOWEST_MANE[(band / 2 + 1) % 3];
                 } else if (inRange && !mixes) {
                     // The bands hold their colors while single cells twinkle at random: a flash of the
                     // next band's color, then a darker shade.
-                    const uint16_t held = IN_RANGE_COLORS[min(4, band)];
-                    const int age = twinkleAge(cellId, frame);
+                    uint16_t held = IN_RANGE_COLORS[min(4, band)];
+                    int age = twinkleAge(cellId, frame);
                     color = age < 0   ? held
                             : age < 2 ? IN_RANGE_COLORS[(min(4, band) + 1) % MANE_BANDS]
                                       : shade(held, 0.55f);
                 } else if (urgent) {
                     // Past an urgent limit the lights are steady dark stripes.
-                    const int dash =
-                        ((2 * col - static_cast<int>(frame % 16) + 3 * band) % 16 + 16) % 16;
+                    int dash = ((2 * col - static_cast<int>(frame % 16) + 3 * band) % 16 + 16) % 16;
                     color = dash % 8 < 2 ? 0 : getBandColor(level);
                 } else {
                     // Near a limit, or low or high, lights run along each band toward the tips at
                     // irregular times.
-                    const int dash = runDash(band, col, frame);
+                    int dash = runDash(band, col, frame);
                     // Every third band holds the neighbouring band's color when the reading is near it.
-                    const uint16_t held = mixes && index % 3 == 0 ? neighbour
-                                          : inRange               ? IN_RANGE_COLORS[min(4, band)]
-                                                                  : getMotionColor(level, 1, index, 0);
+                    uint16_t held = mixes && index % 3 == 0 ? neighbour
+                                    : inRange               ? IN_RANGE_COLORS[min(4, band)]
+                                                            : getMotionColor(level, 1, index, 0);
                     // A shadow trails the light, so it reads as a comet rather than a blink.
                     // The light is the next band's color in range, so the mane never shows white.
-                    const uint16_t light = inRange && !(mixes && index % 3 == 0)
-                                               ? IN_RANGE_COLORS[(min(4, band) + 1) % MANE_BANDS]
-                                               : held;
+                    uint16_t light = inRange && !(mixes && index % 3 == 0)
+                                         ? IN_RANGE_COLORS[(min(4, band) + 1) % MANE_BANDS]
+                                         : held;
                     color = dash < 2 ? light : dash < 6 ? shade(held, 0.62f) : held;
                 }
             } else if (moving) {
                 // Back: a new color every five columns slides toward the tips, a column a step. The step
                 // count wraps after whole color loops, so the motion never jumps.
-                const unsigned long step =
+                unsigned long step =
                     flow == MANE_FLOW::BACK ? (SPRITE_WIDTH - 1 - col + frame % 30) / 5 : frame;
                 color = mixes && (index + step) % 3 == 0 ? neighbour
                         : inRange                        ? IN_RANGE_COLORS[(index + step) % MANE_BANDS]
@@ -301,10 +296,10 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
             int drawRow = row;
             if (wisps && !lowest && cell >= 'a') {
                 // Each tip picks up, down or stay at its own irregular moments, four steps at a time.
-                const uint32_t tip = scramble(col * SPRITE_HEIGHT + row, 0);
-                const uint32_t pick = scramble(tip, ((frame + tip % 4) % LOOP_STEPS) / 4);
-                const int drift = pick % 4 == 0 ? -1 : pick % 4 == 1 ? 1 : 0;
-                const int near = row + drift;
+                uint32_t tip = scramble(col * SPRITE_HEIGHT + row, 0);
+                uint32_t pick = scramble(tip, ((frame + tip % 4) % LOOP_STEPS) / 4);
+                int drift = pick % 4 == 0 ? -1 : pick % 4 == 1 ? 1 : 0;
+                int near = row + drift;
                 if (near >= 0 && near < SPRITE_HEIGHT && UNICORN_ART[near][col] == '.') {
                     drawRow = near;
                     DisplayManager.drawPixel(col, row, 0);

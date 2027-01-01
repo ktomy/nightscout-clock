@@ -108,7 +108,7 @@ void BGDisplayManager_::setFace(const string& id) { setFaceByIndex(findFaceIndex
 
 // Safe to call from the web server task: it only records the face, and tick() switches to it.
 bool BGDisplayManager_::requestFace(const string& id) {
-    const int index = findFaceIndex(id);
+    int index = findFaceIndex(id);
     if (index < 0) {
         return false;
     }
@@ -188,7 +188,7 @@ void BGDisplayManager_::updateFaceCycle() {
         return;
     }
 
-    const uint32_t intervalMillis =
+    uint32_t intervalMillis =
         static_cast<uint32_t>(SettingsManager.settings.face_cycle_interval_seconds) * 1000;
     if (currentMillis - lastFaceCycleMillis >= intervalMillis) {
         showNextFace();
@@ -204,7 +204,7 @@ void BGDisplayManager_::updateSurpriseMode() {
 }
 
 void BGDisplayManager_::tick() {
-    const bool brightnessOverlayActive = DisplayManager.isBrightnessOverlayActive();
+    bool brightnessOverlayActive = DisplayManager.isBrightnessOverlayActive();
     if (brightnessOverlayActive) {
         brightnessOverlayWasActive = true;
         return;
@@ -220,7 +220,7 @@ void BGDisplayManager_::tick() {
     updateFaceSchedule();
     updateFaceCycle();
     updateSurpriseMode();
-    const int requestedFace = pendingFaceIndex.exchange(-1);
+    int requestedFace = pendingFaceIndex.exchange(-1);
     if (requestedFace >= 0) {
         setFaceByIndex(requestedFace);
     }
@@ -234,7 +234,7 @@ void BGDisplayManager_::tick() {
         requestedFaceSteps++;
     }
     if (!MATRIX_OFF && currentFace->needsFrequentRefresh()) {
-        const uint32_t now = System::millis();
+        uint32_t now = System::millis();
         if (now - lastFrequentRefreshMillis >= currentFace->getFrequentRefreshIntervalMs()) {
             lastFrequentRefreshMillis = now;
             runRenderCycle(RenderReason::FORCED, ServerManager.getTimezonedTime());
@@ -250,7 +250,7 @@ void BGDisplayManager_::tick() {
 // or at any time for a face that animates without fresh data.
 // Returns false when there is nothing to draw, or `redraw` is false and this step is already shown.
 bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
-    const unsigned long stepMillis = currentFace->getAnimationStepMillis();
+    unsigned long stepMillis = currentFace->getAnimationStepMillis();
     if (stepMillis == 0) {
         return false;
     }
@@ -258,7 +258,7 @@ bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
         return false;
     }
 
-    const unsigned long frame = System::millis() / stepMillis;
+    unsigned long frame = System::millis() / stepMillis;
     if (frame == lastAnimationFrame && !redraw) {
         return false;
     }
@@ -308,7 +308,7 @@ void BGDisplayManager_::updateFaceSchedule() {
     if (!ServerManager.tryGetTimezonedTime(now)) {
         return;
     }
-    const int minuteOfDay = now.tm_hour * 60 + now.tm_min;
+    int minuteOfDay = now.tm_hour * 60 + now.tm_min;
 
     int current = static_cast<int>(faceSchedule.size()) - 1;
     for (size_t i = 0; i < faceSchedule.size(); i++) {
@@ -317,7 +317,7 @@ void BGDisplayManager_::updateFaceSchedule() {
         }
     }
 
-    const bool reachedRowTime =
+    bool reachedRowTime =
         minuteOfDay == faceSchedule[current].startMinutes && minuteOfDay != lastScheduleMinuteOfDay;
     lastScheduleMinuteOfDay = minuteOfDay;
 

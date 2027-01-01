@@ -40,7 +40,7 @@ LowBatteryAlert lowBatteryAlert;
 
 int linearBrightness(float averageLight) {
     // Full brightness from a quarter of what a 12-bit reading could be, the most a 10-bit one is.
-    const int percent = static_cast<int>(averageLight / 4095.0 * 100.0 * 4);
+    int percent = static_cast<int>(averageLight / 4095.0 * 100.0 * 4);
     return MIN_BRIGHTNESS + percent * (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 100;
 }
 
@@ -57,15 +57,15 @@ int dimmedBrightness(float lux) {
         t = 0.0f;
     } else if (lux < LUX_KNEE_ROOM) {
         // Between dark and indoor: gentle ramp (gamma slightly > 1 to hold dim lower-end)
-        const float u = (lux - LUX_KNEE_DARK) / (LUX_KNEE_ROOM - LUX_KNEE_DARK);  // 0..1
+        float u = (lux - LUX_KNEE_DARK) / (LUX_KNEE_ROOM - LUX_KNEE_DARK);  // 0..1
         t = powf(u, 1.6f) * 0.45f;  // tops at ~45% of the range by indoor
     } else {
         // Above indoor, go logarithmic so it gets obviously brighter in bright rooms
-        const float v = min(lux, LUX_MAX_REF);
-        const float w = log10f(v / LUX_KNEE_ROOM + 1.0f) / log10f(LUX_MAX_REF / LUX_KNEE_ROOM + 1.0f);
+        float v = min(lux, LUX_MAX_REF);
+        float w = log10f(v / LUX_KNEE_ROOM + 1.0f) / log10f(LUX_MAX_REF / LUX_KNEE_ROOM + 1.0f);
         t = 0.45f + w * 0.55f;  // fill the remaining 55% up to MAX
     }
-    const int target = static_cast<int>(lroundf(MIN_BRIGHTNESS + t * (MAX_BRIGHTNESS - MIN_BRIGHTNESS)));
+    int target = static_cast<int>(lroundf(MIN_BRIGHTNESS + t * (MAX_BRIGHTNESS - MIN_BRIGHTNESS)));
 
     // Light smoothing to avoid flicker when people move near the sensor
     if (previousDimmedBrightness < 0) {
@@ -139,10 +139,10 @@ void followLight() {
     lightReadingSum += raw - lightReadings[lightReadingIndex];
     lightReadings[lightReadingIndex] = raw;
     lightReadingIndex = (lightReadingIndex + 1) % LIGHT_READINGS;
-    const float averageLight = lightReadingSum / static_cast<float>(LIGHT_READINGS);
+    float averageLight = lightReadingSum / static_cast<float>(LIGHT_READINGS);
     CURRENT_LUX = roundf(photocell.addReading(raw) * 1000) / 1000;
 
-    const BRIGHTNES_MODE mode = SettingsManager.settings.brightness_mode;
+    BRIGHTNES_MODE mode = SettingsManager.settings.brightness_mode;
     if (MATRIX_OFF || DisplayManager.isBrightnessOverlayActive()) {
         return;
     }
@@ -177,7 +177,7 @@ void PeripheryManager_::tick() {
     leftButtonEvent(leftButton.update(Buttons::isDown(Button::LEFT), System::millis()));
     rightButtonEvent(rightButton.update(Buttons::isDown(Button::RIGHT), System::millis()));
 
-    if (const int steps = Buttons::takeKnobSteps(); steps != 0) {
+    if (int steps = Buttons::takeKnobSteps(); steps != 0) {
         DisplayManager.turnKnob(steps);
     }
 
@@ -198,7 +198,7 @@ void PeripheryManager_::tick() {
 }
 
 void PeripheryManager_::playRTTTLString(const string& rtttl) {
-    const Melody melody = parseRtttl(rtttl);
+    Melody melody = parseRtttl(rtttl);
     if (!melody.empty()) {
         Speaker::play(melody);
     }

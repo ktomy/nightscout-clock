@@ -7,7 +7,7 @@
 #include "utilities/Common.h"
 
 int parseTimeOfDayMinutes(const string& value) {
-    const size_t colon = value.find(':');
+    size_t colon = value.find(':');
     if (colon == string::npos || colon < 1 || value.length() - colon != 3) {
         return -1;
     }

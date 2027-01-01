@@ -91,7 +91,7 @@ Defaults parseDefaults(const string& text) {
         if (part.size() < 3 || part[1] != '=') {
             return;
         }
-        const int value = atoi(part.c_str() + 2);
+        int value = atoi(part.c_str() + 2);
         if (part[0] == 'd' && isNoteLength(value)) {
             defaults.duration = value;
         } else if (part[0] == 'o' && value >= 4 && value <= 7) {
@@ -105,7 +105,7 @@ Defaults parseDefaults(const string& text) {
 
 Note parseNote(const string& text, const Defaults& defaults) {
     size_t position = 0;
-    const auto next = [&text, &position]() { return position < text.size() ? text[position] : '\0'; };
+    auto next = [&text, &position]() { return position < text.size() ? text[position] : '\0'; };
 
     int duration = 0;
     while (isDigit(next()) && duration < 1000) {
@@ -126,9 +126,9 @@ Note parseNote(const string& text, const Defaults& defaults) {
         halfUnits += halfUnits / 2;
         position++;
     }
-    const int octave = isDigit(next()) ? next() - '0' : defaults.octave;
+    int octave = isDigit(next()) ? next() - '0' : defaults.octave;
 
-    const int unitMs = 60 * 1000 * 4 / defaults.beats / 32;
+    int unitMs = 60 * 1000 * 4 / defaults.beats / 32;
     return {
         semitone < 0 ? uint16_t{0} : frequencyOf(octave, semitone),
         static_cast<uint16_t>(unitMs * halfUnits / 2)};
@@ -137,15 +137,15 @@ Note parseNote(const string& text, const Defaults& defaults) {
 
 Melody parseRtttl(const string& rtttl) {
     Melody melody;
-    const size_t nameEnd = rtttl.find(':');
+    size_t nameEnd = rtttl.find(':');
     if (nameEnd == string::npos || nameEnd == 0) {
         return melody;
     }
-    const size_t defaultsEnd = rtttl.find(':', nameEnd + 1);
+    size_t defaultsEnd = rtttl.find(':', nameEnd + 1);
     if (defaultsEnd == string::npos) {
         return melody;
     }
-    const Defaults defaults = parseDefaults(rtttl.substr(nameEnd + 1, defaultsEnd - nameEnd - 1));
+    Defaults defaults = parseDefaults(rtttl.substr(nameEnd + 1, defaultsEnd - nameEnd - 1));
     forEachPart(rtttl, defaultsEnd + 1, [&melody, &defaults](const string& part) {
         melody.push_back(parseNote(part, defaults));
     });

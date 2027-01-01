@@ -33,7 +33,7 @@ char updateSlot() { return running() == 'a' ? 'b' : 'a'; }
 
 // The firmware to go back to. The installed one is there for as long as no second update has come.
 char otherSlot() {
-    const char slot = updateSlot();
+    char slot = updateSlot();
     return running() != Slots::INSTALLED && !Files::exists(Slots::path(slot)) ? Slots::INSTALLED : slot;
 }
 
@@ -48,9 +48,9 @@ bool isComplete(const string& path) {
             "ELF") != 0) {
         return false;
     }
-    const string trailer = firmware.substr(firmware.size() - Slots::TRAILER_SIZE);
+    string trailer = firmware.substr(firmware.size() - Slots::TRAILER_SIZE);
     firmware.resize(firmware.size() - Slots::TRAILER_SIZE);
-    const auto digest = sha256(firmware);
+    auto digest = sha256(firmware);
     return trailer.compare(0, Slots::MARK_SIZE, Slots::MARK) == 0 &&
            memcmp(trailer.data() + Slots::MARK_SIZE, digest.data(), digest.size()) == 0;
 }
@@ -66,7 +66,7 @@ bool select(char slot) {
 }  // namespace
 
 FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() {
-    const char slot = otherSlot();
+    char slot = otherSlot();
     if (!isComplete(Slots::path(slot))) {
         return OtherFirmware::NONE;
     }
@@ -74,7 +74,7 @@ FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() {
 }
 
 void FirmwareSlots::readOther(const std::function<bool(const uint8_t* data, size_t size)>& take) {
-    const int file = open(Slots::path(otherSlot()).c_str(), O_RDONLY | O_CLOEXEC);
+    int file = open(Slots::path(otherSlot()).c_str(), O_RDONLY | O_CLOEXEC);
     uint8_t piece[4096];
     ssize_t size;
     while (file >= 0 && (size = read(file, piece, sizeof(piece))) > 0 &&
@@ -112,7 +112,7 @@ bool FirmwareSlots::writeUpdate(const uint8_t* data, size_t size) {
     }
     size_t done = 0;
     while (done < size) {
-        const ssize_t written = write(updateFile, data + done, size - done);
+        ssize_t written = write(updateFile, data + done, size - done);
         if (written <= 0) {
             updateError = "the storage is full";
             abandonUpdate();
@@ -130,10 +130,10 @@ bool FirmwareSlots::endUpdate() {
     if (updateFile < 0) {
         return false;
     }
-    const bool written = updateMissing == 0 && fsync(updateFile) == 0;
+    bool written = updateMissing == 0 && fsync(updateFile) == 0;
     close(updateFile);
     updateFile = -1;
-    const string path = Slots::path(updateSlot());
+    string path = Slots::path(updateSlot());
     if (!written || !isComplete(updatePath())) {
         updateError = "the file is damaged";
     } else if (rename(updatePath().c_str(), path.c_str()) != 0) {
@@ -160,7 +160,7 @@ void FirmwareSlots::abandonUpdate() {
 const char* FirmwareSlots::error() { return updateError; }
 
 bool FirmwareSlots::selectOther() {
-    const char slot = otherSlot();
+    char slot = otherSlot();
     return isComplete(Slots::path(slot)) && select(slot);
 }
 

@@ -8,8 +8,7 @@
 #include "utilities/Common.h"
 
 void BGDisplayFaceTextBase::showReading(
-    const GlucoseReading reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment, FONT_TYPE font,
-    bool isOld) {
+    GlucoseReading reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment, FONT_TYPE font, bool isOld) {
     DisplayManager.setTextColor(isOld ? getDataOldColor() : getColorByBGValue(reading));
     printReading(reading, x, y, alignment, font);
 }
@@ -20,7 +19,7 @@ void BGDisplayFaceTextBase::printReading(
     DisplayManager.setFont(font);
 
     // A centered reading is already in the middle of the screen.
-    const int16_t shift = getLimitShift(reading.sgv, font);
+    int16_t shift = getLimitShift(reading.sgv, font);
     if (alignment == TEXT_ALIGNMENT::LEFT) {
         x += shift;
     } else if (alignment == TEXT_ALIGNMENT::RIGHT) {
@@ -39,8 +38,8 @@ int16_t BGDisplayFaceTextBase::getLimitShift(int sgv, FONT_TYPE font) {
     if (limit == nullptr || font != FONT_TYPE::LARGE) {
         return 0;
     }
-    const bool high = limit[0] == 'H';
-    const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
+    bool high = limit[0] == 'H';
+    bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
     return mmol ? (high ? 6 : 1) : (high ? 4 : 0);
 }
 
@@ -50,7 +49,7 @@ uint16_t BGDisplayFaceTextBase::getColorByBGValue(GlucoseReading reading) {
 }
 
 string BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) {
-    const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
+    bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
     return string(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
 }
 
@@ -140,7 +139,7 @@ const std::map<BG_TREND, const uint8_t*> glucoseTrendSymbols = {
 };
 
 void BGDisplayFaceTextBase::showTrendArrow(
-    const GlucoseReading reading, int16_t x, int16_t y, bool dataIsOld, uint16_t freshColor) {
+    GlucoseReading reading, int16_t x, int16_t y, bool dataIsOld, uint16_t freshColor) {
     if (dataIsOld) {
         DisplayManager.drawBitmap(x, y, symbol_dataOld, 5, 5, getDataOldColor());
         return;

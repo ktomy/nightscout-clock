@@ -82,12 +82,12 @@ struct DeltaResult {
 // whole number and mmol has one decimal place.
 template <typename Readings>
 DeltaResult calculateDelta(const Readings& readings, int64_t nowEpoch) {
-    const DeltaResult none = {false, 0, 0, false};
+    DeltaResult none = {false, 0, 0, false};
 
     bool hasAnchor = false;
     int64_t anchor = 0;
     for (const auto& reading : readings) {
-        const int64_t epoch = (int64_t)reading.epoch;
+        int64_t epoch = (int64_t)reading.epoch;
         if (epoch <= nowEpoch && (!hasAnchor || epoch > anchor)) {
             anchor = epoch;
             hasAnchor = true;
@@ -101,13 +101,13 @@ DeltaResult calculateDelta(const Readings& readings, int64_t nowEpoch) {
     int counts[DELTA_BUCKET_COUNT] = {};
     int64_t times[DELTA_BUCKET_COUNT] = {};
     for (const auto& reading : readings) {
-        const int64_t epoch = (int64_t)reading.epoch;
+        int64_t epoch = (int64_t)reading.epoch;
         if (epoch > nowEpoch || reading.sgv <= DELTA_MIN_VALID_SGV) {
             continue;
         }
         // Both ends of a bucket are inclusive, and a reading on a boundary goes in the newer bucket.
         for (int i = 0; i < DELTA_BUCKET_COUNT; i++) {
-            const int64_t centre = anchor - i * DELTA_BUCKET_SECONDS;
+            int64_t centre = anchor - i * DELTA_BUCKET_SECONDS;
             if (epoch >= centre - DELTA_BUCKET_SECONDS / 2 &&
                 epoch <= centre + DELTA_BUCKET_SECONDS / 2) {
                 if (counts[i] == 0 || epoch > times[i]) {
@@ -132,13 +132,12 @@ DeltaResult calculateDelta(const Readings& readings, int64_t nowEpoch) {
     }
 
     // Keep the order of operations from Nightscout, so floating-point results match.
-    const double recentMean = sums[0] / counts[0];
-    const double previousMean = sums[previous] / counts[previous];
-    const double absolute = recentMean - previousMean;
-    const double elapsedMins = (times[0] - times[previous]) / 60.0;
-    const bool interpolated = elapsedMins > DELTA_MAX_UNSCALED_MINUTES;
-    const double mean5MinsAgo =
-        interpolated ? recentMean - absolute / elapsedMins * 5 : recentMean - absolute;
+    double recentMean = sums[0] / counts[0];
+    double previousMean = sums[previous] / counts[previous];
+    double absolute = recentMean - previousMean;
+    double elapsedMins = (times[0] - times[previous]) / 60.0;
+    bool interpolated = elapsedMins > DELTA_MAX_UNSCALED_MINUTES;
+    double mean5MinsAgo = interpolated ? recentMean - absolute / elapsedMins * 5 : recentMean - absolute;
 
     return {
         true,
@@ -159,11 +158,11 @@ inline string formatDelta(double delta, bool mmol) {
 // delta needs three digits and does not fit on the screen, from 100 mg/dL or 10.0 mmol/L.
 template <typename Readings>
 string formatDiff(const Readings& readings, bool mmol, int64_t nowEpoch) {
-    const DeltaResult delta = calculateDelta(readings, nowEpoch);
+    DeltaResult delta = calculateDelta(readings, nowEpoch);
     if (!delta.valid) {
         return "?";
     }
-    const double value = mmol ? delta.mmol : delta.mgdl;
+    double value = mmol ? delta.mmol : delta.mgdl;
     if (std::fabs(value) >= (mmol ? 10.0 : 100.0)) {
         return "?";
     }

@@ -50,11 +50,11 @@ public:
         } else {
             // Sent from the one copy there is, piece by piece: a body can be larger than what is left
             // of the memory.
-            const auto body = std::make_shared<string>(std::move(response.body));
+            auto body = std::make_shared<string>(std::move(response.body));
             answer = request->beginResponse(
                 response.contentType.c_str(), body->size(),
                 [body](uint8_t* buffer, size_t space, size_t index) -> size_t {
-                    const size_t size = min(space, body->size() - index);
+                    size_t size = min(space, body->size() - index);
                     memcpy(buffer, body->data() + index, size);
                     return size;
                 });

@@ -25,8 +25,8 @@ float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the
 void showJoinAP() {
     SettingsManager.settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
     DisplayManager.setBrightness(70);
-    const string hint = "Join " + SettingsManager.settings.hostname +
-                        " Wi-fi network and go to http://" + WifiManager.myIP + "/";
+    string hint = "Join " + SettingsManager.settings.hostname + " Wi-fi network and go to http://" +
+                  WifiManager.myIP + "/";
 
     if (apModeHintPosition < -240) {
         apModeHintPosition = MATRIX_WIDTH;
@@ -47,7 +47,7 @@ void logMemory() {
         DEBUG_PRINTF("[mem] %s", Memory::report().c_str());
     }
     static size_t lowestSeen = SIZE_MAX;
-    const size_t lowest = Memory::lowestFree();
+    size_t lowest = Memory::lowestFree();
     if (lowest + 2048 < lowestSeen) {
         DEBUG_PRINTF("[mem] new low: lowest free heap %zu, free heap %zu", lowest, Memory::freeNow());
         lowestSeen = lowest;

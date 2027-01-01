@@ -97,7 +97,7 @@ string ConfigStore::readSecret(const char* key) {
     if (!prefs.begin(SECRETS_NAMESPACE, true, PARTITION)) {
         return "";
     }
-    const string value = prefs.isKey(key) ? prefs.getString(key, "").c_str() : "";
+    string value = prefs.isKey(key) ? prefs.getString(key, "").c_str() : "";
     prefs.end();
     return value;
 }

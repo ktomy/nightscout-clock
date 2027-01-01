@@ -92,34 +92,34 @@ public:
                 return false;
             }
         }
-        const string head = received.substr(0, end + 2);
+        string head = received.substr(0, end + 2);
         received.erase(0, end + 4);
 
         size_t lineEnd = head.find("\r\n");
-        const string first = head.substr(0, lineEnd);
-        const size_t space = first.find(' ');
-        const size_t secondSpace = first.find(' ', space + 1);
+        string first = head.substr(0, lineEnd);
+        size_t space = first.find(' ');
+        size_t secondSpace = first.find(' ', space + 1);
         if (space == string::npos || secondSpace == string::npos) {
             return false;
         }
         methodName = first.substr(0, space);
-        const string target = first.substr(space + 1, secondSpace - space - 1);
-        const size_t mark = target.find('?');
+        string target = first.substr(space + 1, secondSpace - space - 1);
+        size_t mark = target.find('?');
         path = decode(target.substr(0, mark));
         query = mark != string::npos ? target.substr(mark + 1) : "";
         for (size_t at = lineEnd + 2; at < head.size(); at = lineEnd + 2) {
             lineEnd = head.find("\r\n", at);
-            const string line = head.substr(at, lineEnd - at);
-            const size_t colon = line.find(':');
+            string line = head.substr(at, lineEnd - at);
+            size_t colon = line.find(':');
             if (colon != string::npos) {
-                const size_t value = line.find_first_not_of(" \t", colon + 1);
+                size_t value = line.find_first_not_of(" \t", colon + 1);
                 headers.emplace_back(
                     line.substr(0, colon), value != string::npos ? line.substr(value) : "");
             }
         }
         bodyLeft = strtoul(header("Content-Length").c_str(), nullptr, 10);
         if (strcasecmp(header("Expect").c_str(), "100-continue") == 0) {
-            const string go = "HTTP/1.1 100 Continue\r\n\r\n";
+            string go = "HTTP/1.1 100 Continue\r\n\r\n";
             Socket::sendAll(connection, go.data(), go.size(), TIMEOUT_MS);
         }
         return true;
@@ -152,9 +152,9 @@ public:
     }
     string parameter(const char* wanted) override {
         for (size_t at = 0; at < query.size();) {
-            const size_t end = min(query.find('&', at), query.size());
-            const string pair = query.substr(at, end - at);
-            const size_t equals = min(pair.find('='), pair.size());
+            size_t end = min(query.find('&', at), query.size());
+            string pair = query.substr(at, end - at);
+            size_t equals = min(pair.find('='), pair.size());
             if (decode(pair.substr(0, equals)) == wanted) {
                 return equals < pair.size() ? decode(pair.substr(equals + 1)) : "";
             }
@@ -172,10 +172,10 @@ public:
         answered = true;
     }
     void sendAnswer() {
-        const bool isFile = response.file.data != nullptr;
+        bool isFile = response.file.data != nullptr;
         const char* data =
             isFile ? reinterpret_cast<const char*>(response.file.data) : response.body.data();
-        const size_t size = isFile ? response.file.size : response.body.size();
+        size_t size = isFile ? response.file.size : response.body.size();
         string head =
             "HTTP/1.1 " + to_string(response.status) + " " + reasonOf(response.status) + "\r\n";
         if (!response.contentType.empty()) {
@@ -204,12 +204,12 @@ public:
 private:
     bool receiveMore() {
         char piece[8192];
-        const size_t size = Socket::receive(connection, piece, sizeof(piece), TIMEOUT_MS);
+        size_t size = Socket::receive(connection, piece, sizeof(piece), TIMEOUT_MS);
         received.append(piece, size);
         return size > 0;
     }
 
-    const int connection;
+    int connection;
     const Headers& defaultHeaders;
     string received;
     string methodName;
@@ -255,7 +255,7 @@ public:
 
     void begin() override {
         listener = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-        const int yes = 1;
+        int yes = 1;
         setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
         sockaddr_in address = {};
         address.sin_family = AF_INET;
@@ -297,8 +297,8 @@ private:
 
         bool takes(Request& request) {
             const string& wanted = request.pathOnly();
-            const bool below = match == RouteMatch::WITH_SUBPATHS &&
-                               wanted.compare(0, path.size() + 1, path + "/") == 0;
+            bool below = match == RouteMatch::WITH_SUBPATHS &&
+                         wanted.compare(0, path.size() + 1, path + "/") == 0;
             if (wanted != path && !below) {
                 return false;
             }
@@ -306,7 +306,7 @@ private:
                 return request.method() == method ||
                        (method == HttpMethod::GET && request.name() == "HEAD");
             }
-            const bool hasBody =
+            bool hasBody =
                 request.name() == "POST" || request.name() == "PUT" || request.name() == "PATCH";
             return request.method() == HttpMethod::GET ||
                    (hasBody &&
@@ -325,7 +325,7 @@ private:
                 std::this_thread::sleep_for(std::chrono::milliseconds(connections > 0 ? 1 : 0));
                 continue;
             }
-            const int connection = accept4(listener, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+            int connection = accept4(listener, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
             if (connection < 0) {
                 continue;
             }
@@ -364,7 +364,7 @@ private:
         if (!request.readHead()) {
             return;
         }
-        const std::shared_ptr<const Route> route = routeFor(request);
+        std::shared_ptr<const Route> route = routeFor(request);
         if (!route) {
             run([&] { notFound ? notFound(request) : request.send(404); });
         } else if (route->uploadHandler) {
@@ -403,7 +403,7 @@ private:
     void receiveUpload(const Route& route, Request& request) {
         Multipart parts(request.header("Content-Type"));
         size_t index = 0;
-        const Multipart::Take take = [&](const uint8_t* data, size_t size, bool final) {
+        Multipart::Take take = [&](const uint8_t* data, size_t size, bool final) {
             run([&] { route.uploadHandler(request, index, data, size, final); });
             index += size;
         };
@@ -414,7 +414,7 @@ private:
         run([&] { route.handler(request); });
     }
 
-    const uint16_t port;
+    uint16_t port;
     std::mutex mutex;  // Guards the routes and default headers.
     vector<std::shared_ptr<Route>> routes;
     Headers defaultHeaders;

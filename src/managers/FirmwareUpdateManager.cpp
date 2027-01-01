@@ -74,7 +74,7 @@ void FirmwareUpdateManager_::setup() {
 void FirmwareUpdateManager_::findPreviousFirmware() {
     // The other slot is empty after an install that erased the flash, and an update that failed leaves
     // a partial or corrupt firmware there.
-    const FirmwareSlots::OtherFirmware other = FirmwareSlots::checkOther();
+    FirmwareSlots::OtherFirmware other = FirmwareSlots::checkOther();
     if (other == FirmwareSlots::OtherFirmware::NONE) {
         DEBUG_PRINTLN("The other firmware slot holds no complete firmware");
         return;
@@ -96,8 +96,8 @@ void FirmwareUpdateManager_::findPreviousFirmware() {
                 continue;
             }
             inText = false;
-            const size_t colon = text.rfind(':');
-            const string kind = colon != string::npos ? text.substr(colon + 1) : "";
+            size_t colon = text.rfind(':');
+            string kind = colon != string::npos ? text.substr(colon + 1) : "";
             if (colon != 0 && (kind == "debug" || kind == "release")) {
                 previousVersion = text.substr(0, colon);
                 previousDebug = kind == "debug";
@@ -180,7 +180,7 @@ void FirmwareUpdateManager_::handleStatusGet(WebRequest& request) {
     if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
-    const State current = state;
+    State current = state;
     string body = string("{\"state\": \"") + stateName(current) + "\"";
     if (current == State::FAILED) {
         body += ", \"error\": \"" + failureText() + "\"";
@@ -250,7 +250,7 @@ void FirmwareUpdateManager_::handleUpload(
         markerFound = false;
         // The file's size, without the multipart framing around it. begin() refuses a file bigger than
         // the slot, and end() one that arrived shorter.
-        const long size = atol(request.header("X-Update-Size").c_str());
+        long size = atol(request.header("X-Update-Size").c_str());
         if (size <= 0) {
             fail("the upload did not give the firmware's size");
             return;
@@ -395,7 +395,7 @@ void FirmwareUpdateManager_::tick() {
         case State::RECEIVING: {
             // Read before System::millis(): the upload task updates it, and a value newer than the
             // System::millis() read would make the difference wrap around.
-            const uint32_t lastData = lastDataMs;
+            uint32_t lastData = lastDataMs;
             if (System::millis() - lastData > STALL_TIMEOUT_MS) {
                 // Only if the upload has not ended meanwhile, with its own outcome.
                 failIfStill(State::RECEIVING, "the upload stalled");

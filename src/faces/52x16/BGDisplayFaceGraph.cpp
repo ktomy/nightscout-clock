@@ -74,14 +74,14 @@ float valueAt(double epoch, const GlucoseReadings& readings) {
 void BGDisplayFaceGraph::drawGraph(
     int x, int y, int width, int height, int minutes, const GlucoseReadings& readings) {
     GlucoseBands bands = bgDisplayManager.getGlucoseBands();
-    const double secondsPerColumn = minutes * 60.0 / width;
+    double secondsPerColumn = minutes * 60.0 / width;
     // The right end is the newest reading's time, or now when that is long ago.
-    const double now = static_cast<double>(System::now());
-    const double age = readings.empty() ? 0 : now - static_cast<double>(readings.back().epoch);
-    const double end = age >= 0 && age < LONGEST_GAP_SECONDS ? now - age : now;
+    double now = static_cast<double>(System::now());
+    double age = readings.empty() ? 0 : now - static_cast<double>(readings.back().epoch);
+    double end = age >= 0 && age < LONGEST_GAP_SECONDS ? now - age : now;
 
-    for (const int limit : {bands.low, bands.high}) {
-        const int row = rowOf(static_cast<float>(limit), bands, height);
+    for (int limit : {bands.low, bands.high}) {
+        int row = rowOf(static_cast<float>(limit), bands, height);
         for (int column = (width - 1) % 4; column < width; column += 4) {
             DisplayManager.blendPixel(x + column, y + row, COLOR_GRAY, 5);
         }
@@ -91,7 +91,7 @@ void BGDisplayFaceGraph::drawGraph(
     // on each side of the jump.
     int previous = -1;
     for (int column = 0; column < width; column++) {
-        const double middle = end - (width - 1 - column + 0.5) * secondsPerColumn;
+        double middle = end - (width - 1 - column + 0.5) * secondsPerColumn;
         float value = valueAt(middle, readings);
         if (value < 0 && column == width - 1 && !readings.empty() &&
             static_cast<double>(readings.back().epoch) > middle) {
@@ -99,7 +99,7 @@ void BGDisplayFaceGraph::drawGraph(
         }
         // A reading alone, without a line to it, is a dot.
         for (GlucoseReading reading : readings) {
-            const double epoch = static_cast<double>(reading.epoch);
+            double epoch = static_cast<double>(reading.epoch);
             if (value < 0 && epoch > middle - secondsPerColumn / 2 &&
                 epoch <= middle + secondsPerColumn / 2) {
                 value = static_cast<float>(reading.sgv);
@@ -109,14 +109,14 @@ void BGDisplayFaceGraph::drawGraph(
             previous = -1;
             continue;
         }
-        const int row = rowOf(value, bands, height);
-        const uint16_t color = getBandColor(bands.level(static_cast<int>(std::lround(value))));
+        int row = rowOf(value, bands, height);
+        uint16_t color = getBandColor(bands.level(static_cast<int>(std::lround(value))));
         int from = row;
         if (previous >= 0 && std::abs(row - previous) > 1) {
             from = row > previous ? previous + 1 + (row - previous) / 2
                                   : previous - 1 - (previous - row) / 2;
             // The previous column's half.
-            const int step = row > previous ? 1 : -1;
+            int step = row > previous ? 1 : -1;
             for (int fill = previous + step; fill != from; fill += step) {
                 DisplayManager.drawPixel(x + column - 1, y + fill, color);
             }
@@ -141,12 +141,12 @@ RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) {
 void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     constexpr int ROW = MATRIX_HEIGHT / 2;
     GlucoseReading reading = readings.back();
-    const string text = textOf(reading);
-    const string diff = formatDiff(
+    string text = textOf(reading);
+    string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
     drawGraph(0, ROW, MATRIX_WIDTH, MATRIX_HEIGHT - ROW, GRAPH_MINUTES, readings);
-    const int textWidth = widthOf(text, textFont);
-    const int diffX = MATRIX_WIDTH - widthOf(diff, textFont);
+    int textWidth = widthOf(text, textFont);
+    int diffX = MATRIX_WIDTH - widthOf(diff, textFont);
     drawText(text, 0, 0, textFont, colorOf(reading, dataIsOld));
     drawArrow(
         reading, centered(trendArrows7.capitalHeight, textWidth, diffX), 0, trendArrows7, dataIsOld);

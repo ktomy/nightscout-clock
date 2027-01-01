@@ -54,7 +54,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(GlucoseReading reading, bool 
     // The expression follows the range, and a fall turns the in-range smile to shock. Each expression
     // swaps between its two frames. The color is the configured range color, so warning and urgent
     // differ and match the other faces.
-    const bool firstFrame = System::millis() / 300 % 2 == 0;
+    bool firstFrame = System::millis() / 300 % 2 == 0;
     const uint8_t* faceBmp = firstFrame ? MOOD_HAPPY_A : MOOD_HAPPY_B;
     if (bgLevel == BG_LEVEL::URGENT_LOW || bgLevel == BG_LEVEL::WARNING_LOW || isFallingFast) {
         faceBmp = firstFrame ? MOOD_SHOCKED_A : MOOD_SHOCKED_B;
@@ -75,7 +75,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(GlucoseReading reading, bool 
     uint8_t textLen = readingToDisplay.length();
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
     // Each character's width includes the one-pixel gap after it, which is not part of the drawn text.
-    const int16_t textWidth = DisplayManager.getTextWidth(readingToDisplay.c_str(), 2) - 1;
+    int16_t textWidth = DisplayManager.getTextWidth(readingToDisplay.c_str(), 2) - 1;
     int16_t x = SMILEY_WIDTH + (ARROW_X - SMILEY_WIDTH - textWidth) / 2;
     for (uint8_t i = 0; i < textLen; i++) {
         char buf[2] = {readingToDisplay[i], '\0'};

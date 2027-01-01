@@ -11,7 +11,7 @@ namespace {
 // A value in kB from one of the kernel's reports.
 size_t kilobytes(const char* path, const char* name) {
     string text;
-    const size_t at = Files::read(path, text) ? text.find(name) : string::npos;
+    size_t at = Files::read(path, text) ? text.find(name) : string::npos;
     return at != string::npos ? strtoul(text.c_str() + text.find(':', at) + 1, nullptr, 10) : 0;
 }
 }  // namespace

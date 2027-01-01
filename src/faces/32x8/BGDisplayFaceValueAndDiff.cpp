@@ -36,7 +36,7 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
 }
 
 string BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) {
-    const string diff = formatDiff(
+    string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
 
 #ifdef DEBUG_DISPLAY

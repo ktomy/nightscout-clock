@@ -27,9 +27,9 @@ pid_t launch(const vector<string>& command, const string& log) {
     }
     arguments.push_back(nullptr);
     // Opened before the fork: in a program with threads, the child may only make simple system calls.
-    const int output = open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
-    const int keep = propertyFile();
-    const pid_t child = fork();
+    int output = open(log.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    int keep = propertyFile();
+    pid_t child = fork();
     if (child == 0) {
         dup2(output, STDOUT_FILENO);
         dup2(output, STDERR_FILENO);
@@ -54,7 +54,7 @@ void forEachNamed(const string& name, const std::function<void(pid_t)>& act) {
         return;
     }
     while (const dirent* entry = readdir(processes)) {
-        const pid_t id = atoi(entry->d_name);
+        pid_t id = atoi(entry->d_name);
         string comm;
         if (id > 1 && Files::read(string("/proc/") + entry->d_name + "/comm", comm) &&
             comm == name + "\n") {
@@ -66,7 +66,7 @@ void forEachNamed(const string& name, const std::function<void(pid_t)>& act) {
 }  // namespace
 
 bool Processes::run(const vector<string>& command) {
-    const pid_t child = launch(command, "/dev/null");
+    pid_t child = launch(command, "/dev/null");
     int status = -1;
     return child > 0 && waitpid(child, &status, 0) == child && WIFEXITED(status) &&
            WEXITSTATUS(status) == 0;
@@ -92,7 +92,7 @@ void Processes::setProperty(const string& name, const string& value) {
 }
 
 void Processes::closeInheritedFiles() {
-    const int keep = propertyFile();
+    int keep = propertyFile();
     for (int file = STDERR_FILENO + 1; file < 256; file++) {
         if (file != keep) {
             fcntl(file, F_SETFD, FD_CLOEXEC);

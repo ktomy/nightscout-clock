@@ -32,8 +32,8 @@ void BGAlarmManager_::setup() {
     // Ranges hold shown values, whole mg/dL or tenths of a mmol/L, so a reading's alarm follows the
     // value on the screen: 180 and 181 mg/dL both show 10.0 and either both alarm or neither does.
     mmol = SettingsManager.settings.bg_units == BG_UNIT::MMOLL;
-    const auto shown = [this](int mgdl) { return toDisplayTenths(mgdl, mmol); };
-    const bool intensive = SettingsManager.settings.alarm_intensive_mode;
+    auto shown = [this](int mgdl) { return toDisplayTenths(mgdl, mmol); };
+    bool intensive = SettingsManager.settings.alarm_intensive_mode;
     if (SettingsManager.settings.alarm_urgent_low_enabled) {
         AlarmData alarmData;
         alarmData.bottom = shown(1);
@@ -129,16 +129,16 @@ void BGAlarmManager_::tick() {
         return;
     }
 
-    const long ageSeconds = glucoseReading->getSecondsAgo();
-    const long oldAfterSeconds = 60L * SettingsManager.settings.bg_data_too_old_threshold_minutes;
-    const int glucoseAlarm = ageSeconds <= oldAfterSeconds
-                                 ? glucoseAlarmFor(toDisplayTenths(glucoseReading->sgv, mmol))
-                                 : NO_ALARM;
-    const bool glucoseWindowOpen =
+    long ageSeconds = glucoseReading->getSecondsAgo();
+    long oldAfterSeconds = 60L * SettingsManager.settings.bg_data_too_old_threshold_minutes;
+    int glucoseAlarm = ageSeconds <= oldAfterSeconds
+                           ? glucoseAlarmFor(toDisplayTenths(glucoseReading->sgv, mmol))
+                           : NO_ALARM;
+    bool glucoseWindowOpen =
         glucoseAlarm != NO_ALARM && isInsideAlertWindow(enabledAlarms[glucoseAlarm].alertWindows);
-    const bool noDataWindowOpen = noDataAlarm != NO_ALARM && ageSeconds > noDataAfterSeconds &&
-                                  isInsideAlertWindow(noDataAlertWindows);
-    const int alarm = chooseAlarm(
+    bool noDataWindowOpen = noDataAlarm != NO_ALARM && ageSeconds > noDataAfterSeconds &&
+                            isInsideAlertWindow(noDataAlertWindows);
+    int alarm = chooseAlarm(
         ageSeconds, oldAfterSeconds, glucoseAlarm, glucoseWindowOpen, noDataAlarm, noDataAfterSeconds,
         noDataWindowOpen);
 
@@ -172,7 +172,7 @@ void BGAlarmManager_::tick() {
         return;
     }
 
-    const bool noData = alarm == noDataAlarm;
+    bool noData = alarm == noDataAlarm;
     const BGAlarmTiming& timing = noData ? noDataTiming : enabledAlarms[alarm].timing;
     if (schedule.update(
             alarm, timing, ServerManager.getUtcEpoch(), !bgDisplayManager.suppressesNewAlarms())) {

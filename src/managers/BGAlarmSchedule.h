@@ -31,8 +31,8 @@ const unsigned long ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS = 2;
 
 // An alert's timing from its settings.
 inline BGAlarmTiming makeAlarmTiming(int repeatSeconds, int snoozeMinutes, bool intensiveMode) {
-    const unsigned long repeat = intensiveMode ? ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS
-                                               : static_cast<unsigned long>(repeatSeconds);
+    unsigned long repeat = intensiveMode ? ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS
+                                         : static_cast<unsigned long>(repeatSeconds);
     return BGAlarmTiming{repeat, 60UL * snoozeMinutes};
 }
 

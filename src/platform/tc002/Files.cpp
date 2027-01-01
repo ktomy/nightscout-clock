@@ -12,7 +12,7 @@
 bool Files::exists(const string& path) { return access(path.c_str(), F_OK) == 0; }
 
 bool Files::makeDirectory(const string& path) {
-    const size_t slash = path.rfind('/');
+    size_t slash = path.rfind('/');
     if (mkdir(path.c_str(), 0700) == 0 || errno == EEXIST) {
         return true;
     }
@@ -21,7 +21,7 @@ bool Files::makeDirectory(const string& path) {
 }
 
 bool Files::read(const string& path, string& contents) {
-    const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) {
         return false;
     }
@@ -31,7 +31,7 @@ bool Files::read(const string& path, string& contents) {
     while ((got = ::read(file, piece, sizeof(piece))) > 0) {
         all.append(piece, static_cast<size_t>(got));
     }
-    const int failure = errno;
+    int failure = errno;
     close(file);
     errno = failure;
     if (got < 0) {
@@ -42,7 +42,7 @@ bool Files::read(const string& path, string& contents) {
 }
 
 void Files::syncDirectory(const string& path) {
-    const int directory = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    int directory = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (directory >= 0) {
         fsync(directory);
         close(directory);
@@ -50,18 +50,18 @@ void Files::syncDirectory(const string& path) {
 }
 
 bool Files::write(const string& path, const string& contents) {
-    const string directory = path.substr(0, path.rfind('/'));
-    const string temporary = path + ".new";
+    string directory = path.substr(0, path.rfind('/'));
+    string temporary = path + ".new";
     if (!makeDirectory(directory)) {
         return false;
     }
-    const int file = open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    int file = open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (file < 0) {
         return false;
     }
     size_t done = 0;
     while (done < contents.size()) {
-        const ssize_t written = ::write(file, contents.data() + done, contents.size() - done);
+        ssize_t written = ::write(file, contents.data() + done, contents.size() - done);
         if (written <= 0) {
             break;
         }
@@ -78,11 +78,11 @@ bool Files::write(const string& path, const string& contents) {
 }
 
 bool Files::tell(const string& path, const string& text) {
-    const int file = open(path.c_str(), O_WRONLY | O_CLOEXEC);
+    int file = open(path.c_str(), O_WRONLY | O_CLOEXEC);
     if (file < 0) {
         return false;
     }
-    const bool ok = ::write(file, text.data(), text.size()) == static_cast<ssize_t>(text.size());
+    bool ok = ::write(file, text.data(), text.size()) == static_cast<ssize_t>(text.size());
     close(file);
     return ok;
 }

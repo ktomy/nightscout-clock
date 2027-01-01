@@ -61,7 +61,7 @@ bool load(AudioLibrary& audio) {
         }
     }
     bool complete = true;
-    const auto find = [&complete](auto& function, const char* name) {
+    auto find = [&complete](auto& function, const char* name) {
         function =
             reinterpret_cast<std::remove_reference_t<decltype(function)>>(dlsym(RTLD_DEFAULT, name));
         complete = complete && function != nullptr;
@@ -125,7 +125,7 @@ public:
 
 private:
     const AudioLibrary& audio;
-    const uint32_t number;
+    uint32_t number;
     int16_t samples[SAMPLES] = {};
     int count = 0;
 };
@@ -133,15 +133,14 @@ private:
 // A tone with its first overtones, which a small speaker plays better than the low tone itself, and that
 // starts and ends softly, without a click.
 bool playNote(Output& output, const Note& note) {
-    const int length = note.milliseconds * (RATE / 1000);
-    const int ramp = min(length / 4, RATE / 200);
+    int length = note.milliseconds * (RATE / 1000);
+    int ramp = min(length / 4, RATE / 200);
     if (note.frequency > 0) {
-        const float step = 2 * static_cast<float>(M_PI) * note.frequency / RATE;
+        float step = 2 * static_cast<float>(M_PI) * note.frequency / RATE;
         float phase = 0;
         for (int i = 0; i < length; i++) {
-            const float edge =
-                ramp > 0 ? min(1.0f, static_cast<float>(min(i, length - 1 - i)) / ramp) : 1;
-            const float wave =
+            float edge = ramp > 0 ? min(1.0f, static_cast<float>(min(i, length - 1 - i)) / ramp) : 1;
+            float wave =
                 0.65f * std::sin(phase) + 0.25f * std::sin(2 * phase) + 0.1f * std::sin(3 * phase);
             if (!output.add(static_cast<int16_t>(AMPLITUDE * edge * wave))) {
                 return false;
@@ -156,7 +155,7 @@ bool playNote(Output& output, const Note& note) {
 
 void playMelodies() {
     AudioLibrary audio;
-    const bool works = load(audio);
+    bool works = load(audio);
     uint32_t done = 0;
     while (true) {
         Melody melody;

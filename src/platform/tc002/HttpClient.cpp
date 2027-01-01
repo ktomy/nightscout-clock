@@ -164,7 +164,7 @@ private:
         string verb = method;
         string content = body;
         for (int i = 0; i <= MAX_REDIRECTS; i++) {
-            const int status = exchange(verb, content);
+            int status = exchange(verb, content);
             if (!redirects || status < 301 || status > 308 || location.empty()) {
                 return status;
             }
@@ -190,13 +190,13 @@ private:
     int exchange(const string& method, const string& content) {
         Url server = url;
         server.target.clear();
-        const string origin = server.toString();
+        string origin = server.toString();
         if (origin != currentOrigin) {
             connection.close();
         }
         // The server can close a kept connection at any moment, also while the request is on its way.
         // Then there is no answer at all, and the request is sent once more.
-        const bool kept = connection.isOpen();
+        bool kept = connection.isOpen();
         for (int attempt = kept ? 0 : 1; attempt < 2; attempt++) {
             if (attempt == 1 && !connection.open(url)) {
                 return NOT_CONNECTED;
@@ -213,7 +213,7 @@ private:
     }
 
     string requestText(const string& method, const string& content) {
-        const bool usualPort = url.port == (url.https ? 443 : 80);
+        bool usualPort = url.port == (url.https ? 443 : 80);
         string text = method + " " + url.target + (http10 ? " HTTP/1.0" : " HTTP/1.1") +
                       "\r\nHost: " + url.host + (usualPort ? "" : ":" + to_string(url.port)) +
                       "\r\nConnection: " + (reuse && !http10 ? "keep-alive" : "close") + "\r\n";
@@ -234,8 +234,8 @@ private:
     int readAnswer(string line) {
         answered = true;
         while (true) {
-            const size_t space = line.find(' ');
-            const int status = space != string::npos ? atoi(line.c_str() + space) : 0;
+            size_t space = line.find(' ');
+            int status = space != string::npos ? atoi(line.c_str() + space) : 0;
             if (line.compare(0, 5, "HTTP/") != 0 || status < 100) {
                 connection.close();
                 return NO_ANSWER;
@@ -272,13 +272,13 @@ private:
             if (line.empty()) {
                 return true;
             }
-            const size_t colon = line.find(':');
+            size_t colon = line.find(':');
             if (colon == string::npos) {
                 continue;
             }
-            const string name = line.substr(0, colon);
-            const size_t at = line.find_first_not_of(" \t", colon + 1);
-            const string value = at != string::npos ? line.substr(at) : "";
+            string name = line.substr(0, colon);
+            size_t at = line.find_first_not_of(" \t", colon + 1);
+            string value = at != string::npos ? line.substr(at) : "";
             if (isSameName(name, "Content-Length")) {
                 contentLength = atoi(value.c_str());
             } else if (isSameName(name, "Transfer-Encoding")) {
@@ -315,8 +315,8 @@ private:
                 return 0;
             }
         }
-        const bool toTheEnd = !chunked && contentLength < 0;
-        const size_t got = connection.read(target, toTheEnd ? size : min(size, left), BODY_TIMEOUT_MS);
+        bool toTheEnd = !chunked && contentLength < 0;
+        size_t got = connection.read(target, toTheEnd ? size : min(size, left), BODY_TIMEOUT_MS);
         if (got == 0) {
             connection.close();  // It ended, or it broke.
             bodyDone = true;
@@ -338,7 +338,7 @@ private:
     size_t readBytes(char* buffer, size_t length) override {
         size_t done = 0;
         while (done < length) {
-            const size_t got = readBody(buffer + done, length - done);
+            size_t got = readBody(buffer + done, length - done);
             if (got == 0) {
                 break;
             }

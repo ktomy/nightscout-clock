@@ -29,7 +29,7 @@ constexpr const char* MAGIC = "NSCLOCK KEPT 1\n";
 
 string hexDigest(const string& data) {
     string text;
-    for (const uint8_t byte : sha256(data)) {
+    for (uint8_t byte : sha256(data)) {
         char digits[3];
         snprintf(digits, sizeof(digits), "%02x", byte);
         text += digits;
@@ -76,7 +76,7 @@ public:
         string data(size, '\0');
         size_t done = 0;
         while (done < size) {
-            const ssize_t got = pread(file, &data[done], size - done, static_cast<off_t>(at + done));
+            ssize_t got = pread(file, &data[done], size - done, static_cast<off_t>(at + done));
             if (got <= 0) {
                 return "";
             }
@@ -123,19 +123,19 @@ size_t squashfsSize(const string& start) {
 
 // The file system that was there before NSClock, or an empty text.
 string readKept(Partition& partition) {
-    const string note = partition.read(NOTE_AT, ERASE_SIZE);
+    string note = partition.read(NOTE_AT, ERASE_SIZE);
     if (note.compare(0, strlen(MAGIC), MAGIC) != 0) {
         return "";
     }
-    const string digest = note.substr(strlen(MAGIC), 64);
-    const size_t size = squashfsSize(partition.read(KEPT_AT, ERASE_SIZE));
-    const string kept = size > 0 && size <= KEPT_AT ? partition.read(KEPT_AT, size) : "";
+    string digest = note.substr(strlen(MAGIC), 64);
+    size_t size = squashfsSize(partition.read(KEPT_AT, ERASE_SIZE));
+    string kept = size > 0 && size <= KEPT_AT ? partition.read(KEPT_AT, size) : "";
     return !kept.empty() && hexDigest(kept) == digest ? kept : "";
 }
 
 bool keepCurrent(Partition& partition) {
-    const size_t size = squashfsSize(partition.read(0, ERASE_SIZE));
-    const string current = size > 0 && size <= KEPT_AT ? partition.read(0, size) : "";
+    size_t size = squashfsSize(partition.read(0, ERASE_SIZE));
+    string current = size > 0 && size <= KEPT_AT ? partition.read(0, size) : "";
     // The note comes last, when the copy is complete.
     return !current.empty() && partition.write(KEPT_AT, current) &&
            partition.write(NOTE_AT, MAGIC + hexDigest(current) + "\n");
@@ -195,8 +195,8 @@ int Installation::install(const string& image, const string& digest) {
     }
     // A copy from an earlier installation stays, unless another firmware was installed since then. With
     // nothing in /res, the last installation was interrupted.
-    const bool hasOther = Files::exists("/res/lib") && !Files::exists("/res/bin/nsclock");
-    const bool isKept = !hasOther && !readKept(partition).empty();
+    bool hasOther = Files::exists("/res/lib") && !Files::exists("/res/bin/nsclock");
+    bool isKept = !hasOther && !readKept(partition).empty();
     if (!releasePartition()) {
         return fail("the clock's current firmware does not let go of its files");
     }
@@ -217,7 +217,7 @@ int Installation::restore() {
     if (!partition.open()) {
         return fail("this is not a TC002 as this version of NSClock knows it");
     }
-    const string kept = readKept(partition);
+    string kept = readKept(partition);
     if (kept.empty()) {
         return fail("the clock has no copy of an earlier firmware");
     }

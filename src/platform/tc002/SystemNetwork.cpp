@@ -30,13 +30,13 @@ bool SystemNetwork::parse(const string& config, string& ssid, string& password) 
     string foundPassword;
     bool inNetwork = false;
     while (std::getline(lines, line)) {
-        const size_t start = line.find_first_not_of(" \t");
-        const size_t end = line.find_last_not_of(" \t\r");
+        size_t start = line.find_first_not_of(" \t");
+        size_t end = line.find_last_not_of(" \t\r");
         if (start == string::npos) {
             continue;
         }
         line = line.substr(start, end - start + 1);
-        const size_t equals = line.find('=');
+        size_t equals = line.find('=');
         if (line == "network={") {
             inNetwork = true;
         } else if (line == "}" && inNetwork) {
@@ -48,8 +48,8 @@ bool SystemNetwork::parse(const string& config, string& ssid, string& password) 
             inNetwork = false;
             foundPassword.clear();
         } else if (inNetwork && equals != string::npos) {
-            const string name = line.substr(0, equals);
-            const string value = line.substr(equals + 1);
+            string name = line.substr(0, equals);
+            string value = line.substr(equals + 1);
             if (name == "ssid") {
                 foundSsid = valueOf(value, false);
             } else if (name == "psk") {

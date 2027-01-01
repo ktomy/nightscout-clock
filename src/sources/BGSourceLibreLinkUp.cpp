@@ -393,7 +393,7 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
 }
 
 string BGSourceLibreLinkUp::encodeSHA256(const string& toEncode) {
-    const auto digest = sha256(toEncode);
+    auto digest = sha256(toEncode);
     return Text::toHex(digest.data(), digest.size());
 }
 

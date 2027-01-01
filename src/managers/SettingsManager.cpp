@@ -70,7 +70,7 @@ void replaceAutomaticBrightness(Settings& settings) {
 
 // An alert's repeat interval, or the default of 5 minutes for one the settings page does not offer.
 int readAlarmRepeatInterval(JsonVariantConst configured) {
-    const int seconds = configured | 300;
+    int seconds = configured | 300;
     if (!isValidAlarmRepeatInterval(seconds)) {
         DEBUG_PRINTLN("Invalid alarm repeat interval in config, defaulting to 300 seconds");
         return 300;
@@ -142,7 +142,7 @@ std::unique_ptr<JsonDocument> SettingsManager_::readConfigJsonFile() {
 }
 
 bool SettingsManager_::readConfigJson(string& json) {
-    const auto doc = readConfigJsonFile();
+    auto doc = readConfigJsonFile();
     if (doc == nullptr) {
         return false;
     }
@@ -174,7 +174,7 @@ bool SettingsManager_::parseCustomMac(const string& macStr, uint8_t* macBytes) {
 }
 
 bool SettingsManager_::loadSettingsFromFile() {
-    const auto doc = readConfigJsonFile();
+    auto doc = readConfigJsonFile();
     if (doc == nullptr)
         return false;
 
@@ -382,7 +382,7 @@ bool SettingsManager_::loadSettingsFromFile() {
 // configured there; the middle button's tweaks stay in memory only, and a
 // long press restores the configured values through this. Only the knob's brightness is saved.
 bool SettingsManager_::loadBrightnessFromFile() {
-    const auto doc = readConfigJsonFile();
+    auto doc = readConfigJsonFile();
     if (doc == nullptr) {
         return false;
     }
@@ -395,12 +395,12 @@ bool SettingsManager_::loadBrightnessFromFile() {
 }
 
 bool SettingsManager_::saveBrightness() {
-    const auto doc = readConfigJsonFile();
+    auto doc = readConfigJsonFile();
     if (doc == nullptr) {
         return false;
     }
     const char* mode = brightnessModeName(settings.brightness_mode);
-    const int level = settings.brightness_level + 1;
+    int level = settings.brightness_level + 1;
     if ((*doc)["brightness_mode"] == mode && (*doc)["brightness_level"] == level) {
         return true;
     }
@@ -410,7 +410,7 @@ bool SettingsManager_::saveBrightness() {
 }
 
 bool SettingsManager_::saveSettingsToFile() {
-    const auto doc = readConfigJsonFile();
+    auto doc = readConfigJsonFile();
     if (doc == nullptr)
         return false;
 

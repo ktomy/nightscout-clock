@@ -25,14 +25,14 @@ FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() {
     if (other == nullptr) {
         return OtherFirmware::NONE;
     }
-    const esp_partition_pos_t position = {other->address, other->size};
+    esp_partition_pos_t position = {other->address, other->size};
     esp_image_metadata_t image;
     if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &position, &image) != ESP_OK) {
         return OtherFirmware::NONE;
     }
     esp_ota_img_states_t state;
-    const bool failed = esp_ota_get_state_partition(other, &state) == ESP_OK &&
-                        (state == ESP_OTA_IMG_INVALID || state == ESP_OTA_IMG_ABORTED);
+    bool failed = esp_ota_get_state_partition(other, &state) == ESP_OK &&
+                  (state == ESP_OTA_IMG_INVALID || state == ESP_OTA_IMG_ABORTED);
     return failed ? OtherFirmware::FAILED : OtherFirmware::WORKING;
 }
 

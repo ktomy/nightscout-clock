@@ -129,7 +129,7 @@ bool onCommandCallback(improv::ImprovCommand cmd) {
 void checckForImprovWifiConnection() {
     // Take everything that has arrived: the main loop can be slow, and the installer only waits 1.5 s
     for (int next = Console::read(); next >= 0; next = Console::read()) {
-        const uint8_t b = static_cast<uint8_t>(next);
+        uint8_t b = static_cast<uint8_t>(next);
 
         bool accepted =
             x_position < sizeof(x_buffer) &&

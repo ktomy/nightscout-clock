@@ -11,7 +11,7 @@ std::mutex LogBuffer::mutex;
 
 void LogBuffer::append(const string& message) {
     std::lock_guard<std::mutex> lock(mutex);
-    for (const char c : message) {
+    for (char c : message) {
         buffer[writePos] = c;
         writePos = (writePos + 1) % CAPACITY;
         if (used < CAPACITY) {
@@ -26,7 +26,7 @@ string LogBuffer::get(const string& heading) {
     result.reserve(heading.size() + used);
     result = heading;
     // When the buffer wrapped, the oldest byte is at writePos; otherwise at 0.
-    const size_t start = used < CAPACITY ? 0 : writePos;
+    size_t start = used < CAPACITY ? 0 : writePos;
     for (size_t i = 0; i < used; ++i) {
         result += buffer[(start + i) % CAPACITY];
     }

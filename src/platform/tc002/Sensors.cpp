@@ -50,11 +50,11 @@ void takeMessages(vector<uint8_t>& bytes) {
             at++;
             continue;
         }
-        const size_t size = HEADER_SIZE + bytes[at + 3];
+        size_t size = HEADER_SIZE + bytes[at + 3];
         if (bytes.size() - at < size + 2) {
             break;
         }
-        const uint16_t expected = static_cast<uint16_t>(bytes[at + size] << 8 | bytes[at + size + 1]);
+        uint16_t expected = static_cast<uint16_t>(bytes[at + size] << 8 | bytes[at + size + 1]);
         if (sum(&bytes[at], size) != expected) {
             at++;
             continue;
@@ -69,18 +69,18 @@ void watchBattery(int port) {
     vector<uint8_t> received;
     while (true) {
         uint8_t request[HEADER_SIZE + 2] = {0xFF, 0x55, BATTERY, 0};
-        const uint16_t check = sum(request, HEADER_SIZE);
+        uint16_t check = sum(request, HEADER_SIZE);
         request[HEADER_SIZE] = static_cast<uint8_t>(check >> 8);
         request[HEADER_SIZE + 1] = static_cast<uint8_t>(check);
         if (write(port, request, sizeof(request)) != sizeof(request)) {
             return;
         }
-        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(INTERVAL_MS);
+        auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(INTERVAL_MS);
         while (std::chrono::steady_clock::now() < until) {
             pollfd wait = {port, POLLIN, 0};
             uint8_t piece[256];
             if (poll(&wait, 1, 1000) > 0) {
-                const ssize_t size = read(port, piece, sizeof(piece));
+                ssize_t size = read(port, piece, sizeof(piece));
                 if (size <= 0) {
                     return;
                 }
@@ -93,7 +93,7 @@ void watchBattery(int port) {
 }  // namespace
 
 void Sensors::setup() {
-    const int port = open("/dev/ttyS1", O_RDWR | O_NOCTTY | O_CLOEXEC);
+    int port = open("/dev/ttyS1", O_RDWR | O_NOCTTY | O_CLOEXEC);
     termios settings;
     if (port < 0 || tcgetattr(port, &settings) != 0) {
         return;

@@ -40,9 +40,9 @@ void Canvas::blendPixel(int x, int y, uint16_t color, int coverage) {
         return;
     }
     // The frame holds amounts of light, which add up in proportion.
-    const Rgb top = expand(color);
+    Rgb top = expand(color);
     Rgb& pixel = frame[y * MATRIX_WIDTH + x];
-    const auto mix = [coverage](uint8_t below, uint8_t above) {
+    auto mix = [coverage](uint8_t below, uint8_t above) {
         return static_cast<uint8_t>((below * (FULL - coverage) + above * coverage + FULL / 2) / FULL);
     };
     pixel = {mix(pixel.r, top.r), mix(pixel.g, top.g), mix(pixel.b, top.b)};
@@ -57,7 +57,7 @@ void Canvas::fillRect(int x, int y, int width, int height, uint16_t color) {
 }
 
 void Canvas::drawBitmap(int x, int y, const uint8_t bitmap[], int width, int height, uint16_t color) {
-    const int bytesPerRow = (width + 7) / 8;
+    int bytesPerRow = (width + 7) / 8;
     for (int row = 0; row < height; row++) {
         for (int column = 0; column < width; column++) {
             if (bitmap[row * bytesPerRow + column / 8] & (0x80 >> (column % 8))) {
@@ -79,17 +79,17 @@ void Canvas::print(char character) {
     }
     const FontGlyph& glyph = *found;
     // A glyph's bits follow each other without padding between its rows.
-    const int depth = font->bitsPerPixel;
-    const int full = (1 << depth) - 1;
+    int depth = font->bitsPerPixel;
+    int full = (1 << depth) - 1;
     int bit = 0;
     for (int row = 0; row < glyph.height; row++) {
         for (int column = 0; column < glyph.width; column++, bit += depth) {
-            const int level = font->bitmap[glyph.bitmapOffset + bit / 8] >> (8 - depth - bit % 8) & full;
+            int level = font->bitmap[glyph.bitmapOffset + bit / 8] >> (8 - depth - bit % 8) & full;
             if (level == 0) {
                 continue;
             }
-            const int x = cursorX + glyph.xOffset + column;
-            const uint16_t color = textColorAt ? textColorAt(x) : textColor;
+            int x = cursorX + glyph.xOffset + column;
+            uint16_t color = textColorAt ? textColorAt(x) : textColor;
             blendPixel(x, cursorY + glyph.yOffset + row, color, level == full ? FULL : level);
         }
     }
@@ -112,12 +112,12 @@ void Canvas::turnRed() {
 // blue to red, with its rounding.
 uint16_t hsvToRgb565(uint8_t hue, uint8_t saturation, uint8_t value) {
     constexpr uint8_t SECTION = 0x40;
-    const uint8_t scaledHue = static_cast<uint8_t>((hue * (1 + 191)) >> 8);  // 0 to 191
-    const uint8_t floor = static_cast<uint8_t>(value * (255 - saturation) / 256);
-    const uint8_t amplitude = value - floor;
-    const uint8_t offset = scaledHue % SECTION;
-    const uint8_t rising = static_cast<uint8_t>(offset * amplitude / SECTION) + floor;
-    const uint8_t falling = static_cast<uint8_t>((SECTION - 1 - offset) * amplitude / SECTION) + floor;
+    uint8_t scaledHue = static_cast<uint8_t>((hue * (1 + 191)) >> 8);  // 0 to 191
+    uint8_t floor = static_cast<uint8_t>(value * (255 - saturation) / 256);
+    uint8_t amplitude = value - floor;
+    uint8_t offset = scaledHue % SECTION;
+    uint8_t rising = static_cast<uint8_t>(offset * amplitude / SECTION) + floor;
+    uint8_t falling = static_cast<uint8_t>((SECTION - 1 - offset) * amplitude / SECTION) + floor;
 
     uint8_t r = falling, g = rising, b = floor;
     if (scaledHue / SECTION == 1) {

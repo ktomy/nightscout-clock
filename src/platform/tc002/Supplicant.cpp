@@ -50,7 +50,7 @@ string Supplicant::ask(const string& command) {
         return "";
     }
     pollfd wait = {connection, POLLIN, 0};
-    const ssize_t size = poll(&wait, 1, 5000) > 0 ? recv(connection, answer, sizeof(answer), 0) : 0;
+    ssize_t size = poll(&wait, 1, 5000) > 0 ? recv(connection, answer, sizeof(answer), 0) : 0;
     return size > 0 ? string(answer, static_cast<size_t>(size)) : "";
 }
 
@@ -67,7 +67,7 @@ string Supplicant::field(const string& answer, const string& name) {
 
 string Supplicant::hex(const string& bytes) {
     string text;
-    for (const char byte : bytes) {
+    for (char byte : bytes) {
         char digits[3];
         snprintf(digits, sizeof(digits), "%02x", static_cast<unsigned char>(byte));
         text += digits;

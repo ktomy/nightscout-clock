@@ -24,8 +24,8 @@ string ownRoot() {
     if (dladdr(reinterpret_cast<void*>(&ownRoot), &info) == 0) {
         return "/res";
     }
-    const string library = info.dli_fname;
-    const size_t lib = library.rfind("/lib/");
+    string library = info.dli_fname;
+    size_t lib = library.rfind("/lib/");
     return lib != string::npos ? library.substr(0, lib) : "/res";
 }
 
@@ -43,15 +43,15 @@ void startFirmware() {
     starts++;
     Files::write(Slots::STARTS_FILE, to_string(starts));
 
-    const string installed = ownRoot() + "/bin/nsclock";
+    string installed = ownRoot() + "/bin/nsclock";
     setenv(Slots::INSTALLED_PATH_VARIABLE, installed.c_str(), 1);
     setenv(Slots::REASON_VARIABLE, reason, 1);
 
-    const char slot = starts <= STARTS_BEFORE_INSTALLED ? Slots::choose() : Slots::INSTALLED;
+    char slot = starts <= STARTS_BEFORE_INSTALLED ? Slots::choose() : Slots::INSTALLED;
     const char* option = starts <= STARTS_BEFORE_NETWORK_ONLY ? nullptr : "--network-only";
     Processes::closeInheritedFiles();
-    for (const char candidate : {slot, Slots::INSTALLED}) {
-        const string path = Slots::path(candidate);
+    for (char candidate : {slot, Slots::INSTALLED}) {
+        string path = Slots::path(candidate);
         setenv(Slots::RUNNING_VARIABLE, string(1, candidate).c_str(), 1);
         execl(path.c_str(), path.c_str(), option, static_cast<char*>(nullptr));
     }

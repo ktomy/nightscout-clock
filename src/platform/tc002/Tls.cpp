@@ -14,7 +14,7 @@
 
 namespace {
 int sendBytes(void* connection, const unsigned char* data, size_t size) {
-    const ssize_t sent = send(*static_cast<int*>(connection), data, size, MSG_NOSIGNAL | MSG_DONTWAIT);
+    ssize_t sent = send(*static_cast<int*>(connection), data, size, MSG_NOSIGNAL | MSG_DONTWAIT);
     return sent >= 0         ? static_cast<int>(sent)
            : errno == EAGAIN ? MBEDTLS_ERR_SSL_WANT_WRITE
            : errno == EINTR  ? MBEDTLS_ERR_SSL_WANT_WRITE
@@ -22,7 +22,7 @@ int sendBytes(void* connection, const unsigned char* data, size_t size) {
 }
 
 int receiveBytes(void* connection, unsigned char* buffer, size_t size) {
-    const ssize_t got = recv(*static_cast<int*>(connection), buffer, size, MSG_DONTWAIT);
+    ssize_t got = recv(*static_cast<int*>(connection), buffer, size, MSG_DONTWAIT);
     return got >= 0          ? static_cast<int>(got)
            : errno == EAGAIN ? MBEDTLS_ERR_SSL_WANT_READ
            : errno == EINTR  ? MBEDTLS_ERR_SSL_WANT_READ
@@ -82,9 +82,9 @@ bool Tls::connect(int socket, const string& host, int timeoutMs) {
     }
     mbedtls_ssl_set_bio(context, &connection, sendBytes, receiveBytes, nullptr);
 
-    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
     while (result == 0 && (result = mbedtls_ssl_handshake(context)) != 0) {
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+        auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
             until - std::chrono::steady_clock::now());
         if (left.count() <= 0 || !waitFor(result, static_cast<int>(left.count()))) {
             break;
@@ -101,7 +101,7 @@ bool Tls::connect(int socket, const string& host, int timeoutMs) {
 
 bool Tls::sendAll(const char* data, size_t size, int timeoutMs) {
     while (session && size > 0) {
-        const int sent =
+        int sent =
             mbedtls_ssl_write(&session->context, reinterpret_cast<const unsigned char*>(data), size);
         if (sent > 0) {
             data += sent;
@@ -115,8 +115,7 @@ bool Tls::sendAll(const char* data, size_t size, int timeoutMs) {
 
 size_t Tls::receive(char* buffer, size_t size, int timeoutMs) {
     while (session) {
-        const int got =
-            mbedtls_ssl_read(&session->context, reinterpret_cast<unsigned char*>(buffer), size);
+        int got = mbedtls_ssl_read(&session->context, reinterpret_cast<unsigned char*>(buffer), size);
         if (got > 0) {
             return static_cast<size_t>(got);
         }

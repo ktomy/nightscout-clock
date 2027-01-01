@@ -57,7 +57,7 @@ uint32_t scanStartedMs = 0;
 vector<Wifi::Network> scanned;
 
 bool waitFor(uint32_t ms, const std::function<bool()>& condition) {
-    const uint32_t start = System::millis();
+    uint32_t start = System::millis();
     while (!condition()) {
         if (System::millis() - start > ms) {
             return false;
@@ -170,7 +170,7 @@ void joinWith(const string& ssid, const vector<string>& settings) {
 
 // Asks wpa_supplicant how it is, with the mutex held.
 void updateStation() {
-    const string status = supplicant.ask("STATUS");
+    string status = supplicant.ask("STATUS");
     if (status.empty()) {
         associated = false;
         if (!joinCommands.empty() && startSupplicant()) {
@@ -179,8 +179,8 @@ void updateStation() {
         return;
     }
     uint8_t bssid[6] = {};
-    const bool complete = Supplicant::field(status, "wpa_state") == "COMPLETED" &&
-                          Supplicant::parseMac(Supplicant::field(status, "bssid"), bssid);
+    bool complete = Supplicant::field(status, "wpa_state") == "COMPLETED" &&
+                    Supplicant::parseMac(Supplicant::field(status, "bssid"), bssid);
     if (complete && (!associated || memcmp(bssid, currentBssid, sizeof(bssid)) != 0)) {
         association++;
         memcpy(currentBssid, bssid, sizeof(bssid));
@@ -201,8 +201,8 @@ void updateScan() {
     if (scan != Wifi::ScanState::RUNNING) {
         return;
     }
-    const uint32_t age = System::millis() - scanStartedMs;
-    const string state = Supplicant::field(supplicant.ask("STATUS"), "wpa_state");
+    uint32_t age = System::millis() - scanStartedMs;
+    string state = Supplicant::field(supplicant.ask("STATUS"), "wpa_state");
     // The driver takes about 3 seconds for all channels. Meanwhile the state is SCANNING only when the
     // station is not in a network.
     if (age < 4000 || (state == "SCANNING" && age < 10000)) {
@@ -214,7 +214,7 @@ void updateScan() {
 
 void takeLease(const Dhcp::Lease& found) {
     lease = found;
-    const bool ok = Interfaces::setAddress(STATION, lease.address, lease.netmask);
+    bool ok = Interfaces::setAddress(STATION, lease.address, lease.netmask);
     if (lease.router.s_addr != 0) {
         Interfaces::setRouter(STATION, lease.router);
     }
@@ -245,8 +245,8 @@ void keepStation() {
             if (!associated) {
                 continue;
             }
-            const uint32_t now = System::millis();
-            const uint32_t heldS = (now - leasedMs) / 1000;
+            uint32_t now = System::millis();
+            uint32_t heldS = (now - leasedMs) / 1000;
             renew = hasAddress && addressFor == association;
             // Half the lease is over, which is when to ask for more, or all of it.
             if (renew && (heldS < lease.seconds / 2 || now - askedMs < 60000)) {
@@ -261,7 +261,7 @@ void keepStation() {
             name = hostname;
             forAssociation = association;
         }
-        const Dhcp::Result result = Dhcp::request(STATION, name, renew, wanted);
+        Dhcp::Result result = Dhcp::request(STATION, name, renew, wanted);
 
         std::lock_guard<std::mutex> lock(mutex);
         if (association != forAssociation) {
@@ -294,13 +294,12 @@ bool canReachInternet() {
     if (!Wifi::isConnected()) {
         return false;
     }
-    const int connection = Socket::connect("www.google.com", 80, 2000);
-    const string request =
-        "GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n";
+    int connection = Socket::connect("www.google.com", 80, 2000);
+    string request = "GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n";
     char answer[13] = {};  // "HTTP/1.1 204"
-    const bool answered = connection >= 0 &&
-                          Socket::sendAll(connection, request.data(), request.size(), 2000) &&
-                          Socket::receive(connection, answer, 12, 2000) == 12;
+    bool answered = connection >= 0 &&
+                    Socket::sendAll(connection, request.data(), request.size(), 2000) &&
+                    Socket::receive(connection, answer, 12, 2000) == 12;
     if (connection >= 0) {
         close(connection);
     }
@@ -347,7 +346,7 @@ void Wifi::join(const string& ssid, const string& password) {
         return;
     }
     // 64 hexadecimal digits are the key itself.
-    const bool isKey =
+    bool isKey =
         password.size() == 64 && password.find_first_not_of("0123456789abcdefABCDEF") == string::npos;
     joinWith(ssid, {"key_mgmt WPA-PSK", "psk " + (isKey ? password : quoted(password))});
 }
@@ -438,7 +437,7 @@ void Wifi::startSetupNetwork(
     Interfaces::setAddress(SETUP, ip, mask);
 
     // Gives out the addresses from .100, and answers every host name with the clock's.
-    const string network = address.substr(0, address.rfind('.') + 1);
+    string network = address.substr(0, address.rfind('.') + 1);
     Files::write("/tmp/nsclock-dnsmasq.conf", "");
     Processes::start(
         {"/bin/dnsmasq", "--keep-in-foreground", "--conf-file=/tmp/nsclock-dnsmasq.conf",
@@ -473,7 +472,7 @@ bool Wifi::startScan() {
         supplicant.tell("REMOVE_NETWORK all");
         startThread();
     }
-    const string answer = supplicant.ask("SCAN");
+    string answer = supplicant.ask("SCAN");
     // Busy means that a scan is running already, and its results are as good.
     if (answer != "OK\n" && answer != "FAIL-BUSY\n") {
         return false;
@@ -505,7 +504,7 @@ vector<Wifi::Network> Wifi::scanNow() {
         return {};
     }
     waitFor(12000, [] { return scanState() != ScanState::RUNNING; });
-    const vector<Network> networks = scanResults();
+    vector<Network> networks = scanResults();
     clearScanResults();
     return networks;
 }

@@ -51,9 +51,9 @@ const char* JSON_PARSING_ERROR = "{\"status\": \"json parsing error\"}";
 string getCookieValue(const string& cookieHeader, const string& name) {
     size_t pos = 0;
     while (pos < cookieHeader.length()) {
-        const size_t end = min(cookieHeader.find(';', pos), cookieHeader.length());
-        const string pair = Text::trim(cookieHeader.substr(pos, end - pos));
-        const size_t eq = pair.find('=');
+        size_t end = min(cookieHeader.find(';', pos), cookieHeader.length());
+        string pair = Text::trim(cookieHeader.substr(pos, end - pos));
+        size_t eq = pair.find('=');
         if (eq != string::npos && eq > 0 && Text::trim(pair.substr(0, eq)) == name) {
             return pair.substr(eq + 1);
         }
@@ -149,7 +149,7 @@ void ServerManager_::handleFacePost(WebRequest& request, JsonVariant json) {
         return;
     }
 
-    const string id = json["face"].as<string>();
+    string id = json["face"].as<string>();
     if (!bgDisplayManager.requestFace(id)) {
         request.send(400, JSON, "{\"status\": \"error\", \"error\": \"unknown face id\"}");
         return;
@@ -251,7 +251,7 @@ void ServerManager_::handleAlarmPost(WebRequest& request, JsonVariant json) {
         return;
     }
 
-    const string melody = Text::trim(json["rtttl"].as<string>());
+    string melody = Text::trim(json["rtttl"].as<string>());
     if (melody.find(':') == string::npos) {
         request.send(400, JSON, "{\"status\": \"invalid melody\"}");
         return;
@@ -272,7 +272,7 @@ void ServerManager_::addSettingsRoutes() {
                 request.send(200, JSON, JSON_PARSING_ERROR);
                 return;
             }
-            const bool saved = SettingsManager.trySaveJsonAsSettings(json);
+            bool saved = SettingsManager.trySaveJsonAsSettings(json);
             request.send(200, JSON, saved ? STATUS_OK : "{\"status\": \"Settings save error\"}");
         },
         RouteMatch::WITH_SUBPATHS);
@@ -329,7 +329,7 @@ void ServerManager_::handleDisplayPowerPost(WebRequest& request, JsonVariant jso
         request.send(400, JSON, "{\"status\": \"power key not found\"}");
         return;
     }
-    const string power = json["power"].as<string>();
+    string power = json["power"].as<string>();
     if (power != "on" && power != "off") {
         request.send(400, JSON, "{\"status\": \"Invalid power state\"}");
         return;
@@ -341,7 +341,7 @@ void ServerManager_::handleDisplayPowerPost(WebRequest& request, JsonVariant jso
 // Like the buttons, the face and brightness routes change only what the clock shows now: not the
 // default face, schedule, cycling, or the brightness configured in the settings.
 void ServerManager_::addDisplayRoutes() {
-    const auto onControl = [this](const char* path, void (*change)()) {
+    auto onControl = [this](const char* path, void (*change)()) {
         web->on(
             path, HttpMethod::POST,
             [this, change](WebRequest& request) {
@@ -390,7 +390,7 @@ void ServerManager_::handleStatusGet(WebRequest& request) {
     status += ", \"bgSource\": \"" + toString(bgSourceManager.getCurrentSourceType());
     status += "\", \"bgSourceStatus\": \"" + bgSourceManager.getSourceStatus();
     // This runs in the web server task, so it reads the main loop's snapshot, not the list.
-    const GlucoseReading latest = bgSourceManager.getLatestReading();
+    GlucoseReading latest = bgSourceManager.getLatestReading();
     status += "\", \"sgv\": " + to_string(latest.sgv);
     status +=
         string(", \"hasRecentData\": ") +
@@ -415,9 +415,9 @@ void ServerManager_::handleWifiScanGet(WebRequest& request) {
         return;
     }
     vector<Wifi::Network> around;
-    const WifiManager_::ScanAnswer answer = WifiManager.scanForNetworks(around);
+    WifiManager_::ScanAnswer answer = WifiManager.scanForNetworks(around);
     if (answer != WifiManager_::ScanAnswer::DONE) {
-        const bool failed = answer == WifiManager_::ScanAnswer::FAILED;
+        bool failed = answer == WifiManager_::ScanAnswer::FAILED;
         request.send(
             failed ? 503 : 202, JSON,
             failed ? "{\"status\": \"error\", \"error\": \"scan failed\"}"
@@ -484,7 +484,7 @@ void ServerManager_::setupWebServer() {
     addEmbeddedFileRoutes();
 
     // Captive portal detection endpoints
-    const auto redirect = [](WebRequest& request) { request.redirect("/"); };
+    auto redirect = [](WebRequest& request) { request.redirect("/"); };
     // Android: responds with HTTP 204 so the device opens the portal
     web->on("/generate_204", HttpMethod::GET, redirect, RouteMatch::WITH_SUBPATHS);
     // Windows: redirect NCSI probe to the settings page
@@ -523,7 +523,7 @@ static void addEmbeddedFileRoute(
 }
 
 void ServerManager_::addEmbeddedFileRoutes() {
-    const EmbeddedFile page = EmbeddedFiles::settingsPage();
+    EmbeddedFile page = EmbeddedFiles::settingsPage();
     addEmbeddedFileRoute(*web, "/", page, "text/html", true);
     addEmbeddedFileRoute(*web, "/index.html", page, "text/html", true);
     addEmbeddedFileRoute(
@@ -546,7 +546,7 @@ void ServerManager_::addEmbeddedFileRoutes() {
 }
 
 bool ServerManager_::waitForTime(tm& timeinfo) {
-    const uint32_t start = System::millis();
+    uint32_t start = System::millis();
     while (!tryGetTimezonedTime(timeinfo)) {
         if (System::millis() - start > TIME_WAIT_MS) {
             return false;
