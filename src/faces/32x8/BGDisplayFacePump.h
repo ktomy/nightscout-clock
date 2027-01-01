@@ -6,7 +6,7 @@
 // The cannula's age, or the insulin's, and the pump's battery.
 class BGDisplayFacePump : public BGDisplayFaceDevice {
 protected:
-    void showValues(const DeviceValues& values, bool old) override;
+    void showValues(DeviceValues values, bool old) override;
 };
 
 #endif  // BGDISPLAYFACEPUMP_H

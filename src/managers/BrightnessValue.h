@@ -50,7 +50,7 @@ inline bool parseBrightnessValue(const char* text, BrightnessValue& value) {
     return false;
 }
 
-inline string brightnessValueName(const BrightnessValue& value) {
+inline string brightnessValueName(BrightnessValue value) {
     switch (value.kind) {
         case BrightnessValue::OFF:
             return "off";

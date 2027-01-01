@@ -19,7 +19,7 @@ bool isValidFaceCycleInterval(int intervalSeconds) {
 }
 
 // The brightness mode as the config names it.
-bool parseBrightnessMode(const string& name, BRIGHTNES_MODE& mode) {
+bool parseBrightnessMode(string name, BRIGHTNES_MODE& mode) {
     if (name == "manual") {
         mode = BRIGHTNES_MODE::MANUAL;
     } else if (name == "auto_linear") {
@@ -151,7 +151,7 @@ bool SettingsManager_::readConfigJson(string& json) {
     return true;
 }
 
-bool SettingsManager_::parseCustomMac(const string& macStr, uint8_t* macBytes) {
+bool SettingsManager_::parseCustomMac(string macStr, uint8_t* macBytes) {
     int values[6];
     int parsed = sscanf(
         macStr.c_str(), "%x:%x:%x:%x:%x:%x", &values[0], &values[1], &values[2], &values[3], &values[4],

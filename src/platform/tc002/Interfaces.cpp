@@ -28,7 +28,7 @@ bool control(unsigned long request, void* argument) {
     return ok;
 }
 
-ifreq requestFor(const string& interface) {
+ifreq requestFor(string interface) {
     ifreq request = {};
     strncpy(request.ifr_name, interface.c_str(), IFNAMSIZ - 1);
     return request;
@@ -41,16 +41,16 @@ void put(sockaddr& target, in_addr address) {
     memcpy(&target, &value, sizeof(value));
 }
 
-bool setOne(const string& interface, unsigned long request, in_addr address) {
+bool setOne(string interface, unsigned long request, in_addr address) {
     ifreq change = requestFor(interface);
     put(change.ifr_addr, address);
     return control(request, &change);
 }
 }  // namespace
 
-bool Interfaces::hasInterface(const string& interface) { return if_nametoindex(interface.c_str()) != 0; }
+bool Interfaces::hasInterface(string interface) { return if_nametoindex(interface.c_str()) != 0; }
 
-bool Interfaces::setUp(const string& interface, bool up) {
+bool Interfaces::setUp(string interface, bool up) {
     ifreq change = requestFor(interface);
     if (!control(SIOCGIFFLAGS, &change)) {
         return false;
@@ -59,7 +59,7 @@ bool Interfaces::setUp(const string& interface, bool up) {
     return control(SIOCSIFFLAGS, &change);
 }
 
-bool Interfaces::setAddress(const string& interface, in_addr address, in_addr netmask) {
+bool Interfaces::setAddress(string interface, in_addr address, in_addr netmask) {
     if (!setOne(interface, SIOCSIFADDR, address)) {
         return false;
     }
@@ -70,7 +70,7 @@ bool Interfaces::setAddress(const string& interface, in_addr address, in_addr ne
     return setOne(interface, SIOCSIFNETMASK, netmask) && setOne(interface, SIOCSIFBRDADDR, everybody);
 }
 
-in_addr Interfaces::address(const string& interface) {
+in_addr Interfaces::address(string interface) {
     ifreq request = requestFor(interface);
     sockaddr_in found = {};
     if (control(SIOCGIFADDR, &request)) {
@@ -79,7 +79,7 @@ in_addr Interfaces::address(const string& interface) {
     return found.sin_addr;
 }
 
-bool Interfaces::setMac(const string& interface, const uint8_t (&mac)[6]) {
+bool Interfaces::setMac(string interface, const uint8_t (&mac)[6]) {
     ifreq change = requestFor(interface);
     change.ifr_hwaddr.sa_family = ARPHRD_ETHER;
     memcpy(change.ifr_hwaddr.sa_data, mac, sizeof(mac));
@@ -88,7 +88,7 @@ bool Interfaces::setMac(const string& interface, const uint8_t (&mac)[6]) {
     return setUp(interface, true) && ok;
 }
 
-bool Interfaces::setRouter(const string& interface, in_addr router) {
+bool Interfaces::setRouter(string interface, in_addr router) {
     rtentry route = {};
     string device = interface;
     put(route.rt_dst, in_addr{});
@@ -114,7 +114,7 @@ void Interfaces::setNameServers(const vector<in_addr>& servers) {
     if (file == nullptr) {
         return;
     }
-    for (const in_addr& server : servers) {
+    for (in_addr server : servers) {
         fprintf(file, "nameserver %s\n", inet_ntoa(server));
     }
     fputs("options timeout:2 attempts:2\n", file);

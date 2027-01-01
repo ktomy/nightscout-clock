@@ -55,13 +55,13 @@ inline DeviceLevel deviceLevel(int nightscoutLevel) {
 }
 
 // The age the pump face shows: the cannula's, or the insulin's when no cannula change is known.
-inline const DeviceAge& pumpAge(const DeviceValues& values) {
+inline DeviceAge pumpAge(DeviceValues values) {
     return values.cannula.known ? values.cannula : values.insulin;
 }
 
 // Whole hours below a day, days and hours below ten days, then whole days: 14h, 4d1h, 14d. A change
 // logged by a phone whose clock is ahead of this one is 0h old.
-inline string ageText(const DeviceAge& age, unsigned long long nowEpoch) {
+inline string ageText(DeviceAge age, unsigned long long nowEpoch) {
     if (!age.known) {
         return MISSING_VALUE_TEXT;
     }
@@ -100,7 +100,7 @@ inline string cobText(float cob) {
 
 // How many of `width` pixels of the battery bar are lit: none without a battery, and at least one with
 // it. A battery in volts lights them all, so only their color tells its state.
-inline int batteryBarLength(const DeviceBattery& battery, int width) {
+inline int batteryBarLength(DeviceBattery battery, int width) {
     if (battery.kind == BatteryKind::NONE) {
         return 0;
     }
@@ -112,8 +112,7 @@ inline int batteryBarLength(const DeviceBattery& battery, int width) {
 }
 
 // Whether the data source has not answered for longer than `limitMinutes`.
-inline bool areDeviceValuesOld(
-    const DeviceValues& values, unsigned long long nowEpoch, int limitMinutes) {
+inline bool areDeviceValuesOld(DeviceValues values, unsigned long long nowEpoch, int limitMinutes) {
     return nowEpoch > values.updatedEpoch + 60ULL * limitMinutes;
 }
 

@@ -145,7 +145,7 @@ inline string toString(DISPLAY_COLOR color) {
 }
 
 // Parse lowercase color names; return fallback for unrecognized values.
-inline DISPLAY_COLOR displayColorFromString(const string& value, DISPLAY_COLOR fallback) {
+inline DISPLAY_COLOR displayColorFromString(string value, DISPLAY_COLOR fallback) {
     if (value == "black") {
         return DISPLAY_COLOR::BLACK;
     }
@@ -243,14 +243,14 @@ inline string toString(BG_SOURCE source) {
 }
 
 // A speed name; anything else is normal.
-inline ANIMATION_SPEED animationSpeedFromString(const string& value) {
+inline ANIMATION_SPEED animationSpeedFromString(string value) {
     return value == "calm"     ? ANIMATION_SPEED::CALM
            : value == "lively" ? ANIMATION_SPEED::LIVELY
                                : ANIMATION_SPEED::NORMAL;
 }
 
 // A flow name; anything else is down.
-inline MANE_FLOW maneFlowFromString(const string& value) {
+inline MANE_FLOW maneFlowFromString(string value) {
     return value == "back" ? MANE_FLOW::BACK : value == "run" ? MANE_FLOW::RUN : MANE_FLOW::DOWN;
 }
 

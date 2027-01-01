@@ -8,7 +8,7 @@
 #include "utilities/Common.h"
 
 namespace Log {
-void line(const char* function, const string& message);
+void line(const char* function, string message);
 void format(const char* function, const char* format, ...) __attribute__((format(printf, 2, 3)));
 }  // namespace Log
 

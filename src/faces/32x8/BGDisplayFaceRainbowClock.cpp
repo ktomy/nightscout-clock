@@ -30,7 +30,7 @@ void BGDisplayFaceRainbowClock::showAnimationFrame(
 }
 
 // Seconds change on every tick, so every render redraws the whole face.
-RenderDecision BGDisplayFaceRainbowClock::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceRainbowClock::getRenderDecision(RenderContext ctx) {
     return RenderDecision::FULL;
 }
 

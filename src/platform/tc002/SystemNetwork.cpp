@@ -8,7 +8,7 @@
 
 namespace {
 // "text" in quotes, or the bytes as hexadecimal digits.
-string valueOf(const string& written, bool keepDigits) {
+string valueOf(string written, bool keepDigits) {
     if (written.size() >= 2 && written.front() == '"' && written.back() == '"') {
         return written.substr(1, written.size() - 2);
     }
@@ -23,7 +23,7 @@ string valueOf(const string& written, bool keepDigits) {
 }
 }  // namespace
 
-bool SystemNetwork::parse(const string& config, string& ssid, string& password) {
+bool SystemNetwork::parse(string config, string& ssid, string& password) {
     std::istringstream lines(config);
     string line;
     string foundSsid;

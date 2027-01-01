@@ -9,8 +9,8 @@ class BGDisplayFaceClock : public BGDisplayFaceTextBase, public BGDisplayFaceWit
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
     void showNoData() override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
-    void renderPartial(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
+    void renderPartial(RenderContext ctx) override;
 
 private:
     RenderDecision getAgeTickRenderDecision() override;

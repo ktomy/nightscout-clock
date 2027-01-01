@@ -14,6 +14,6 @@ const uint8_t PUMP_ICON[] = {
 // clang-format on
 }  // namespace
 
-void BGDisplayFacePump::showValues(const DeviceValues& values, bool old) {
+void BGDisplayFacePump::showValues(DeviceValues values, bool old) {
     showDevice(PUMP_ICON, ICON_HEIGHT, pumpAge(values), values.pump, old);
 }

@@ -102,7 +102,7 @@ void BGDisplayFaceBatteryUptime::showNoData() {
 }
 
 // The uptime has minute resolution, so it is drawn again on the per-minute tick.
-RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(const RenderContext& /*ctx*/) {
+RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(RenderContext /*ctx*/) {
     return RenderDecision::FULL;
 }
 
@@ -132,13 +132,13 @@ void BGDisplayFaceDevice::drawDevice(DeviceAge age, DeviceBattery battery, bool 
     fill(x, BAR_Y, lit, getValueColor(battery.level, getBandColor(BG_LEVEL::NORMAL), old));
 }
 
-void BGDisplayFaceSensor::showValues(const DeviceValues& values, bool old) {
+void BGDisplayFaceSensor::showValues(DeviceValues values, bool old) {
     drawIcon('S', COLOR_WHITE);
     drawIcon('s', COLOR_GREEN);
     drawDevice(values.sensor, values.uploader, old);
 }
 
-void BGDisplayFacePump::showValues(const DeviceValues& values, bool old) {
+void BGDisplayFacePump::showValues(DeviceValues values, bool old) {
     drawIcon('P', COLOR_WHITE);
     drawIcon('p', COLOR_CYAN);
     drawDevice(pumpAge(values), values.pump, old);
@@ -175,7 +175,7 @@ static int widthWithIcon(char icon, string text, int layout) {
 
 // Insulin at the left, carbs at the right: each in the middle of its half where both fit there, and
 // otherwise spread over the width, as far from the edges as from each other.
-void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) {
+void BGDisplayFaceIobCob::showValues(DeviceValues values, bool old) {
     string iob = iobText(values.iob);
     string cob = cobText(values.cob);
 

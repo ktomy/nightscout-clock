@@ -65,12 +65,12 @@ void savePicture(std::string label) {
             std::to_string(MATRIX_HEIGHT) + "_" + label + ".ppm",
         std::ios::binary);
     file << "P6 " << MATRIX_WIDTH << ' ' << MATRIX_HEIGHT << " 255\n";
-    for (const Rgb& pixel : Host::panel.frame) {
+    for (Rgb pixel : Host::panel.frame) {
         file << pixel.r << pixel.g << pixel.b;
     }
 }
 
-void check(const std::string& label) {
+void check(std::string label) {
     savePicture(label);
     // FNV-1a over what the LEDs emit, and what the managers say about it.
     uint64_t hash = 0xcbf29ce484222325;
@@ -136,7 +136,7 @@ void setClock(time_t utc, int zoneHours) {
 }
 
 // setup() without the network, at 10:42 UTC, in a time zone an hour ahead.
-void boot(const std::string& settings) {
+void boot(std::string settings) {
     Host::panel.showMs = 0;
     Host::hostClock.frozen = true;
     setClock(T, 1);
@@ -190,12 +190,12 @@ void showReadings(
 }
 
 // Settings with every face switched on, `faces` laid over their options, and `settings` over the rest.
-std::string with(const std::string& settings, const std::string& faces = "{}") {
+std::string with(std::string settings, std::string faces = "{}") {
     JsonDocument doc;
     deserializeJson(doc, settings);
     JsonDocument options;
     deserializeJson(options, faces);
-    for (const std::string& face : FACES) {
+    for (std::string face : FACES) {
         if (options[face].is<JsonObject>()) {
             doc["faces"][face] = options[face];
         }
@@ -207,7 +207,7 @@ std::string with(const std::string& settings, const std::string& faces = "{}") {
 }
 
 // One start of the clock, in a process of its own.
-void scenario(const std::string& name, const std::function<void()>& run) {
+void scenario(std::string name, const std::function<void()>& run) {
     static const std::map<std::string, std::string> golden = readGolden();
     Test::inOwnProcess([&] {
         const auto found = golden.find(name);
@@ -224,7 +224,7 @@ void scenario(const std::string& name, const std::function<void()>& run) {
     });
 }
 
-void everyFace(const std::string& name, const std::string& settings, const std::string& options) {
+void everyFace(std::string name, std::string settings, std::string options) {
     struct Reading {
         int sgv;
         int trend;
@@ -234,7 +234,7 @@ void everyFace(const std::string& name, const std::string& settings, const std::
                                 {70, 4, 7},  {99, 3, 1},   {100, 4, 1}, {101, 2, 4}, {180, 2, 1},
                                 {181, 3, 6}, {250, 1, 2},  {400, 1, 1}, {401, 0, 1}, {120, 8, 1},
                                 {130, 9, 1}, {118, 4, 19}, {118, 4, 25}};
-    for (const std::string& face : FACES) {
+    for (std::string face : FACES) {
         scenario(name + "/" + face, [&] {
             const std::string label = name + "/" + face + "/";
             boot(with(settings, options));
@@ -290,7 +290,7 @@ TEST(displayLooksAsBefore) {
         boot(with("{}"));
         CHECK_EQUAL(bgDisplayManager.getFaces().size(), FACES.size());
         const int HISTORIES[][2] = {{1, 300}, {2, 300}, {3, 900}, {8, 1500}, {150, 60}};
-        for (const std::string& face : FACES) {
+        for (std::string face : FACES) {
             for (const auto& [count, step] : HISTORIES) {
                 bgDisplayManager.setFace(face);
                 showReadings(140, 3, 1, count, step, 60);
@@ -303,7 +303,7 @@ TEST(displayLooksAsBefore) {
     for (const std::string format : {"12", "24"}) {
         scenario("time" + format, [&format] {
             boot(with("{\"time_format\": \"" + format + "\"}"));
-            for (const std::string& face : FACES) {
+            for (std::string face : FACES) {
                 bgDisplayManager.setFace(face);
                 for (const int hour : {0, 1, 9, 11, 12, 13, 21, 23}) {
                     setClock(T + hour * 3600 + 17 * 60, -5);

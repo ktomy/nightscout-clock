@@ -44,8 +44,8 @@ public:
         int16_t x, int16_t y, const uint8_t sprite[], int16_t w, int16_t h, const uint16_t palette[]);
     // A word or two in the middle of the display, in place of what was there. showMessage() also sends
     // them to the LEDs.
-    void drawMessage(const string& text, uint16_t color);
-    void showMessage(const string& text, uint16_t color);
+    void drawMessage(string text, uint16_t color);
+    void showMessage(string text, uint16_t color);
     // Scrolls the message in white, readable at any brightness, until the clock restarts itself
     // after 160 s; with `restart` false, scrolls it once and returns.
     void showFatalError(string errorMessage, bool restart = true);
@@ -64,7 +64,7 @@ public:
     void turnKnob(int steps);
     void requestBrightnessStep();
     void requestPreviousBrightnessStep();
-    void requestBrightnessValue(const BrightnessValue& value);
+    void requestBrightnessValue(BrightnessValue value);
     BrightnessValue getBrightnessValue();
     void setPower(bool power);
     void setBrightness(int bri);
@@ -84,7 +84,7 @@ private:
     void startBrightnessOverlay();
     void showBrightnessOverlay();
     string brightnessOverlayText();
-    void applyBrightnessValue(const BrightnessValue& value);
+    void applyBrightnessValue(BrightnessValue value);
     void selectButtonPrevious();
     void startPowerOff();
     void saveKnobBrightness();

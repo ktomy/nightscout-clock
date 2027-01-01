@@ -158,7 +158,7 @@ void DisplayManager_::requestBrightnessStep() { pendingBrightnessSteps.fetch_add
 void DisplayManager_::requestPreviousBrightnessStep() { pendingBrightnessSteps.fetch_sub(1); }
 
 // The web server task leaves the value for tick() on the main loop as kind * 16 + level.
-void DisplayManager_::requestBrightnessValue(const BrightnessValue& value) {
+void DisplayManager_::requestBrightnessValue(BrightnessValue value) {
     pendingBrightnessValue = value.kind * 16 + value.level;
 }
 
@@ -179,7 +179,7 @@ BrightnessValue DisplayManager_::getBrightnessValue() {
 }
 
 // Selects the value as if the middle button had been pressed until it came up.
-void DisplayManager_::applyBrightnessValue(const BrightnessValue& value) {
+void DisplayManager_::applyBrightnessValue(BrightnessValue value) {
     if (value.kind == BrightnessValue::OFF) {
         if (!MATRIX_OFF && !powerOffAfterBrightnessOverlay) {
             startPowerOff();
@@ -345,7 +345,7 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
         pushFrame();
 }
 
-void DisplayManager_::drawMessage(const string& text, uint16_t color) {
+void DisplayManager_::drawMessage(string text, uint16_t color) {
     clearMatrix();
     // Faces may leave a font active that is too wide for a message.
     setFont(FONT_TYPE::SMALL);
@@ -353,7 +353,7 @@ void DisplayManager_::drawMessage(const string& text, uint16_t color) {
     printText(0, messageY(), text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
 }
 
-void DisplayManager_::showMessage(const string& text, uint16_t color) {
+void DisplayManager_::showMessage(string text, uint16_t color) {
     drawMessage(text, color);
     update();
 }

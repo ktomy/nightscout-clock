@@ -60,7 +60,7 @@ public:
                 });
             answer->setCode(response.status);
         }
-        for (const auto& header : response.headers) {
+        for (auto header : response.headers) {
             answer->addHeader(header.first.c_str(), header.second.c_str());
         }
         request->send(answer);

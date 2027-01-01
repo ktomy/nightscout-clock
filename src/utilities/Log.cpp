@@ -11,7 +11,7 @@
 #include "utilities/Common.h"
 #include "utilities/LogBuffer.h"
 
-void Log::line(const char* function, const string& message) {
+void Log::line(const char* function, string message) {
     char prefix[80];
     snprintf(
         prefix, sizeof(prefix), "[%lu] [%s]: ", static_cast<unsigned long>(System::millis()), function);

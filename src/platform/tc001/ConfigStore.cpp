@@ -102,7 +102,7 @@ string ConfigStore::readSecret(const char* key) {
     return value;
 }
 
-bool ConfigStore::writeSecret(const char* key, const string& value) {
+bool ConfigStore::writeSecret(const char* key, string value) {
     Preferences prefs;
     if (!prefs.begin(SECRETS_NAMESPACE, false, PARTITION)) {
         return false;

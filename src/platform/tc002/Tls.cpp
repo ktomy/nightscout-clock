@@ -70,7 +70,7 @@ bool Tls::waitFor(int result, int timeoutMs) {
     return result == MBEDTLS_ERR_SSL_WANT_WRITE && Socket::waitToWrite(connection, timeoutMs);
 }
 
-bool Tls::connect(int socket, const string& host, int timeoutMs) {
+bool Tls::connect(int socket, string host, int timeoutMs) {
     close();
     connection = socket;
     session = std::make_unique<Session>();

@@ -23,7 +23,7 @@ void getReady() {
     CHECK_EQUAL(state(), R"({"state": "ready"})");
 }
 
-void checkFailure(const std::string& reason) {
+void checkFailure(std::string reason) {
     CHECK_EQUAL(state(), R"({"state": "failed", "error": ")" + reason + "\"}");
     CHECK(!Host::slots.otherSelected);
     CHECK_RESTARTS(run(5000));

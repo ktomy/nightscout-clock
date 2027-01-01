@@ -20,7 +20,7 @@ struct Network {
 // another access point, or opens the setup network.
 bool isManagedBySystem();
 
-void setHostname(const string& hostname);
+void setHostname(string hostname);
 // Prepares for joining networks, and leaves setup mode. A network can have several access points with
 // the same name: joining picks the strongest one, not the first one found.
 void startStation();
@@ -28,8 +28,8 @@ void startStation();
 bool setMacAddress(const uint8_t (&mac)[6]);
 // Start joining a network and return at once; isConnected() tells when it has worked. Without a
 // password the network is an open one.
-void join(const string& ssid, const string& password);
-void joinEnterprise(const string& ssid, const string& username, const string& password);
+void join(string ssid, string password);
+void joinEnterprise(string ssid, string username, string password);
 // Once joined: reconnect by itself after a disconnect it can recover from.
 void keepConnected();
 // Keeps trying to join the last network in the background.
@@ -45,8 +45,7 @@ void bssid(uint8_t (&bssid)[6]);
 
 // Opens the clock's own network for the setup, at `address`, with every host name leading to the
 // clock. The station can keep trying to join its network meanwhile.
-void startSetupNetwork(
-    const string& ssid, const string& password, const string& address, const string& netmask);
+void startSetupNetwork(string ssid, string password, string address, string netmask);
 void stopSetupNetwork();
 // Answers the setup network's host name lookups; call from the main loop while it is open.
 void serveSetupNetwork();

@@ -9,7 +9,7 @@ const ClockFont& DisplayStyle::font(FONT_TYPE type) {
     return type == FONT_TYPE::LARGE ? muHeavy8ptBold : AwtrixFont;
 }
 
-void DisplayStyle::drawBrightness(const string& text, int /*level*/, uint16_t color) {
+void DisplayStyle::drawBrightness(string text, int /*level*/, uint16_t color) {
     uint8_t brightnessIcon[7][7] = {
         {0, 0, 0, 1, 0, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 1, 1, 1, 0, 0}, {1, 1, 1, 1, 1, 1, 1},
         {0, 0, 1, 1, 1, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 0, 1, 0, 0, 0},

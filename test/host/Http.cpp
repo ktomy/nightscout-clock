@@ -23,7 +23,7 @@ class HostHttpClient : public HttpClient, private ByteStream {
 public:
     ~HostHttpClient() override { disconnect(); }
 
-    bool begin(const std::string& url) override {
+    bool begin(std::string url) override {
         Url parsed;
         if (!Url::parse(url, parsed)) {
             return false;
@@ -41,7 +41,7 @@ public:
         answer = HttpAnswer{};
         return true;
     }
-    void addHeader(const std::string& name, const std::string& value) override {
+    void addHeader(std::string name, std::string value) override {
         requireBegun();
         call.headers[name] = value;
     }
@@ -147,7 +147,7 @@ struct Route {
     WebServer::JsonHandler jsonHandler;
     WebServer::UploadHandler uploadHandler;
 
-    bool takes(const std::string& requested) const {
+    bool takes(std::string requested) const {
         return requested == path ||
                (match == RouteMatch::WITH_SUBPATHS && requested.rfind(path + "/", 0) == 0);
     }
@@ -206,7 +206,7 @@ public:
 class HostWebRequest : public WebRequest {
 public:
     HostWebRequest(
-        HttpMethod method, const std::string& query, const std::map<std::string, std::string>& headers)
+        HttpMethod method, std::string query, const std::map<std::string, std::string>& headers)
         : requestMethod(method), query(query), headers(headers) {}
 
     HttpMethod method() override { return requestMethod; }
@@ -274,7 +274,7 @@ std::unique_ptr<WebServer> WebServer::create(uint16_t) { return std::make_unique
 bool Host::webServerRuns() { return runningServer != nullptr; }
 
 WebAnswer Host::web(
-    HttpMethod method, const std::string& pathAndQuery, const std::string& body,
+    HttpMethod method, std::string pathAndQuery, const std::string& body,
     std::map<std::string, std::string> headers) {
     if (!body.empty()) {
         headers.emplace("Content-Type", "application/json");
@@ -316,18 +316,17 @@ WebAnswer Host::web(
     return finish(request);
 }
 
-WebAnswer Host::get(const std::string& path, std::map<std::string, std::string> headers) {
+WebAnswer Host::get(std::string path, std::map<std::string, std::string> headers) {
     return web(HttpMethod::GET, path, "", std::move(headers));
 }
 
 WebAnswer Host::post(
-    const std::string& path, const std::string& json, std::map<std::string, std::string> headers) {
+    std::string path, const std::string& json, std::map<std::string, std::string> headers) {
     return web(HttpMethod::POST, path, json, std::move(headers));
 }
 
 WebAnswer Host::upload(
-    const std::string& path, const std::string& file, long sentSize,
-    const std::function<void()>& betweenPieces) {
+    std::string path, std::string file, long sentSize, const std::function<void()>& betweenPieces) {
     constexpr size_t PIECE = 1460;
     std::map<std::string, std::string> headers;
     if (sentSize >= 0) {

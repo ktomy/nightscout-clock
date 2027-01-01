@@ -36,8 +36,8 @@ float depthOf(float value, GlucoseBands bands) {
         return STEPS[0][1];
     }
     for (int i = 1; i < 6; i++) {
-        const auto& above = STEPS[i - 1];
-        const auto& below = STEPS[i];
+        auto above = STEPS[i - 1];
+        auto below = STEPS[i];
         if (value >= below[0] && above[0] > below[0]) {
             return below[1] + (above[1] - below[1]) * (value - below[0]) / (above[0] - below[0]);
         }
@@ -132,7 +132,7 @@ void BGDisplayFaceGraph::showReadings(const GlucoseReadings& readings, bool /*da
     drawGraph(0, 0, MATRIX_WIDTH, MATRIX_HEIGHT, GRAPH_MINUTES, readings);
 }
 
-RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceGraph::getRenderDecision(RenderContext ctx) {
     return BGDisplayFace::getRenderDecision(ctx);
 }
 
@@ -154,6 +154,6 @@ void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool
     drawTimerBlocks(reading, textWidth, 0, ROW - 1, 1);
 }
 
-RenderDecision BGDisplayFaceGraphAndBG::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceGraphAndBG::getRenderDecision(RenderContext ctx) {
     return BGDisplayFaceWithAge::getRenderDecision(ctx);
 }

@@ -73,7 +73,7 @@ inline string base64Url(const uint8_t* data, size_t length) {
 }
 
 // Percent-encodes everything but the unreserved characters, for a query string.
-inline string urlEncode(const string& text) {
+inline string urlEncode(string text) {
     static const char hex[] = "0123456789ABCDEF";
     string out;
     for (unsigned char c : text) {
@@ -92,7 +92,7 @@ inline string urlEncode(const string& text) {
 // The value of one parameter in the query of an address such as
 // "com.medtronic.carepartner:/sso?code=...&state=...", percent-decoded. A bare query without the
 // address before it works too. Returns an empty string when the parameter is not there.
-inline string queryParameter(const string& address, const string& name) {
+inline string queryParameter(string address, string name) {
     size_t start = address.find('?');
     start = start == string::npos ? 0 : start + 1;
     while (start < address.size()) {

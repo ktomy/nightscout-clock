@@ -27,7 +27,7 @@ void BGDisplayFaceBatteryUptime::showReadings(const GlucoseReadings& /*readings*
 void BGDisplayFaceBatteryUptime::showNoData() { showSystemInfo(); }
 
 // The uptime readout has minute resolution, so re-render on the per-minute tick.
-RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(RenderContext ctx) {
     if (ctx.reason == RenderReason::TIME_TICK) {
         return RenderDecision::FULL;
     }

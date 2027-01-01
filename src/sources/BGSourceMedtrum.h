@@ -24,10 +24,10 @@ private:
     int historyFailures = 0;
     unsigned long long historySince = 0;
     bool login();
-    void refuseAnswer(const string& message);
+    void refuseAnswer(string message);
     bool isLoggedIn() { return sessionCookie != ""; }
     GlucoseReading getCurrentGlucose(string& username, bool& ok);
-    list<GlucoseReading> getHistory(const string& username, time_t from, time_t to, bool& ok);
+    list<GlucoseReading> getHistory(string username, time_t from, time_t to, bool& ok);
 };
 
 #endif  // BGSOURCEMEDTRUM_H

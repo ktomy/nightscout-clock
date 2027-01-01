@@ -8,13 +8,13 @@
 // The programs of the clock's own Linux system that the firmware uses.
 namespace Processes {
 // Runs a program to its end; whether it ended well.
-bool run(const vector<string>& command);
+bool run(vector<string> command);
 // Starts one that keeps running, with its output in `log`; -1 when it could not be started.
-pid_t start(const vector<string>& command, const string& log);
+pid_t start(vector<string> command, string log);
 // Ends every program with this name, also one left by an earlier run of the firmware.
-void endAll(const string& name);
-bool isRunning(const string& name);
-void setProperty(const string& name, const string& value);
+void endAll(string name);
+bool isRunning(string name);
+void setProperty(string name, string value);
 // Keeps files above standard error, except the one that the system's properties need, from a program
 // that takes this one's place.
 void closeInheritedFiles();

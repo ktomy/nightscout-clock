@@ -35,7 +35,7 @@ public:
             for (const auto& answers : connections) {
                 const int connection = accept(listener, nullptr, nullptr);
                 accepted++;
-                for (const std::string& answer : answers) {
+                for (std::string answer : answers) {
                     std::string request;
                     char piece[2048];
                     while (request.find("\r\n\r\n") == std::string::npos) {
@@ -73,7 +73,7 @@ private:
     std::thread thread;
 };
 
-std::string send(const std::string& request) {
+std::string send(std::string request) {
     const int connection = Socket::connect("127.0.0.1", PORT, 1000);
     Socket::sendAll(connection, request.data(), request.size(), 1000);
     std::string answer;

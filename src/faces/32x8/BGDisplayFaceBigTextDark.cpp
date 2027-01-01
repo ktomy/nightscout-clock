@@ -10,7 +10,7 @@ void BGDisplayFaceBigTextDark::showReadings(const GlucoseReadings& readings, boo
 }
 
 // Age dots change every minute, so they redraw on every minute tick.
-RenderDecision BGDisplayFaceBigTextDark::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceBigTextDark::getRenderDecision(RenderContext ctx) {
     if (SettingsManager.settings.face_big_text_dark.age_dots) {
         return BGDisplayFaceWithAge::getRenderDecision(ctx);
     }

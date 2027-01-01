@@ -5,7 +5,7 @@
 #include "utilities/Common.h"
 #include "utilities/Text.h"
 
-bool Url::parse(const string& address, Url& url) {
+bool Url::parse(string address, Url& url) {
     string text = Text::trim(address);
     size_t schemeEnd = text.find("://");
     if (schemeEnd == string::npos) {
@@ -51,7 +51,7 @@ string Url::toString() {
     return address + target;
 }
 
-string Url::encode(const string& text) {
+string Url::encode(string text) {
     static const char DIGITS[] = "0123456789ABCDEF";
     string encoded;
     encoded.reserve(text.size());

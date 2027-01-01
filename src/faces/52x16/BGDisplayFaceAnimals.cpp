@@ -67,7 +67,7 @@ void BGDisplayFaceWithPicture::showAnimationFrame(const GlucoseReadings& reading
 }
 
 unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() {
-    const auto& unicorn = SettingsManager.settings.face_unicorn;
+    auto unicorn = SettingsManager.settings.face_unicorn;
     return unicorn.mane_moving ? getStepMillis(unicorn.speed) : 0;
 }
 
@@ -220,12 +220,15 @@ void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, u
     };
 
     // Dashes stream away over and behind the car, while the glucose stripes run toward it.
-    const int LINES[][2] = {{0, 0}, {4, 9}, {8, 4}};
-    for (const auto& line : LINES) {
+    // Each line: its row, and how far its dashes are ahead.
+    const int LINES[3][2] = {{0, 0}, {4, 9}, {8, 4}};
+    for (int i = 0; i < 3; i++) {
+        int row = LINES[i][0];
+        int ahead = LINES[i][1];
         for (int x = 0; x < PICTURE_WIDTH; x++) {
-            int place = static_cast<int>((x + frame + line[1]) % 17);
+            int place = static_cast<int>((x + frame + ahead) % 17);
             if (place < 7) {
-                put(x, line[0], getMotionColor(level, quarter, PICTURE_WIDTH - x, frame));
+                put(x, row, getMotionColor(level, quarter, PICTURE_WIDTH - x, frame));
             }
         }
     }
@@ -312,7 +315,7 @@ void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, boo
     drawMood(readings.back(), dataIsOld);
 }
 
-RenderDecision BGDisplayFaceRainbowMood::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceRainbowMood::getRenderDecision(RenderContext ctx) {
     return BGDisplayFace::getRenderDecision(ctx);
 }
 

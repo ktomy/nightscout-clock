@@ -48,7 +48,7 @@ const char* JSON = "application/json";
 const char* STATUS_OK = "{\"status\": \"ok\"}";
 const char* JSON_PARSING_ERROR = "{\"status\": \"json parsing error\"}";
 
-string getCookieValue(const string& cookieHeader, const string& name) {
+string getCookieValue(string cookieHeader, string name) {
     size_t pos = 0;
     while (pos < cookieHeader.length()) {
         size_t end = min(cookieHeader.find(';', pos), cookieHeader.length());
@@ -62,12 +62,12 @@ string getCookieValue(const string& cookieHeader, const string& name) {
     return "";
 }
 
-string buildAuthCookie(const string& token, int maxAgeSeconds) {
+string buildAuthCookie(string token, int maxAgeSeconds) {
     return string(WEB_AUTH_COOKIE_NAME) + "=" + token + "; Max-Age=" + to_string(maxAgeSeconds) +
            "; Path=/; SameSite=Strict; HttpOnly";
 }
 
-void sendWithCookie(WebRequest& request, const string& cookie) {
+void sendWithCookie(WebRequest& request, string cookie) {
     WebResponse response;
     response.contentType = JSON;
     response.body = STATUS_OK;
@@ -427,7 +427,7 @@ void ServerManager_::handleWifiScanGet(WebRequest& request) {
 
     JsonDocument doc;
     JsonArray networks = doc.to<JsonArray>();
-    for (const Wifi::Network& found : around) {
+    for (Wifi::Network found : around) {
         if (found.ssid.empty()) {
             continue;  // hidden network
         }

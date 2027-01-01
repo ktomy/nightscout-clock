@@ -8,7 +8,7 @@
 namespace {
 bool showsAmPm() { return SettingsManager.settings.time_format == TIME_FORMAT::HOURS_12; }
 
-int shownHour(const tm& time) {
+int shownHour(tm time) {
     return !showsAmPm() ? time.tm_hour : time.tm_hour % 12 == 0 ? 12 : time.tm_hour % 12;
 }
 
@@ -18,7 +18,7 @@ struct Digits {
     int x[2];
     int end;
 };
-Digits place(int number, bool leadingZero, int x, const TextStyle& style) {
+Digits place(int number, bool leadingZero, int x, TextStyle style) {
     int cell = style.font->widthOf('0') + style.tracking;
     Digits digits;
     for (int i = 0; i < 2; i++) {
@@ -37,14 +37,14 @@ const TextStyle TIME_STYLE = {&largeFont, -1};
 
 void BGDisplayFaceTimeOnly::drawTime(bool rainbow) {
     tm time = ServerManager.getTimezonedTime();
-    auto draw = [&](const string& text, int x, int y, const TextStyle& style) {
+    auto draw = [&](string text, int x, int y, TextStyle style) {
         if (rainbow) {
             drawRainbowText(text, x, y, style);
         } else {
             drawText(text, x, y, style, COLOR_WHITE);
         }
     };
-    auto drawNumber = [&](int number, bool leadingZero, int x, int y, const TextStyle& style) {
+    auto drawNumber = [&](int number, bool leadingZero, int x, int y, TextStyle style) {
         Digits digits = place(number, leadingZero, x, style);
         draw(digits.text[0], digits.x[0], y, style);
         draw(digits.text[1], digits.x[1], y, style);
@@ -79,7 +79,7 @@ void BGDisplayFaceTimeOnly::showNoData() {
 }
 
 // Seconds change on every tick, so every render redraws the whole face.
-RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(const RenderContext& /*ctx*/) {
+RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(RenderContext /*ctx*/) {
     return RenderDecision::FULL;
 }
 
@@ -140,7 +140,7 @@ void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool data
 }
 
 // The time changes every minute, also without readings.
-RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& /*ctx*/) {
+RenderDecision BGDisplayFaceClock::getRenderDecision(RenderContext /*ctx*/) {
     return RenderDecision::FULL;
 }
 

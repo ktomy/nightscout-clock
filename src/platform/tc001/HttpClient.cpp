@@ -43,7 +43,7 @@ public:
         secure.Stream::setTimeout(5000);
     }
 
-    bool begin(const string& address) override {
+    bool begin(string address) override {
         http.end();
         Url url;
         if (!Url::parse(address, url)) {
@@ -62,9 +62,7 @@ public:
         return http.begin(*connection, url.toString().c_str());
     }
 
-    void addHeader(const string& name, const string& value) override {
-        http.addHeader(name.c_str(), value.c_str());
-    }
+    void addHeader(string name, string value) override { http.addHeader(name.c_str(), value.c_str()); }
     void collectHeader(const char* name) override { http.collectHeaders(&name, 1); }
     void followRedirects() override { http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS); }
 

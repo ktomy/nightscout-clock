@@ -9,7 +9,7 @@ class BGDisplayFaceTimeOnly : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
     void showNoData() override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
     bool ticksEverySecond() override { return true; }
     bool suppressesNewAlarms() override { return true; }
 
@@ -33,7 +33,7 @@ class BGDisplayFaceClock : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
     void showNoData() override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 
 private:
     void drawClock();

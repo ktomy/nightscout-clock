@@ -9,7 +9,7 @@ size_t LogBuffer::writePos = 0;
 size_t LogBuffer::used = 0;
 std::mutex LogBuffer::mutex;
 
-void LogBuffer::append(const string& message) {
+void LogBuffer::append(string message) {
     std::lock_guard<std::mutex> lock(mutex);
     for (char c : message) {
         buffer[writePos] = c;
@@ -20,7 +20,7 @@ void LogBuffer::append(const string& message) {
     }
 }
 
-string LogBuffer::get(const string& heading) {
+string LogBuffer::get(string heading) {
     std::lock_guard<std::mutex> lock(mutex);
     string result;
     result.reserve(heading.size() + used);

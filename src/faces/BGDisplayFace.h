@@ -37,8 +37,8 @@ public:
     // and reused, so any per-view state that would otherwise leak across a
     // switch (e.g. a cached "content fits / is scrolling" flag) is reset here.
     virtual void onActivate();
-    virtual RenderDecision getRenderDecision(const RenderContext& ctx);
-    virtual void renderPartial(const RenderContext& ctx);
+    virtual RenderDecision getRenderDecision(RenderContext ctx);
+    virtual void renderPartial(RenderContext ctx);
     // How often a moving face redraws its moving part; 0 for a still face.
     virtual unsigned long getAnimationStepMillis() { return 0; }
     // Redraws only the moving part of the face for animation step `frame`.

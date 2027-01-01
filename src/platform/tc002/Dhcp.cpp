@@ -61,7 +61,7 @@ void addOption(vector<uint8_t>& packet, uint8_t option, const void* data, size_t
 }  // namespace
 
 vector<uint8_t> Dhcp::buildPacket(
-    Message type, uint32_t number, const uint8_t (&mac)[6], const string& hostname, const Lease& lease,
+    Message type, uint32_t number, const uint8_t (&mac)[6], string hostname, const Lease& lease,
     bool renew) {
     vector<uint8_t> packet(IP_SIZE + UDP_SIZE + BOOTP_SIZE);
     uint8_t* bootp = &packet[IP_SIZE + UDP_SIZE];
@@ -175,8 +175,8 @@ using Dhcp::Message;
 
 // Sends the request up to 4 times, and waits for an answer of this type or a refusal.
 Dhcp::Result exchange(
-    int connection, const sockaddr_ll& everybody, const uint8_t (&mac)[6], const string& hostname,
-    Message type, Message wanted, bool renew, Lease& lease) {
+    int connection, const sockaddr_ll& everybody, const uint8_t (&mac)[6], string hostname, Message type,
+    Message wanted, bool renew, Lease& lease) {
     uint32_t number;
     System::fillRandom(reinterpret_cast<uint8_t*>(&number), sizeof(number));
     vector<uint8_t> packet = Dhcp::buildPacket(type, number, mac, hostname, lease, renew);
@@ -214,7 +214,7 @@ Dhcp::Result exchange(
 }
 }  // namespace
 
-Dhcp::Result Dhcp::request(const string& interface, const string& hostname, bool renew, Lease& lease) {
+Dhcp::Result Dhcp::request(string interface, string hostname, bool renew, Lease& lease) {
     // Below the system's UDP, which takes no packets before the interface has an address.
     int connection = socket(AF_PACKET, SOCK_DGRAM | SOCK_CLOEXEC, htons(ETH_P_IP));
     ifreq query = {};

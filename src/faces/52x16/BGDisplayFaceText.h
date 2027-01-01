@@ -26,16 +26,16 @@ protected:
     // The reading's range color, or the old-data color.
     uint16_t colorOf(GlucoseReading reading, bool dataIsOld);
     // The lit width, without the gap after the last character.
-    static int widthOf(const string& text, const TextStyle& style);
-    static int widthOf(const string& text, const ClockFont& font) { return widthOf(text, {&font}); }
-    static void drawText(const string& text, int x, int y, const TextStyle& style, uint16_t color);
-    static void drawText(const string& text, int x, int y, const ClockFont& font, uint16_t color) {
+    static int widthOf(string text, TextStyle style);
+    static int widthOf(string text, const ClockFont& font) { return widthOf(text, {&font}); }
+    static void drawText(string text, int x, int y, TextStyle style, uint16_t color);
+    static void drawText(string text, int x, int y, const ClockFont& font, uint16_t color) {
         drawText(text, x, y, {&font}, color);
     }
     // In a rainbow that runs across the display and moves.
-    static void drawRainbowText(const string& text, int x, int y, const TextStyle& style);
+    static void drawRainbowText(string text, int x, int y, TextStyle style);
     // The first style in which the text is at most `width` wide, or the last one.
-    static TextStyle fitting(const string& text, int width, const vector<TextStyle>& styles);
+    static TextStyle fitting(string text, int width, vector<TextStyle> styles);
     // In the middle between two columns, the second one excluded.
     static int centered(int width, int from, int to) { return from + (to - from - width) / 2; }
     // The trend arrows as high as the font's characters, or the nearest smaller ones.
@@ -55,13 +55,12 @@ protected:
         int x, y;  // the reading's
         int arrowX, arrowY;
     };
-    static ValueWithArrow placeWithArrow(
-        const string& text, int from, int to, const vector<TextStyle>& styles);
+    static ValueWithArrow placeWithArrow(string text, int from, int to, vector<TextStyle> styles);
     // Draws the reading with its arrow, and when `ageDots` the age bar under the reading, or dots under
     // the arrow where the reading reaches the bottom edge.
     void drawValueWithArrow(
-        GlucoseReading reading, const ValueWithArrow& place, uint16_t color, bool dataIsOld,
-        bool ageDots, uint16_t arrowColor = 0xFFFF);
+        GlucoseReading reading, ValueWithArrow place, uint16_t color, bool dataIsOld, bool ageDots,
+        uint16_t arrowColor = 0xFFFF);
 
     static constexpr int ARROW_GAP = 3;
     // The styles of a reading, largest first: from the huge font, or from the large one.
@@ -80,7 +79,7 @@ public:
 class BGDisplayFaceSimpleDark : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 
 protected:
     // An urgent number keeps the urgent color, so it stays obvious without looking at the arrow.
@@ -91,7 +90,7 @@ protected:
 class BGDisplayFaceBigText : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 
 private:
     // True from the configured early-stale minute until the data-is-old threshold.
@@ -101,14 +100,14 @@ private:
 class BGDisplayFaceBigTextDark : public BGDisplayFaceSimpleDark {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 };
 
 // The reading in a moving rainbow; the trend arrow shows the glucose range color.
 class BGDisplayFaceBigTextRainbow : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
     unsigned long getAnimationStepMillis() override;
     void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) override;
 };

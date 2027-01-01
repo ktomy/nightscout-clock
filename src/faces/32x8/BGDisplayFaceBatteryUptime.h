@@ -10,7 +10,7 @@ class BGDisplayFaceBatteryUptime : public BGDisplayFace {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
     void showNoData() override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 
 private:
     uint16_t getBatteryColor();

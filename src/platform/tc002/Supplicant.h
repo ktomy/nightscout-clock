@@ -14,21 +14,21 @@ public:
     Supplicant& operator=(const Supplicant&) = delete;
 
     // `socketPath` is the program's. False when it does not answer.
-    bool connect(const string& socketPath);
+    bool connect(string socketPath);
     void disconnect();
     bool isConnected() { return connection >= 0; }
 
     // The answer, or an empty text when there is none.
-    string ask(const string& command);
+    string ask(string command);
     // Whether the answer was OK.
-    bool tell(const string& command) { return ask(command) == "OK\n"; }
+    bool tell(string command) { return ask(command) == "OK\n"; }
 
     // The value after `name`= in an answer of such lines, or an empty text.
-    static string field(const string& answer, const string& name);
+    static string field(string answer, string name);
     // The networks in the answer to SCAN_RESULTS.
-    static vector<Wifi::Network> parseScanResults(const string& answer);
+    static vector<Wifi::Network> parseScanResults(string answer);
     static string hex(const string& bytes);
-    static bool parseMac(const string& text, uint8_t (&mac)[6]);
+    static bool parseMac(string text, uint8_t (&mac)[6]);
 
 private:
     int connection = -1;

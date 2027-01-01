@@ -11,17 +11,17 @@
 
 namespace Files {
 
-bool exists(const string& path);
+bool exists(string path);
 // Creates the directory and those above it.
-bool makeDirectory(const string& path);
+bool makeDirectory(string path);
 // False when the file is not there or cannot be read; errno tells which.
-bool read(const string& path, string& contents);
+bool read(string path, string& contents);
 // Replaces the file. After a power cut it holds either what it had before or all of the new contents.
-bool write(const string& path, const string& contents);
+bool write(string path, const string& contents);
 // For files of the kernel, which take what they are told in one piece.
-bool tell(const string& path, const string& text);
+bool tell(string path, string text);
 // Makes changes in the directory, such as a renamed file, survive a power cut.
-void syncDirectory(const string& path);
+void syncDirectory(string path);
 }  // namespace Files
 
 #endif

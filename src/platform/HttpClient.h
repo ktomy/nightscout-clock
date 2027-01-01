@@ -40,8 +40,8 @@ public:
     virtual ~HttpClient() = default;
 
     // Closes the previous request if end() was not called.
-    virtual bool begin(const string& url) = 0;
-    virtual void addHeader(const string& name, const string& value) = 0;
+    virtual bool begin(string url) = 0;
+    virtual void addHeader(string name, string value) = 0;
     // Keeps this header of the answer for header().
     virtual void collectHeader(const char* name) = 0;
     virtual void followRedirects() = 0;

@@ -10,7 +10,7 @@ class BGDisplayFaceDeviceBase : public BGDisplayFace {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
     void showNoData() override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
     bool showsDeviceValues() override { return true; }
 
 protected:
@@ -18,7 +18,7 @@ protected:
     static const uint16_t ICON_PALETTE[];
 
     // `old` is true once the data source has not answered for as long as makes a reading old.
-    virtual void showValues(const DeviceValues& values, bool old) = 0;
+    virtual void showValues(DeviceValues values, bool old) = 0;
     // The customer's low and urgent low glucose colors, as on the battery and uptime face.
     uint16_t getValueColor(DeviceLevel level, uint16_t okColor, bool old);
 

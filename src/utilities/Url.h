@@ -14,12 +14,12 @@ struct Url {
 
     // False for an address without http:// or https://, or without a host. A user name and password in
     // it, and a fragment, are left out.
-    static bool parse(const string& address, Url& url);
+    static bool parse(string address, Url& url);
     // The address again; the port only when it is not the scheme's own.
     string toString();
 
     // `text` with everything but letters, digits and -._~ as %XX.
-    static string encode(const string& text);
+    static string encode(string text);
 };
 
 #endif

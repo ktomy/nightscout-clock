@@ -67,7 +67,7 @@ struct Defaults {
 // Calls `take` with each part between commas, without the spaces around it. Nothing follows a comma at
 // the end.
 template <typename Take>
-void forEachPart(const string& text, size_t start, Take take) {
+void forEachPart(string text, size_t start, Take take) {
     while (start < text.size()) {
         size_t end = text.find(',', start);
         if (end == string::npos) {
@@ -85,9 +85,9 @@ void forEachPart(const string& text, size_t start, Take take) {
     }
 }
 
-Defaults parseDefaults(const string& text) {
+Defaults parseDefaults(string text) {
     Defaults defaults;
-    forEachPart(text, 0, [&defaults](const string& part) {
+    forEachPart(text, 0, [&defaults](string part) {
         if (part.size() < 3 || part[1] != '=') {
             return;
         }
@@ -103,7 +103,7 @@ Defaults parseDefaults(const string& text) {
     return defaults;
 }
 
-Note parseNote(const string& text, const Defaults& defaults) {
+Note parseNote(string text, const Defaults& defaults) {
     size_t position = 0;
     auto next = [&text, &position]() { return position < text.size() ? text[position] : '\0'; };
 
@@ -135,7 +135,7 @@ Note parseNote(const string& text, const Defaults& defaults) {
 }
 }  // namespace
 
-Melody parseRtttl(const string& rtttl) {
+Melody parseRtttl(string rtttl) {
     Melody melody;
     size_t nameEnd = rtttl.find(':');
     if (nameEnd == string::npos || nameEnd == 0) {
@@ -146,7 +146,7 @@ Melody parseRtttl(const string& rtttl) {
         return melody;
     }
     Defaults defaults = parseDefaults(rtttl.substr(nameEnd + 1, defaultsEnd - nameEnd - 1));
-    forEachPart(rtttl, defaultsEnd + 1, [&melody, &defaults](const string& part) {
+    forEachPart(rtttl, defaultsEnd + 1, [&melody, &defaults](string part) {
         melody.push_back(parseNote(part, defaults));
     });
     return melody;

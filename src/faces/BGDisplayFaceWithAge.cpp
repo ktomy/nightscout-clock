@@ -3,7 +3,7 @@
 #include "globals.h"
 #include "managers/SettingsManager.h"
 
-RenderDecision BGDisplayFaceWithAge::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceWithAge::getRenderDecision(RenderContext ctx) {
     if (ctx.reason != RenderReason::TIME_TICK || ctx.readings.empty()) {
         return BGDisplayFace::getRenderDecision(ctx);
     }

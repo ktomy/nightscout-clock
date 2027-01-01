@@ -15,7 +15,7 @@ void BGDisplayFaceDeviceBase::showReadings(const GlucoseReadings& /*readings*/, 
 void BGDisplayFaceDeviceBase::showNoData() { showCurrentValues(); }
 
 // The ages count on and new values arrive between readings, so re-render on the per-minute tick.
-RenderDecision BGDisplayFaceDeviceBase::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceDeviceBase::getRenderDecision(RenderContext ctx) {
     if (ctx.reason == RenderReason::TIME_TICK) {
         return RenderDecision::FULL;
     }
@@ -26,7 +26,7 @@ void BGDisplayFaceDeviceBase::showCurrentValues() {
     DisplayManager.clearMatrix();
     // The previous face may have left a font selected that is too wide for this layout.
     DisplayManager.setFont(FONT_TYPE::SMALL);
-    const DeviceValues& values = bgSourceManager.getDeviceValues();
+    DeviceValues values = bgSourceManager.getDeviceValues();
     showValues(
         values, areDeviceValuesOld(
                     values, ServerManager.getUtcEpoch(),

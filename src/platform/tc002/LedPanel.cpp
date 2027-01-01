@@ -107,7 +107,7 @@ void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t br
     for (int y = 0; y < MATRIX_HEIGHT; y++) {
         uint8_t* out = bytes + y * ROW_BYTES;
         for (int x = 0; x < MATRIX_WIDTH; x++) {
-            const Rgb& pixel = frame[y * MATRIX_WIDTH + x];
+            Rgb pixel = frame[y * MATRIX_WIDTH + x];
             *out++ = dim(pixel.r);
             *out++ = dim(pixel.g);
             *out++ = dim(pixel.b);

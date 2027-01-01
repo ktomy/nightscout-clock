@@ -13,9 +13,9 @@
 // a mutex because both the main loop and the web server's task may log.
 class LogBuffer {
 public:
-    static void append(const string& message);
+    static void append(string message);
     // Returns the buffered log, oldest first, after `heading`.
-    static string get(const string& heading = "");
+    static string get(string heading = "");
 
 private:
     static constexpr size_t CAPACITY = 16 * 1024;

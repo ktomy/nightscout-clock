@@ -28,7 +28,7 @@ constexpr int NO_ANSWER = -11;
 
 using Header = std::pair<string, string>;
 
-bool isSameName(const string& a, const string& b) { return strcasecmp(a.c_str(), b.c_str()) == 0; }
+bool isSameName(string a, string b) { return strcasecmp(a.c_str(), b.c_str()) == 0; }
 
 // An open connection, encrypted or not, with what has arrived on it and was not read yet.
 class Connection {
@@ -101,7 +101,7 @@ private:
 
 class LinuxHttpClient : public HttpClient, private ByteStream {
 public:
-    bool begin(const string& address) override {
+    bool begin(string address) override {
         end();
         Url parsed;
         if (!Url::parse(address, parsed)) {
@@ -113,9 +113,7 @@ public:
         redirects = false;
         return true;
     }
-    void addHeader(const string& name, const string& value) override {
-        headers.emplace_back(name, value);
-    }
+    void addHeader(string name, string value) override { headers.emplace_back(name, value); }
     void collectHeader(const char* name) override { collected.emplace_back(name, ""); }
     void followRedirects() override { redirects = true; }
 
@@ -187,7 +185,7 @@ private:
     }
 
     // Sends the request and reads the answer up to its body.
-    int exchange(const string& method, const string& content) {
+    int exchange(string method, const string& content) {
         Url server = url;
         server.target.clear();
         string origin = server.toString();
@@ -212,7 +210,7 @@ private:
         return NO_ANSWER;
     }
 
-    string requestText(const string& method, const string& content) {
+    string requestText(string method, const string& content) {
         bool usualPort = url.port == (url.https ? 443 : 80);
         string text = method + " " + url.target + (http10 ? " HTTP/1.0" : " HTTP/1.1") +
                       "\r\nHost: " + url.host + (usualPort ? "" : ":" + to_string(url.port)) +

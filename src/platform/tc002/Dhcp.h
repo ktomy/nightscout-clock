@@ -23,7 +23,7 @@ enum class Message : uint8_t { DISCOVER = 1, OFFER = 2, REQUEST = 3, ACK = 5, NA
 // A whole IPv4 packet to everybody in the network. `lease` is what the request asks for: the address
 // offered, or with `renew` the one in use.
 vector<uint8_t> buildPacket(
-    Message type, uint32_t number, const uint8_t (&mac)[6], const string& hostname, const Lease& lease,
+    Message type, uint32_t number, const uint8_t (&mac)[6], string hostname, const Lease& lease,
     bool renew);
 // Reads an answer to the request with this number; false when the packet is anything else.
 bool parsePacket(
@@ -32,7 +32,7 @@ bool parsePacket(
 
 enum class Result { OK, NO_ANSWER, REFUSED };
 // Asks for an address, or with `renew` to keep the one in `lease`. Takes up to a few seconds.
-Result request(const string& interface, const string& hostname, bool renew, Lease& lease);
+Result request(string interface, string hostname, bool renew, Lease& lease);
 }  // namespace Dhcp
 
 #endif

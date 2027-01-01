@@ -238,7 +238,7 @@ string BGSourceMedtronic::startSignIn() {
     return url;
 }
 
-bool BGSourceMedtronic::acceptRedirect(const string& code, const string& state, string& error) {
+bool BGSourceMedtronic::acceptRedirect(string code, string state, string& error) {
     std::lock_guard<std::mutex> lock(signInMutex);
     if (code.length() == 0 || code.length() > 512) {
         error = "That is not the address a CareLink sign-in ends at: it has no code.";
@@ -259,12 +259,12 @@ bool BGSourceMedtronic::acceptRedirect(const string& code, const string& state, 
     return true;
 }
 
-void BGSourceMedtronic::setSignInError(const string& error) {
+void BGSourceMedtronic::setSignInError(string error) {
     std::lock_guard<std::mutex> lock(signInMutex);
     signInError = error;
 }
 
-void BGSourceMedtronic::forgetSignIn(const string& reason) {
+void BGSourceMedtronic::forgetSignIn(string reason) {
     refreshToken = "";
     accessToken = "";
     accessTokenExpires = 0;
@@ -348,7 +348,7 @@ bool BGSourceMedtronic::waitingForPatient() {
            patientUsername.length() == 0;
 }
 
-bool BGSourceMedtronic::exchangeCode(const string& code, const string& verifier) {
+bool BGSourceMedtronic::exchangeCode(string code, string verifier) {
     DEBUG_PRINTLN("CareLink: exchanging the sign-in code");
     string body = string("grant_type=authorization_code&client_id=") + region().clientId +
                   "&code=" + CareLinkText::urlEncode(code) +
@@ -449,7 +449,7 @@ bool BGSourceMedtronic::requestToken(const string& body, bool isRefresh) {
     return false;
 }
 
-bool BGSourceMedtronic::getJson(const string& url, JsonDocument& doc, const char* what) {
+bool BGSourceMedtronic::getJson(string url, JsonDocument& doc, const char* what) {
     client->begin(url);
     client->setTimeout(15000);
     client->addHeader("Accept", "application/json");
@@ -505,7 +505,7 @@ bool BGSourceMedtronic::loadAccount() {
                 patients.push_back(patient);
             }
         }
-        for (const auto& patient : patients) {
+        for (auto patient : patients) {
             if (patient.username == SettingsManager.settings.carelink_patient_id) {
                 patientUsername = patient.username;
             }
@@ -535,7 +535,7 @@ void BGSourceMedtronic::updateAccountJson() {
     doc["role"] = role;
     doc["patientId"] = patientUsername;
     JsonArray list = doc["patients"].to<JsonArray>();
-    for (const auto& patient : patients) {
+    for (auto patient : patients) {
         JsonObject entry = list.add<JsonObject>();
         entry["patientId"] = patient.username;
         entry["name"] = patient.name;

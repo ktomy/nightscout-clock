@@ -9,9 +9,9 @@
 
 #include "utilities/Common.h"
 
-bool Files::exists(const string& path) { return access(path.c_str(), F_OK) == 0; }
+bool Files::exists(string path) { return access(path.c_str(), F_OK) == 0; }
 
-bool Files::makeDirectory(const string& path) {
+bool Files::makeDirectory(string path) {
     size_t slash = path.rfind('/');
     if (mkdir(path.c_str(), 0700) == 0 || errno == EEXIST) {
         return true;
@@ -20,7 +20,7 @@ bool Files::makeDirectory(const string& path) {
            makeDirectory(path.substr(0, slash)) && mkdir(path.c_str(), 0700) == 0;
 }
 
-bool Files::read(const string& path, string& contents) {
+bool Files::read(string path, string& contents) {
     int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) {
         return false;
@@ -41,7 +41,7 @@ bool Files::read(const string& path, string& contents) {
     return true;
 }
 
-void Files::syncDirectory(const string& path) {
+void Files::syncDirectory(string path) {
     int directory = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (directory >= 0) {
         fsync(directory);
@@ -49,7 +49,7 @@ void Files::syncDirectory(const string& path) {
     }
 }
 
-bool Files::write(const string& path, const string& contents) {
+bool Files::write(string path, const string& contents) {
     string directory = path.substr(0, path.rfind('/'));
     string temporary = path + ".new";
     if (!makeDirectory(directory)) {
@@ -77,7 +77,7 @@ bool Files::write(const string& path, const string& contents) {
     return true;
 }
 
-bool Files::tell(const string& path, const string& text) {
+bool Files::tell(string path, string text) {
     int file = open(path.c_str(), O_WRONLY | O_CLOEXEC);
     if (file < 0) {
         return false;

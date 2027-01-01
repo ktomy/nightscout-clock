@@ -19,17 +19,15 @@ public:
 private:
     void updateReadings(GlucoseReadings& readings) override;
     void updateReadings(
-        DEXCOM_SERVER dexcomServer, const string& dexcomUsername, const string& dexcomPassword,
+        DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword,
         GlucoseReadings& readings);
     list<GlucoseReading> retrieveReadings(
-        DEXCOM_SERVER dexcomServer, const string& dexcomUsername, const string& dexcomPassword,
-        int forMinutes, int readingsCount, bool isRetry = false);
+        DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword, int forMinutes,
+        int readingsCount, bool isRetry = false);
     string accountId;
     string sessionId;
-    string getAccountId(
-        DEXCOM_SERVER dexcomServer, const string& dexcomUsername, const string& dexcomPassword);
-    string getSessionId(
-        DEXCOM_SERVER dexcomServer, const string& accountId, const string& dexcomPassword);
+    string getAccountId(DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword);
+    string getSessionId(DEXCOM_SERVER dexcomServer, string accountId, string dexcomPassword);
 };
 
 #endif  // BGSOURCEDEXCOM_H

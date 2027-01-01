@@ -20,9 +20,9 @@ int propertyFile() {
     return workspace != nullptr ? atoi(workspace) : -1;
 }
 
-pid_t launch(const vector<string>& command, const string& log) {
+pid_t launch(vector<string> command, string log) {
     vector<char*> arguments;
-    for (const string& argument : command) {
+    for (string argument : command) {
         arguments.push_back(const_cast<char*>(argument.c_str()));
     }
     arguments.push_back(nullptr);
@@ -48,7 +48,7 @@ pid_t launch(const vector<string>& command, const string& log) {
     return child;
 }
 
-void forEachNamed(const string& name, const std::function<void(pid_t)>& act) {
+void forEachNamed(string name, const std::function<void(pid_t)>& act) {
     DIR* processes = opendir("/proc");
     if (processes == nullptr) {
         return;
@@ -65,31 +65,29 @@ void forEachNamed(const string& name, const std::function<void(pid_t)>& act) {
 }
 }  // namespace
 
-bool Processes::run(const vector<string>& command) {
+bool Processes::run(vector<string> command) {
     pid_t child = launch(command, "/dev/null");
     int status = -1;
     return child > 0 && waitpid(child, &status, 0) == child && WIFEXITED(status) &&
            WEXITSTATUS(status) == 0;
 }
 
-pid_t Processes::start(const vector<string>& command, const string& log) { return launch(command, log); }
+pid_t Processes::start(vector<string> command, string log) { return launch(command, log); }
 
-void Processes::endAll(const string& name) {
+void Processes::endAll(string name) {
     forEachNamed(name, [](pid_t id) {
         kill(id, SIGKILL);
         waitpid(id, nullptr, 0);  // Returns at once for a program that another one started.
     });
 }
 
-bool Processes::isRunning(const string& name) {
+bool Processes::isRunning(string name) {
     bool found = false;
     forEachNamed(name, [&found](pid_t) { found = true; });
     return found;
 }
 
-void Processes::setProperty(const string& name, const string& value) {
-    run({"/bin/setprop", name, value});
-}
+void Processes::setProperty(string name, string value) { run({"/bin/setprop", name, value}); }
 
 void Processes::closeInheritedFiles() {
     int keep = propertyFile();

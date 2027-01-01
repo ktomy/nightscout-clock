@@ -117,7 +117,7 @@ void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t br
 }
 
 int Panel::litPixels() const {
-    return static_cast<int>(std::count_if(std::begin(frame), std::end(frame), [](const Rgb& pixel) {
+    return static_cast<int>(std::count_if(std::begin(frame), std::end(frame), [](Rgb pixel) {
         return pixel.r != 0 || pixel.g != 0 || pixel.b != 0;
     }));
 }
@@ -125,7 +125,7 @@ int Panel::litPixels() const {
 // Each byte reaches the LEDs scaled by the brightness, as FastLED does it on the clock.
 std::vector<uint8_t> Panel::light() const {
     std::vector<uint8_t> bytes;
-    for (const Rgb& pixel : frame) {
+    for (Rgb pixel : frame) {
         for (const uint8_t value : {pixel.r, pixel.g, pixel.b}) {
             bytes.push_back(brightness == 0 ? 0 : static_cast<uint8_t>((value * (1 + brightness)) >> 8));
         }
@@ -199,7 +199,7 @@ bool ConfigStore::write(const std::string& json) {
     return true;
 }
 std::string ConfigStore::readSecret(const char* key) { return storage.secrets[key]; }
-bool ConfigStore::writeSecret(const char* key, const std::string& value) {
+bool ConfigStore::writeSecret(const char* key, std::string value) {
     storage.secrets[key] = value;
     return true;
 }

@@ -42,7 +42,7 @@ void BGSource::handleFailedAttempt() {
     }
 }
 
-void BGSource::showConnectionError(const string& message, int responseCode) {
+void BGSource::showConnectionError(string message, int responseCode) {
     // No answer, or an error on the server's side: the next poll can succeed without a restart.
     bool isTemporary = responseCode <= 0 || responseCode >= HttpStatus::INTERNAL_SERVER_ERROR;
     DisplayManager.showFatalError(message, !isTemporary);
@@ -148,7 +148,7 @@ bool BGSource::hasNewData(unsigned long long epochToCompare) {
 
 const GlucoseReadings& BGSource::getGlucoseData() { return glucoseReadings; }
 
-BG_TREND BGSource::parseDirection(const string& directionInput) {
+BG_TREND BGSource::parseDirection(string directionInput) {
     string direction = Text::toLower(directionInput);
     BG_TREND trend = BG_TREND::NONE;
     if (direction == "doubleup") {

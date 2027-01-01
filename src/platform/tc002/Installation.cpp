@@ -113,7 +113,7 @@ private:
 };
 
 // The size that a squashfs file system gives in its first block; 0 when it is none.
-size_t squashfsSize(const string& start) {
+size_t squashfsSize(string start) {
     uint64_t size = 0;
     if (start.compare(0, 4, "hsqs") == 0 && start.size() >= 48) {
         memcpy(&size, start.data() + 40, sizeof(size));
@@ -177,7 +177,7 @@ int replace(Partition& partition, const string& image) {
 }
 }  // namespace
 
-int Installation::install(const string& image, const string& digest) {
+int Installation::install(const string& image, string digest) {
     detach();
     string data;
     Partition partition;

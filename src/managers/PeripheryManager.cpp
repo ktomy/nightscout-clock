@@ -197,7 +197,7 @@ void PeripheryManager_::tick() {
     }
 }
 
-void PeripheryManager_::playRTTTLString(const string& rtttl) {
+void PeripheryManager_::playRTTTLString(string rtttl) {
     Melody melody = parseRtttl(rtttl);
     if (!melody.empty()) {
         Speaker::play(melody);

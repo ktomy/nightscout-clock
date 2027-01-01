@@ -16,7 +16,7 @@ void BGSourceDexcom::updateReadings(GlucoseReadings& readings) {
 }
 
 void BGSourceDexcom::updateReadings(
-    DEXCOM_SERVER dexcomServer, const string& dexcomUsername, const string& dexcomPassword,
+    DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword,
     GlucoseReadings& readings) {
     // set last epoch to now - 3 hours (we don't want to get too many readings)
     unsigned long long lastReadingEpoch = System::now() - BG_BACKFILL_SECONDS;
@@ -63,8 +63,8 @@ void BGSourceDexcom::updateReadings(
 }
 
 list<GlucoseReading> BGSourceDexcom::retrieveReadings(
-    DEXCOM_SERVER dexcomServer, const string& dexcomUsername, const string& dexcomPassword,
-    int forMinutes, int readingsCount, bool isRetry) {
+    DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword, int forMinutes,
+    int readingsCount, bool isRetry) {
     list<GlucoseReading> readings;
     if (accountId.length() == 0) {
         accountId = getAccountId(dexcomServer, dexcomUsername, dexcomPassword);
@@ -208,7 +208,7 @@ list<GlucoseReading> BGSourceDexcom::retrieveReadings(
 }
 
 string BGSourceDexcom::getAccountId(
-    DEXCOM_SERVER dexcomServer, const string& dexcomUsername, const string& dexcomPassword) {
+    DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword) {
     string accountId = "";
     string getAccountIdUrl = "";
     switch (dexcomServer) {
@@ -285,7 +285,7 @@ string BGSourceDexcom::getAccountId(
 }
 
 string BGSourceDexcom::getSessionId(
-    DEXCOM_SERVER dexcomServer, const string& accountId, const string& dexcomPassword) {
+    DEXCOM_SERVER dexcomServer, string accountId, string dexcomPassword) {
     string sessionId = "";
     string getSessionIdUrl = "";
     switch (dexcomServer) {

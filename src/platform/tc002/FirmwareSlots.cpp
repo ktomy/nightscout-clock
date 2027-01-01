@@ -39,7 +39,7 @@ char otherSlot() {
 
 string updatePath() { return Slots::path(updateSlot()) + ".part"; }
 
-bool isComplete(const string& path) {
+bool isComplete(string path) {
     string firmware;
     if (!Files::read(path, firmware) || firmware.size() <= Slots::TRAILER_SIZE ||
         firmware.compare(

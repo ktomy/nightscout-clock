@@ -11,7 +11,7 @@ constexpr const char* CONFIG = "/data/misc/wifi/wpa_supplicant.conf";
 // False when there is none.
 bool read(string& ssid, string& password);
 // The same, from the file's text.
-bool parse(const string& config, string& ssid, string& password);
+bool parse(string config, string& ssid, string& password);
 }  // namespace SystemNetwork
 
 #endif

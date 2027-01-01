@@ -55,7 +55,7 @@ void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t br
         return brightness == 0 ? 0 : (value * (1 + brightness)) >> 8;
     };
     uint8_t* out = shown;
-    for (const Rgb& pixel : frame) {
+    for (Rgb pixel : frame) {
         *out++ = scale(pixel.r);
         *out++ = scale(pixel.g);
         *out++ = scale(pixel.b);

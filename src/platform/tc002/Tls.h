@@ -14,7 +14,7 @@ public:
     ~Tls();
 
     // The socket stays the caller's.
-    bool connect(int socket, const string& host, int timeoutMs);
+    bool connect(int socket, string host, int timeoutMs);
     bool sendAll(const char* data, size_t size, int timeoutMs);
     // As Socket::receive().
     size_t receive(char* buffer, size_t size, int timeoutMs);

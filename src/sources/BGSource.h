@@ -55,7 +55,7 @@ public:
     virtual bool hasNewData(unsigned long long epochToCompare);
     virtual const GlucoseReadings& getGlucoseData();
     // Empty unless the source fills them.
-    const DeviceValues& getDeviceValues() { return deviceValues; }
+    DeviceValues getDeviceValues() { return deviceValues; }
     virtual string getStatus() { return status; }
 
 protected:
@@ -72,13 +72,13 @@ protected:
     DeviceValues deviceValues;
     // Requests the readings newer than the newest in `readings` and adds them.
     virtual void updateReadings(GlucoseReadings& readings) = 0;
-    BG_TREND parseDirection(const string& directionInput);
+    BG_TREND parseDirection(string directionInput);
     void handleFailedAttempt();
     // For a request that failed before the first connection. A refused request (HTTP 4xx) is usually a
     // setting to correct, so its message stays until the clock restarts. Without an answer (a negative
     // code), for example when the clock started before the router was online after a power cut, or with
     // a server error (HTTP 5xx), the message passes once and the next poll tries again.
-    void showConnectionError(const string& message, int responseCode);
+    void showConnectionError(string message, int responseCode);
     // With DEBUG_MEMORY, logs the WiFi signal and free memory around each request, so a log tells
     // a weak signal apart from memory too fragmented for the TLS handshake.
     void logNetworkAndMemoryStats(const char* stage, const char* request);

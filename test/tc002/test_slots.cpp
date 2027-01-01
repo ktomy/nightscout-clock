@@ -33,7 +33,7 @@ void setUp() {
     CHECK_EQUAL(start(), Slots::INSTALLED);
 }
 
-bool update(const std::string& file) {
+bool update(std::string file) {
     return FirmwareSlots::beginUpdate(file.size()) &&
            FirmwareSlots::writeUpdate(reinterpret_cast<const uint8_t*>(file.data()), file.size()) &&
            FirmwareSlots::endUpdate();

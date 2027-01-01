@@ -32,8 +32,7 @@ bool waitUntilConnected() {
     return true;
 }
 
-bool tryConnectToWiFi(
-    const string& wifi_type, const string& ssid, const string& username, const string& password) {
+bool tryConnectToWiFi(string wifi_type, string ssid, string username, string password) {
     if (ssid == "") {
         DEBUG_PRINTLN("SSID is empty, cannot connect to WiFi");
         return false;
@@ -42,7 +41,7 @@ bool tryConnectToWiFi(
     Wifi::startStation();
 
     // Apply a custom MAC address if one is configured (stored like any other setting).
-    const string& customMac = SettingsManager.settings.custom_mac;
+    string customMac = SettingsManager.settings.custom_mac;
     uint8_t mac[6];
     if (customMac.length() > 0 && SettingsManager.parseCustomMac(customMac, mac)) {
         if (Wifi::setMacAddress(mac)) {
@@ -222,7 +221,7 @@ void WifiManager_::roamIfWeak() {
         Wifi::bssid(current);
         int rssi = Wifi::rssi();
         int best = -127;
-        for (const Wifi::Network& network : Wifi::scanResults()) {
+        for (Wifi::Network network : Wifi::scanResults()) {
             if (network.ssid == ssid && memcmp(network.bssid, current, sizeof(current)) != 0) {
                 best = max(best, network.rssi);
             }

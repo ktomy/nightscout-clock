@@ -27,7 +27,7 @@ const uint8_t CARBS_ICON[] = {
 // clang-format on
 }  // namespace
 
-void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) {
+void BGDisplayFaceIobCob::showValues(DeviceValues values, bool old) {
     DisplayManager.drawIndexedSprite(
         0, SMALL_ICON_Y, INSULIN_ICON, SMALL_ICON_WIDTH, SMALL_ICON_HEIGHT, ICON_PALETTE);
     DisplayManager.setTextColor(

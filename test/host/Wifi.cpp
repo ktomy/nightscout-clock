@@ -80,7 +80,7 @@ std::vector<Wifi::Network> networksAround() {
 }
 }  // namespace
 
-int WifiState::count(const std::string& call) const {
+int WifiState::count(std::string call) const {
     return static_cast<int>(std::count(calls.begin(), calls.end(), call));
 }
 
@@ -90,7 +90,7 @@ void Host::loseWifi() {
 }
 
 bool Wifi::isManagedBySystem() { return wifi.managedBySystem; }
-void Wifi::setHostname(const std::string& hostname) { wifi.hostname = hostname; }
+void Wifi::setHostname(std::string hostname) { wifi.hostname = hostname; }
 void Wifi::startStation() {
     wifi.calls.push_back("station");
     wifi.setupNetwork = false;
@@ -99,13 +99,12 @@ bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
     wifi.mac.assign(mac, mac + 6);
     return true;
 }
-void Wifi::join(const std::string& ssid, const std::string& password) {
+void Wifi::join(std::string ssid, std::string password) {
     wifi.calls.push_back("join " + ssid);
     target = Target{ssid, "", password};
     startJoining();
 }
-void Wifi::joinEnterprise(
-    const std::string& ssid, const std::string& username, const std::string& password) {
+void Wifi::joinEnterprise(std::string ssid, std::string username, std::string password) {
     wifi.calls.push_back("join enterprise " + ssid);
     target = Target{ssid, username, password};
     startJoining();
@@ -136,8 +135,7 @@ void Wifi::bssid(uint8_t (&bssid)[6]) {
     bssid[5] = isConnected() ? connectedTo->lastByte : 0;
 }
 
-void Wifi::startSetupNetwork(
-    const std::string& ssid, const std::string&, const std::string&, const std::string&) {
+void Wifi::startSetupNetwork(std::string ssid, std::string, std::string, std::string) {
     wifi.calls.push_back("setup network " + ssid);
     wifi.setupNetwork = true;
 }

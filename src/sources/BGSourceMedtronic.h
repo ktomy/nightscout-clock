@@ -61,18 +61,18 @@ private:
     string patientUsername;
 
     string startSignIn();
-    bool acceptRedirect(const string& code, const string& state, string& error);
+    bool acceptRedirect(string code, string state, string& error);
     void handleSignInRequests();
     // A care partner who follows several patients and has chosen none.
     bool waitingForPatient();
-    void setSignInError(const string& error);
-    void forgetSignIn(const string& reason);
-    bool exchangeCode(const string& code, const string& verifier);
+    void setSignInError(string error);
+    void forgetSignIn(string reason);
+    bool exchangeCode(string code, string verifier);
     bool refreshAccessToken();
     bool requestToken(const string& body, bool isRefresh);
     bool loadAccount();
     void updateAccountJson();
-    bool getJson(const string& url, JsonDocument& doc, const char* what);
+    bool getJson(string url, JsonDocument& doc, const char* what);
     bool getDisplayMessage(JsonDocument& doc);
     BG_TREND parseTrend(const char* trend);
 };

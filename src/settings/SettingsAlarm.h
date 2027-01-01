@@ -7,6 +7,6 @@
 #include "utilities/Common.h"
 
 vector<AlertWindow> readAlertWindows(JsonVariantConst configured);
-void writeAlertWindows(JsonDocument& doc, const char* windowsKey, const vector<AlertWindow>& windows);
+void writeAlertWindows(JsonDocument& doc, const char* windowsKey, vector<AlertWindow> windows);
 
 #endif

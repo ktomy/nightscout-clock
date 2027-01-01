@@ -5,7 +5,7 @@
 
 class BGDisplayFaceWithAge : virtual public BGDisplayFace {
 public:
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 
 protected:
     void drawTimerBlocks(

@@ -4,7 +4,7 @@
 #include "managers/BGSourceManager.h"
 #include "settings/SettingsOverlay.h"
 
-void Firmware::save(const std::string& settings) {
+void Firmware::save(std::string settings) {
     Host::wifi.around = {{"home", "secret"}};
     JsonDocument doc;
     deserializeJson(
@@ -19,7 +19,7 @@ void Firmware::save(const std::string& settings) {
     serializeJson(doc, Host::storage.saved);
 }
 
-void Firmware::start(const std::string& settings) {
+void Firmware::start(std::string settings) {
     save(settings);
     App::setup();
 }

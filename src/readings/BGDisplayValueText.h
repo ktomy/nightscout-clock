@@ -86,7 +86,7 @@ DeltaResult calculateDelta(const Readings& readings, int64_t nowEpoch) {
 
     bool hasAnchor = false;
     int64_t anchor = 0;
-    for (const auto& reading : readings) {
+    for (auto reading : readings) {
         int64_t epoch = (int64_t)reading.epoch;
         if (epoch <= nowEpoch && (!hasAnchor || epoch > anchor)) {
             anchor = epoch;
@@ -100,7 +100,7 @@ DeltaResult calculateDelta(const Readings& readings, int64_t nowEpoch) {
     double sums[DELTA_BUCKET_COUNT] = {};
     int counts[DELTA_BUCKET_COUNT] = {};
     int64_t times[DELTA_BUCKET_COUNT] = {};
-    for (const auto& reading : readings) {
+    for (auto reading : readings) {
         int64_t epoch = (int64_t)reading.epoch;
         if (epoch > nowEpoch || reading.sgv <= DELTA_MIN_VALID_SGV) {
             continue;

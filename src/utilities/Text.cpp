@@ -7,7 +7,7 @@
 
 #include "utilities/Common.h"
 
-string Text::trim(const string& text) {
+string Text::trim(string text) {
     size_t from = 0, to = text.size();
     while (from < to && isspace(static_cast<unsigned char>(text[from]))) {
         from++;
@@ -32,15 +32,15 @@ string Text::toUpper(string text) {
     return text;
 }
 
-bool Text::startsWith(const string& text, const char* prefix) {
+bool Text::startsWith(string text, const char* prefix) {
     return text.compare(0, strlen(prefix), prefix) == 0;
 }
 
-string Text::strip(const string& text, size_t front, size_t back) {
+string Text::strip(string text, size_t front, size_t back) {
     return text.size() > front + back ? text.substr(front, text.size() - front - back) : "";
 }
 
-string Text::toJson(const string& text) {
+string Text::toJson(string text) {
     JsonDocument doc;
     doc.set(text);
     string json;

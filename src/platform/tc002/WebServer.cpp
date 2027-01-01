@@ -56,7 +56,7 @@ const char* reasonOf(int status) {
     }
 }
 
-HttpMethod methodOf(const string& name) {
+HttpMethod methodOf(string name) {
     return name == "GET"       ? HttpMethod::GET
            : name == "POST"    ? HttpMethod::POST
            : name == "DELETE"  ? HttpMethod::DELETE
@@ -64,7 +64,7 @@ HttpMethod methodOf(const string& name) {
                                : HttpMethod::OTHER;
 }
 
-string decode(const string& text) {
+string decode(string text) {
     string decoded;
     for (size_t i = 0; i < text.size(); i++) {
         if (text[i] == '%' && i + 2 < text.size() && isxdigit(text[i + 1]) && isxdigit(text[i + 2])) {
@@ -137,13 +137,13 @@ public:
         return piece;
     }
 
-    const string& name() { return methodName; }
-    const string& pathOnly() { return path; }
+    string name() { return methodName; }
+    string pathOnly() { return path; }
     bool isAnswered() { return answered; }
 
     HttpMethod method() override { return methodOf(methodName); }
     string header(const char* wanted) override {
-        for (const auto& header : headers) {
+        for (auto header : headers) {
             if (strcasecmp(header.first.c_str(), wanted) == 0) {
                 return header.second;
             }
@@ -185,7 +185,7 @@ public:
             head += "Content-Length: " + to_string(size) + "\r\n";
         }
         for (const Headers* all : {&defaultHeaders, static_cast<const Headers*>(&response.headers)}) {
-            for (const auto& header : *all) {
+            for (auto header : *all) {
                 head += header.first + ": " + header.second + "\r\n";
             }
         }
@@ -296,7 +296,7 @@ private:
         Route(const char* path, RouteMatch match) : path(path), match(match) {}
 
         bool takes(Request& request) {
-            const string& wanted = request.pathOnly();
+            string wanted = request.pathOnly();
             bool below = match == RouteMatch::WITH_SUBPATHS &&
                          wanted.compare(0, path.size() + 1, path + "/") == 0;
             if (wanted != path && !below) {

@@ -19,6 +19,6 @@ struct FaceScheduleEntry {
 // are read as the string ID of the face that had that number.
 string readFaceId(JsonVariantConst value);
 vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured);
-void writeFaceSchedule(JsonDocument& doc, const char* key, const vector<FaceScheduleEntry>& entries);
+void writeFaceSchedule(JsonDocument& doc, const char* key, vector<FaceScheduleEntry> entries);
 
 #endif

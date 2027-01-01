@@ -5,7 +5,7 @@ struct Tls::Session {};
 
 Tls::Tls() = default;
 Tls::~Tls() = default;
-bool Tls::connect(int, const std::string&, int) { return false; }
+bool Tls::connect(int, std::string, int) { return false; }
 bool Tls::sendAll(const char*, size_t, int) { return false; }
 size_t Tls::receive(char*, size_t, int) { return 0; }
 bool Tls::isClosed() { return true; }

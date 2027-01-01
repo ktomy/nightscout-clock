@@ -45,7 +45,7 @@ bool BGSourceManager_::hasNewData(unsigned long long epochToCompare) {
 const GlucoseReadings& BGSourceManager_::getGlucoseData() { return previewReadings; }
 
 // The same sample at any time: a sensor 4d1h old, a cannula 2d5h old, and batteries that need no charging.
-const DeviceValues& BGSourceManager_::getDeviceValues() {
+DeviceValues BGSourceManager_::getDeviceValues() {
     static DeviceValues values;
     const unsigned long long now = ServerManager.getUtcEpoch();
     values.sensor.known = true;

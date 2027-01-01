@@ -24,7 +24,7 @@ bool Socket::waitToWrite(int connection, int timeoutMs) {
     return waitFor(connection, POLLOUT, timeoutMs);
 }
 
-int Socket::connect(const string& host, uint16_t port, int timeoutMs) {
+int Socket::connect(string host, uint16_t port, int timeoutMs) {
     addrinfo hints = {};
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;

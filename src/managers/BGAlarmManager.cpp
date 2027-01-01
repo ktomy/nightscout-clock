@@ -91,7 +91,7 @@ int BGAlarmManager_::glucoseAlarmFor(int value) {
 
 // True when this alarm is allowed to sound now: no windows means at any time,
 // otherwise only while one of them is open.
-static bool isInsideAlertWindow(const vector<AlertWindow>& alertWindows) {
+static bool isInsideAlertWindow(vector<AlertWindow> alertWindows) {
     if (alertWindows.empty()) {
         return true;
     }

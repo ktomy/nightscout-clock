@@ -111,7 +111,7 @@ struct WifiState {
     bool setupNetwork = false;
     std::string hostname;
     std::vector<uint8_t> mac;
-    int count(const std::string& call) const;
+    int count(std::string call) const;
 };
 extern WifiState wifi;
 // The connection breaks without the firmware asking for it.
@@ -151,14 +151,14 @@ struct WebAnswer {
 };
 // Sends a request to the clock's web server, as a browser would. A body without a content type is JSON.
 WebAnswer web(
-    HttpMethod method, const std::string& pathAndQuery, const std::string& body = "",
+    HttpMethod method, std::string pathAndQuery, const std::string& body = "",
     std::map<std::string, std::string> headers = {});
-WebAnswer get(const std::string& path, std::map<std::string, std::string> headers = {});
+WebAnswer get(std::string path, std::map<std::string, std::string> headers = {});
 WebAnswer post(
-    const std::string& path, const std::string& json, std::map<std::string, std::string> headers = {});
+    std::string path, const std::string& json, std::map<std::string, std::string> headers = {});
 // Uploads a file in pieces. `sentSize` is what X-Update-Size says; -1 leaves the header out.
 WebAnswer upload(
-    const std::string& path, const std::string& file, long sentSize,
+    std::string path, std::string file, long sentSize,
     const std::function<void()>& betweenPieces = nullptr);
 bool webServerRuns();
 

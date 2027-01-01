@@ -22,7 +22,7 @@ struct WebResponse {
     EmbeddedFile file{nullptr, 0};
     vector<std::pair<string, string>> headers;
 
-    void addHeader(const string& name, const string& value) { headers.emplace_back(name, value); }
+    void addHeader(string name, string value) { headers.emplace_back(name, value); }
 };
 
 // A request to answer. Each is answered exactly once, in its handler.

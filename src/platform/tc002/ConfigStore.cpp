@@ -50,7 +50,7 @@ string ConfigStore::readSecret(const char* key) {
     return value;
 }
 
-bool ConfigStore::writeSecret(const char* key, const string& value) {
+bool ConfigStore::writeSecret(const char* key, string value) {
     string path = SECRETS_DIRECTORY + "/" + key;
     if (value.empty()) {
         return unlink(path.c_str()) == 0 || errno == ENOENT;

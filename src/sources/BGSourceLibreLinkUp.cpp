@@ -207,7 +207,7 @@ void BGSourceLibreLinkUp::closeConnection() {
     client->close();
 }
 
-void BGSourceLibreLinkUp::handleFailedRequest(const string& message, int responseCode) {
+void BGSourceLibreLinkUp::handleFailedRequest(string message, int responseCode) {
     if (!firstConnectionSuccess) {
         showConnectionError(message + to_string(responseCode), responseCode);
         return;
@@ -226,7 +226,7 @@ void BGSourceLibreLinkUp::handleFailedRequest(const string& message, int respons
     }
 }
 
-int BGSourceLibreLinkUp::requestConnections(const string& url) {
+int BGSourceLibreLinkUp::requestConnections(string url) {
     client->begin(url);
     client->setTimeout(15000);  // Set timeout to 15 seconds (15000 milliseconds)
     for (auto& header : standardHeaders) {
@@ -392,7 +392,7 @@ GlucoseReading BGSourceLibreLinkUp::getLibreLinkUpConnection() {
     return reading;
 }
 
-string BGSourceLibreLinkUp::encodeSHA256(const string& toEncode) {
+string BGSourceLibreLinkUp::encodeSHA256(string toEncode) {
     auto digest = sha256(toEncode);
     return Text::toHex(digest.data(), digest.size());
 }

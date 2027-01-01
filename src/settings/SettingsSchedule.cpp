@@ -48,11 +48,11 @@ vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
     return entries;
 }
 
-void writeFaceSchedule(JsonDocument& doc, const char* key, const vector<FaceScheduleEntry>& entries) {
+void writeFaceSchedule(JsonDocument& doc, const char* key, vector<FaceScheduleEntry> entries) {
     doc.remove(key);
 
     JsonArray configured = doc[key].to<JsonArray>();
-    for (const FaceScheduleEntry& entry : entries) {
+    for (FaceScheduleEntry entry : entries) {
         JsonObject item = configured.add<JsonObject>();
         item["time"] = minutesAsTimeOfDay(entry.startMinutes);
         item["face"] = entry.face;

@@ -9,7 +9,7 @@
 class BGDisplayFaceGraph : public BGDisplayFaceText {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 
 protected:
     // The newest readings are at the right end.
@@ -20,7 +20,7 @@ protected:
 class BGDisplayFaceGraphAndBG : public BGDisplayFaceGraph {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 };
 
 #endif

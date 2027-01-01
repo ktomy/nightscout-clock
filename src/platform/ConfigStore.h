@@ -18,7 +18,7 @@ bool write(const string& json);
 // namespace of their own, so the settings page and settings files never carry them. An empty value
 // is the same as none. A factory reset erases them all.
 string readSecret(const char* key);
-bool writeSecret(const char* key, const string& value);
+bool writeSecret(const char* key, string value);
 void eraseSecrets();
 // data/config_initial.json, and in the Wokwi build scripts/wokwi_config.json laid over it.
 void loadFactorySettings(JsonDocument& doc);

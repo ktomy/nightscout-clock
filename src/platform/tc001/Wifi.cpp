@@ -53,7 +53,7 @@ vector<Wifi::Network> readScanResults(int count) {
 
 bool Wifi::isManagedBySystem() { return false; }
 
-void Wifi::setHostname(const string& hostname) { WiFi.setHostname(hostname.c_str()); }
+void Wifi::setHostname(string hostname) { WiFi.setHostname(hostname.c_str()); }
 
 void Wifi::startStation() {
     WiFi.mode(WIFI_STA);
@@ -67,7 +67,7 @@ bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
     return esp_wifi_set_mac(WIFI_IF_STA, mac) == ESP_OK;
 }
 
-void Wifi::join(const string& ssid, const string& password) {
+void Wifi::join(string ssid, string password) {
     if (password.empty()) {
         WiFi.begin(ssid.c_str());
     } else {
@@ -75,7 +75,7 @@ void Wifi::join(const string& ssid, const string& password) {
     }
 }
 
-void Wifi::joinEnterprise(const string& ssid, const string& username, const string& password) {
+void Wifi::joinEnterprise(string ssid, string username, string password) {
     WiFi.begin(ssid.c_str(), WPA2_AUTH_PEAP, username.c_str(), username.c_str(), password.c_str());
 }
 
@@ -100,8 +100,7 @@ string Wifi::ssid() { return WiFi.SSID().c_str(); }
 
 void Wifi::bssid(uint8_t (&bssid)[6]) { memcpy(bssid, WiFi.BSSID(), sizeof(bssid)); }
 
-void Wifi::startSetupNetwork(
-    const string& ssid, const string& password, const string& address, const string& netmask) {
+void Wifi::startSetupNetwork(string ssid, string password, string address, string netmask) {
     IPAddress ip, mask;
     ip.fromString(address.c_str());
     mask.fromString(netmask.c_str());

@@ -9,7 +9,7 @@
 class BGDisplayFaceBigTextDark : public BGDisplayFaceSimpleDark, public BGDisplayFaceWithAge {
 public:
     void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
 };
 
 #endif

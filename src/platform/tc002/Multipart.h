@@ -13,7 +13,7 @@ public:
     // A piece of the file; `final` marks the last one, which can be empty.
     using Take = std::function<void(const uint8_t* data, size_t size, bool final)>;
 
-    explicit Multipart(const string& contentType);
+    explicit Multipart(string contentType);
     void add(const string& piece, const Take& take);
 
 private:

@@ -15,7 +15,7 @@ namespace {
 
 string inputLine;
 
-void answer(const string& line) {
+void answer(string line) {
     string text = line + "\n";
     Console::write(text.data(), text.size());
 }
@@ -27,7 +27,7 @@ BGSourceApi* apiSource() {
     return static_cast<BGSourceApi*>(bgSourceManager.getSource());
 }
 
-void addReading(const string& arguments) {
+void addReading(string arguments) {
     int sgv = 0;
     int trend = static_cast<int>(BG_TREND::FLAT);
     int minutesAgo = 0;
@@ -70,7 +70,7 @@ void clearReadings() {
 void printScreen() {
     string line = "WOKWI_SCREEN ";
     char hex[7];
-    for (const Rgb& pixel : DisplayManager.getFrame()) {
+    for (Rgb pixel : DisplayManager.getFrame()) {
         snprintf(hex, sizeof(hex), "%02x%02x%02x", pixel.r, pixel.g, pixel.b);
         line += hex;
     }
@@ -78,7 +78,7 @@ void printScreen() {
     answer("WOKWI_OK screen");
 }
 
-void runCommand(const string& input) {
+void runCommand(string input) {
     string line = Text::trim(input);
     if (line.empty()) {
         return;

@@ -18,7 +18,7 @@ void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t br
 #else
             int column = y % 2 == 0 ? x : MATRIX_WIDTH - 1 - x;  // In a zigzag.
 #endif
-            const Rgb& pixel = frame[y * MATRIX_WIDTH + x];
+            Rgb pixel = frame[y * MATRIX_WIDTH + x];
             leds[y * MATRIX_WIDTH + column] = CRGB(pixel.r, pixel.g, pixel.b);
         }
     }

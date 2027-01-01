@@ -154,7 +154,7 @@ void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool da
 }
 
 unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() {
-    const auto& unicorn = SettingsManager.settings.face_unicorn;
+    auto unicorn = SettingsManager.settings.face_unicorn;
     return unicorn.mane_moving ? getStepMillis(unicorn.speed) : 0;
 }
 

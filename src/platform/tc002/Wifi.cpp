@@ -132,7 +132,7 @@ void applyJoin() {
     supplicant.tell("DISCONNECT");
     supplicant.tell("REMOVE_NETWORK all");
     supplicant.ask("ADD_NETWORK");
-    for (const string& command : joinCommands) {
+    for (string command : joinCommands) {
         if (!supplicant.tell(command)) {
             // Without the value, which can be the password.
             DEBUG_PRINTF("wpa_supplicant refused %s", command.substr(0, command.find(' ', 14)).c_str());
@@ -142,16 +142,16 @@ void applyJoin() {
 }
 
 // A value in quotes, which end at the last one, so that it can have quotes itself.
-string quoted(const string& text) { return "\"" + text + "\""; }
+string quoted(string text) { return "\"" + text + "\""; }
 
-void joinWith(const string& ssid, const vector<string>& settings) {
+void joinWith(string ssid, vector<string> settings) {
     std::lock_guard<std::mutex> lock(mutex);
     joinCommands = {"SET_NETWORK 0 ssid " + Supplicant::hex(ssid), "SET_NETWORK 0 scan_ssid 1"};
-    for (const string& setting : settings) {
+    for (string setting : settings) {
         joinCommands.push_back("SET_NETWORK 0 " + setting);
     }
     string wanted;
-    for (const string& command : joinCommands) {
+    for (string command : joinCommands) {
         wanted += command + "\n";
     }
     associated = false;
@@ -320,7 +320,7 @@ void checkInternet() {
 
 bool Wifi::isManagedBySystem() { return false; }
 
-void Wifi::setHostname(const string& name) {
+void Wifi::setHostname(string name) {
     std::lock_guard<std::mutex> lock(mutex);
     hostname = name;
     sethostname(name.data(), name.size());
@@ -340,7 +340,7 @@ bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
     return Interfaces::setMac(STATION, mac);
 }
 
-void Wifi::join(const string& ssid, const string& password) {
+void Wifi::join(string ssid, string password) {
     if (password.empty()) {
         joinWith(ssid, {"key_mgmt NONE"});
         return;
@@ -351,7 +351,7 @@ void Wifi::join(const string& ssid, const string& password) {
     joinWith(ssid, {"key_mgmt WPA-PSK", "psk " + (isKey ? password : quoted(password))});
 }
 
-void Wifi::joinEnterprise(const string& ssid, const string& username, const string& password) {
+void Wifi::joinEnterprise(string ssid, string username, string password) {
     joinWith(
         ssid,
         {"key_mgmt WPA-EAP", "eap PEAP", "phase2 \"auth=MSCHAPV2\"", "identity " + quoted(username),
@@ -406,8 +406,7 @@ void Wifi::bssid(uint8_t (&bssid)[6]) {
     memcpy(bssid, currentBssid, sizeof(bssid));
 }
 
-void Wifi::startSetupNetwork(
-    const string& ssid, const string& password, const string& address, const string& netmask) {
+void Wifi::startSetupNetwork(string ssid, string password, string address, string netmask) {
     stopSetupNetwork();
     {
         std::lock_guard<std::mutex> lock(mutex);

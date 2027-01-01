@@ -10,7 +10,7 @@ public:
     void showNoData() override;
     unsigned long getAnimationStepMillis() override;
     void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    RenderDecision getRenderDecision(RenderContext ctx) override;
     bool animatesWithoutFreshData() override;
     bool ticksEverySecond() override;
     bool suppressesNewAlarms() override;

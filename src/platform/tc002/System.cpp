@@ -44,7 +44,7 @@ uint32_t readBigEndian(const uint8_t* bytes) {
 
 // Asks the server for the time once (RFC 4330) and sets the system's clock, which the TC002 loses with
 // its power.
-bool syncTime(const string& server) {
+bool syncTime(string server) {
     addrinfo hints = {};
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;

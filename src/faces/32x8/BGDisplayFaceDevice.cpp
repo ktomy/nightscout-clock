@@ -11,7 +11,7 @@ constexpr int BATTERY_BAR_WIDTH = MATRIX_WIDTH - BATTERY_BAR_X;
 }  // namespace
 
 void BGDisplayFaceDevice::showDevice(
-    const uint8_t icon[], int iconHeight, const DeviceAge& age, const DeviceBattery& battery, bool old) {
+    const uint8_t icon[], int iconHeight, DeviceAge age, DeviceBattery battery, bool old) {
     DisplayManager.drawIndexedSprite(0, 0, icon, ICON_WIDTH, iconHeight, ICON_PALETTE);
 
     DisplayManager.setTextColor(getValueColor(age.level, COLOR_WHITE, old || !age.known));

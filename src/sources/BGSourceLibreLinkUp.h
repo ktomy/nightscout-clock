@@ -47,15 +47,15 @@ private:
     int historyFailures = 0;
     void closeConnection();
     void handlePatientsGet(WebRequest& request);
-    int requestConnections(const string& url);
-    void handleFailedRequest(const string& message, int responseCode);
+    int requestConnections(string url);
+    void handleFailedRequest(string message, int responseCode);
     bool hasValidAuthentication();
     void deleteAuthTicket();
     AuthTicket login();
     AuthTicket authTicket;
     list<GlucoseReading> getReadings(unsigned long long lastReadingEpoch);
     GlucoseReading getLibreLinkUpConnection();
-    string encodeSHA256(const string& toEncode);
+    string encodeSHA256(string toEncode);
     std::map<string, string> standardHeaders = {
         {"User-Agent", USER_AGENT},
         // {"Accept", "application/json"},

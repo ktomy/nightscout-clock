@@ -120,7 +120,7 @@ unsigned long BGDisplayFace::getStepMillis(ANIMATION_SPEED speed) {
     }
 }
 
-RenderDecision BGDisplayFace::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFace::getRenderDecision(RenderContext ctx) {
     if (ctx.reason == RenderReason::TIME_TICK) {
         if (ctx.dataIsOld != ctx.wasDataOld) {
             return RenderDecision::FULL;
@@ -131,7 +131,7 @@ RenderDecision BGDisplayFace::getRenderDecision(const RenderContext& ctx) {
     return RenderDecision::FULL;
 }
 
-void BGDisplayFace::renderPartial(const RenderContext& ctx) {}
+void BGDisplayFace::renderPartial(RenderContext ctx) {}
 
 bool BGDisplayFace::ticksEverySecond() { return false; }
 

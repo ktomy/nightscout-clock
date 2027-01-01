@@ -10,8 +10,7 @@ protected:
 
     // An icon ICON_WIDTH wide, the age beside it, and the battery as a bar in the bottom row.
     void showDevice(
-        const uint8_t icon[], int iconHeight, const DeviceAge& age, const DeviceBattery& battery,
-        bool old);
+        const uint8_t icon[], int iconHeight, DeviceAge age, DeviceBattery battery, bool old);
 };
 
 #endif  // BGDISPLAYFACEDEVICE_H

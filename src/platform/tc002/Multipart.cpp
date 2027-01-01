@@ -2,7 +2,7 @@
 
 #include "utilities/Common.h"
 
-Multipart::Multipart(const string& contentType) {
+Multipart::Multipart(string contentType) {
     string name = "boundary=";
     size_t at = contentType.find(name);
     if (at == string::npos) {

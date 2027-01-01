@@ -50,7 +50,7 @@ Test::Case::Case(const char* file, const char* name, void (*run)()) : file(file)
     first = this;
 }
 
-void Test::fail(const char* file, int line, const std::string& message) {
+void Test::fail(const char* file, int line, std::string message) {
     printf("%s:%d: %s\n", file, line, message.c_str());
     failed = true;
 }
@@ -62,8 +62,7 @@ void Test::inOwnProcess(const std::function<void()>& part) {
 }
 
 void Test::checkContains(
-    const char* file, int line, const char* expression, const std::string& text,
-    const std::string& part) {
+    const char* file, int line, const char* expression, std::string text, std::string part) {
     if (text.find(part) == std::string::npos) {
         fail(file, line, std::string(expression) + " has no \"" + part + "\": " + text);
     }

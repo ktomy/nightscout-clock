@@ -12,7 +12,7 @@ namespace DisplayStyle {
 const ClockFont& font(FONT_TYPE type);
 // Draws the brightness, such as "70%", "MIN" or "AUTO-1", on the empty canvas. `level` is the share of
 // the full brightness from 0 to 10, or -1 when `text` is not a level.
-void drawBrightness(const string& text, int level, uint16_t color);
+void drawBrightness(string text, int level, uint16_t color);
 }  // namespace DisplayStyle
 
 #endif

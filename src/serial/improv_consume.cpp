@@ -32,7 +32,7 @@ void onErrorCallback(improv::Error err) {
 }
 
 void getAvailableWifiNetworks() {
-    for (const Wifi::Network& network : Wifi::scanNow()) {
+    for (Wifi::Network network : Wifi::scanNow()) {
         vector<uint8_t> data = improv::build_rpc_response(
             improv::GET_WIFI_NETWORKS,
             vector<string>{network.ssid, to_string(network.rssi), network.open ? "NO" : "YES"}, false);

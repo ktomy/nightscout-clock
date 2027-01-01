@@ -31,7 +31,7 @@ public:
     void factoryReset();
     // Parses a colon- or dash-separated MAC string (e.g. AA:BB:CC:DD:EE:FF)
     // into 6 bytes. Shared with the save endpoint for validation.
-    static bool parseCustomMac(const string& macStr, uint8_t* macBytes);
+    static bool parseCustomMac(string macStr, uint8_t* macBytes);
 
     Settings settings;
 };

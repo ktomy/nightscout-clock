@@ -95,7 +95,7 @@ bool BGSourceMedtrum::login() {
 
 // An answer that is cut short, or an error such as an expired session. Once the clock has been
 // connected, the next poll logs in again instead of stopping for the message and a restart.
-void BGSourceMedtrum::refuseAnswer(const string& message) {
+void BGSourceMedtrum::refuseAnswer(string message) {
     if (!firstConnectionSuccess) {
         DisplayManager.showFatalError(message);
         return;
@@ -199,8 +199,7 @@ GlucoseReading BGSourceMedtrum::getCurrentGlucose(string& username, bool& ok) {
     return reading;
 }
 
-list<GlucoseReading> BGSourceMedtrum::getHistory(
-    const string& username, time_t from, time_t to, bool& ok) {
+list<GlucoseReading> BGSourceMedtrum::getHistory(string username, time_t from, time_t to, bool& ok) {
     list<GlucoseReading> readings;
     ok = false;
     char st[32], et[32];

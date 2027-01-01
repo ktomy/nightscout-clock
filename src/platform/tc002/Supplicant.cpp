@@ -15,7 +15,7 @@
 // The answers come here.
 static constexpr const char* OWN_PATH = "/tmp/nsclock-wpa";
 
-bool Supplicant::connect(const string& socketPath) {
+bool Supplicant::connect(string socketPath) {
     disconnect();
     connection = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     sockaddr_un own = {};
@@ -41,7 +41,7 @@ void Supplicant::disconnect() {
     connection = -1;
 }
 
-string Supplicant::ask(const string& command) {
+string Supplicant::ask(string command) {
     char answer[8192];
     // What is left of an answer that came too late.
     while (connection >= 0 && recv(connection, answer, sizeof(answer), MSG_DONTWAIT) > 0) {
@@ -54,7 +54,7 @@ string Supplicant::ask(const string& command) {
     return size > 0 ? string(answer, static_cast<size_t>(size)) : "";
 }
 
-string Supplicant::field(const string& answer, const string& name) {
+string Supplicant::field(string answer, string name) {
     std::istringstream lines(answer);
     string line;
     while (std::getline(lines, line)) {
@@ -75,7 +75,7 @@ string Supplicant::hex(const string& bytes) {
     return text;
 }
 
-bool Supplicant::parseMac(const string& text, uint8_t (&mac)[6]) {
+bool Supplicant::parseMac(string text, uint8_t (&mac)[6]) {
     unsigned int bytes[6];
     if (sscanf(
             text.c_str(), "%x:%x:%x:%x:%x:%x", &bytes[0], &bytes[1], &bytes[2], &bytes[3], &bytes[4],
@@ -90,7 +90,7 @@ bool Supplicant::parseMac(const string& text, uint8_t (&mac)[6]) {
 
 // The names come with \xNN for the bytes that are not ASCII, and a backslash before a quote or another
 // backslash.
-static string unescape(const string& text) {
+static string unescape(string text) {
     string bytes;
     for (size_t i = 0; i < text.size(); i++) {
         if (text[i] != '\\' || i + 1 == text.size()) {
@@ -107,7 +107,7 @@ static string unescape(const string& text) {
 }
 
 // bssid / frequency / signal level / flags / ssid
-vector<Wifi::Network> Supplicant::parseScanResults(const string& answer) {
+vector<Wifi::Network> Supplicant::parseScanResults(string answer) {
     vector<Wifi::Network> networks;
     std::istringstream lines(answer);
     string line;

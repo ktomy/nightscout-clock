@@ -36,16 +36,16 @@ private:
     std::atomic<int> pendingFaceSteps{0};
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
-    int findFaceIndex(const string& id);
+    int findFaceIndex(string id);
     void setFaceByIndex(int index);
     void configureActiveFaces();
     void updateFaceCycle();
     void updateSurpriseMode();
     void configureFaceSchedule();
     void updateFaceSchedule();
-    void applyScheduleEntry(const FaceScheduleEntry& entry);
+    void applyScheduleEntry(FaceScheduleEntry entry);
     void resetFaceCycleTimer();
-    void runRenderCycle(RenderReason reason, const tm& timeInfo);
+    void runRenderCycle(RenderReason reason, tm timeInfo);
     void commitRenderedState(bool dataIsOld);
 
 public:
@@ -65,8 +65,8 @@ public:
     // Whether an active face, or the one on the display, shows the data source's DeviceValues.
     bool usesDeviceValues();
 
-    void setFace(const string& id);
-    bool requestFace(const string& id);
+    void setFace(string id);
+    bool requestFace(string id);
     void requestNextFace();
     void requestPreviousFace();
     void showNextFace();

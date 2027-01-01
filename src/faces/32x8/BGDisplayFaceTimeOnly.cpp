@@ -11,7 +11,7 @@ void BGDisplayFaceTimeOnly::showNoData() {
 }
 
 // Seconds change on every tick, so every render redraws the whole face.
-RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(RenderContext ctx) {
     return RenderDecision::FULL;
 }
 

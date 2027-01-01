@@ -21,7 +21,7 @@ void BGDisplayFaceBigText::showReadings(const GlucoseReadings& readings, bool da
 
 // Age dots change every minute; without them, a reading becomes early stale as time passes, so every
 // tick inside that window redraws.
-RenderDecision BGDisplayFaceBigText::getRenderDecision(const RenderContext& ctx) {
+RenderDecision BGDisplayFaceBigText::getRenderDecision(RenderContext ctx) {
     if (SettingsManager.settings.face_big_text.age_dots) {
         return BGDisplayFaceWithAge::getRenderDecision(ctx);
     }
@@ -35,7 +35,7 @@ RenderDecision BGDisplayFaceBigText::getRenderDecision(const RenderContext& ctx)
 
 // An urgent reading is never shown as late, so it keeps its glucose color.
 bool BGDisplayFaceBigText::isEarlyStale(GlucoseReading reading, bool dataIsOld) {
-    const auto& bigText = SettingsManager.settings.face_big_text;
+    auto bigText = SettingsManager.settings.face_big_text;
     bool urgent = isUrgent(bgDisplayManager.getGlucoseBands().level(reading.sgv));
     return bigText.early_stale_enabled && !dataIsOld && !urgent &&
            reading.getSecondsAgo() >= 60 * bigText.early_stale_minutes;

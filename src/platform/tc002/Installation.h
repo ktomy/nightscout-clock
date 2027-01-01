@@ -13,7 +13,7 @@
 namespace Installation {
 // Installs the file system in `image`, whose SHA-256 is `digest` in hexadecimal, and restarts the clock.
 // Returns the exit code of the program when it does not.
-int install(const string& image, const string& digest);
+int install(const string& image, string digest);
 // Puts back what was there before.
 int restore();
 }  // namespace Installation

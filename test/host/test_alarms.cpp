@@ -8,7 +8,7 @@ namespace {
 const char* LOW = R"({"data_source": "api", "alarm_low_enabled": true, "alarm_low_value": 70,
     "alarm_low_snooze_interval": 30, "alarm_low_repeat_interval_seconds": 300)";
 
-std::string settings(const std::string& more) { return LOW + more + "}"; }
+std::string settings(std::string more) { return LOW + more + "}"; }
 
 void send(int sgv) {
     const std::string body = "[{\"dateString\": \"now\", \"sgv\": " + std::to_string(sgv) +
