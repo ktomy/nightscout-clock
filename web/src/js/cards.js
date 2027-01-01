@@ -531,8 +531,8 @@ function faceScheduleCard() {
          * @returns {FaceScheduleEntry[]}
          */
         const list = () => clone(form.get(key))
-        const brightnessOptions = [[100, "Auto: balanced"], [101, "Auto: for darker rooms"], [102, "Red: for dark bedrooms"],
-            ...Array.from({ length: 10 }, (_, i) => [i + 1, `Manual: ${i + 1}`])]
+        const brightnessOptions = [...BRIGHTNESS_MODES.filter(m => m[2] != null && m[2] !== 102).map(([, text, value]) => [value, text]), [102, "Red: for dark bedrooms"],
+            ...Array.from({ length: MANUAL_LEVELS }, (_, i) => [i + 1, `Manual: ${i + 1}`])]
         /**
          * Rebuild schedule rows from the draft and disable Add time at the eight-row limit.
          * @returns {void}
@@ -584,7 +584,7 @@ function faceScheduleCard() {
         }
         // Append a default schedule row, validate the array, and redraw the editor.
         const add = el("button.btn.sm", { type: "button", onclick: () => {
-            form.set(key, [...list(), { time: "22:00", face: activeFaceIds(form.get("faces"))[0], brightness: 100 }])
+            form.set(key, [...list(), { time: "22:00", face: activeFaceIds(form.get("faces"))[0], brightness: CLOCK.lightSensor ? 100 : 102 }])
             form.touch(key)
             draw()
         } }, icon("plus"), "Add time")
@@ -608,7 +608,7 @@ function surpriseModeCard() {
  * @returns {HTMLElement}
  */
 function brightnessCard() {
-    let lastManual = form.get("brightness_level") >= 1 && form.get("brightness_level") <= 10 ? form.get("brightness_level") : 5
+    let lastManual = brightnessMode(form.get("brightness_level")) === "manual" ? form.get("brightness_level") : 5
     // Rebuild the mode choices and optional manual slider whenever the stored brightness level changes.
     const body = reactive(["brightness_level"], () => {
         const level = form.get("brightness_level")
@@ -621,7 +621,7 @@ function brightnessCard() {
         if (mode === "red") return el("div.stack", field("brightness_level", null, seg,
             "The lowest brightness with only the red LEDs lit, for a dark bedroom. Every reading shows in red, so the glucose range colors are not shown."))
         if (mode !== "manual") return el("div.stack", field("brightness_level", null, seg, "Follows the clock's light sensor. Try the room light slider in the preview."))
-        const range = el("input", { type: "range", min: 1, max: 10, step: 1, id: "f_brightness_manual", "aria-label": "Manual brightness" })
+        const range = el("input", { type: "range", min: 1, max: MANUAL_LEVELS, step: 1, id: "f_brightness_manual", "aria-label": "Manual brightness" })
         range.value = String(level)
         const out = el("output", String(level))
         // Remember and save the slider level as a number so switching back to manual restores it.
@@ -632,7 +632,8 @@ function brightnessCard() {
         })
         return el("div.stack", field("brightness_level", null, seg),
             el("div.range-row", el("label.label", { for: range.id }, "Level"), range, out),
-            el("p.help", "1 is the dimmest. Long-pressing the clock's left or right button also changes it."))
+            el("p.help", CLOCK.knob ? "1 is the dimmest. Turning the clock's knob also sets it."
+                : "1 is the dimmest. Long-pressing the clock's left or right button also changes it."))
     })
     return card("Brightness level", null, body, { id: "card_brightness" })
 }
@@ -1034,7 +1035,7 @@ function alarmsTab() {
     return el("div.panel-stack",
         el("div.notice.info", icon("info"), el("div",
             el("b", "How alarms work. "),
-            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), or plays a rising three-note run 3 times (no data), then pauses for its repeat time; intensive mode keeps the high and low alerts beeping without a pause, while the no data alert keeps its repeat time. This continues until glucose is back in range, or for the no data alert until a new reading arrives, or until you press the clock's middle button to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
+            "The volume is moderate, so test each sound with Try on clock. An alarm beeps 2 times (high), 3 times (low) or 4 times (urgent low), or plays a rising three-note run 3 times (no data), then pauses for its repeat time; intensive mode keeps the high and low alerts beeping without a pause, while the no data alert keeps its repeat time. This continues until glucose is back in range, or for the no data alert until a new reading arrives, or until you press the clock's middle button" + (CLOCK.knob ? " or knob" : "") + " to snooze, which shows SNOOZED for the snooze time. An alert with alert windows stays silent outside them.")),
         ...ALARMS.map(alarmCard),
         card("Repeat", null, el("div.stack",
             toggleRow("alarm_intensive_mode", "Intensive mode", "The high, low and urgent low alerts sound continuously until snoozed, instead of at their repeat time. The no data alert is not affected and keeps its own repeat time.")),
@@ -1450,8 +1451,7 @@ function versionCard() {
 }
 
 const CHANGES_URL = "https://github.com/ktomy/nightscout-clock/tree/main?tab=readme-ov-file#changes"
-// The largest firmware a slot holds (partitions.csv).
-const FIRMWARE_SLOT_BYTES = 0x1F0000
+const FIRMWARE_SLOT_BYTES = CLOCK.firmwareBytes
 
 /**
  * Name a firmware kind as the card shows it.

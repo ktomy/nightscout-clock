@@ -3,31 +3,29 @@
 #include "serial/WokwiConsole.h"
 
 #include <cstdio>
-#include <string>
 
 #include "managers/BGSourceManager.h"
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
 #include "platform/Console.h"
+#include "utilities/Common.h"
 #include "utilities/Text.h"
 
-namespace {
+static string inputLine;
 
-std::string inputLine;
-
-void answer(const std::string& line) {
-    const std::string text = line + "\n";
+static void answer(string line) {
+    string text = line + "\n";
     Console::write(text.data(), text.size());
 }
 
-BGSourceApi* apiSource() {
+static BGSourceApi* apiSource() {
     if (bgSourceManager.getCurrentSourceType() != BG_SOURCE::API) {
         return nullptr;
     }
     return static_cast<BGSourceApi*>(bgSourceManager.getSource());
 }
 
-void addReading(const std::string& arguments) {
+static void addReading(string arguments) {
     int sgv = 0;
     int trend = static_cast<int>(BG_TREND::FLAT);
     int minutesAgo = 0;
@@ -53,11 +51,11 @@ void addReading(const std::string& arguments) {
     reading.epoch = now - minutesAgo * 60;
     source->addReadings({reading});
     answer(
-        "WOKWI_OK bg " + std::to_string(sgv) + " trend " + std::to_string(trend) + " epoch " +
-        std::to_string(reading.epoch));
+        "WOKWI_OK bg " + to_string(sgv) + " trend " + to_string(trend) + " epoch " +
+        to_string(reading.epoch));
 }
 
-void clearReadings() {
+static void clearReadings() {
     auto source = apiSource();
     if (source == nullptr) {
         answer("WOKWI_ERROR the data source is not API");
@@ -67,10 +65,10 @@ void clearReadings() {
     answer("WOKWI_OK clear");
 }
 
-void printScreen() {
-    std::string line = "WOKWI_SCREEN ";
+static void printScreen() {
+    string line = "WOKWI_SCREEN ";
     char hex[7];
-    for (const Rgb& pixel : DisplayManager.getFrame()) {
+    for (Rgb pixel : DisplayManager.getFrame()) {
         snprintf(hex, sizeof(hex), "%02x%02x%02x", pixel.r, pixel.g, pixel.b);
         line += hex;
     }
@@ -78,14 +76,14 @@ void printScreen() {
     answer("WOKWI_OK screen");
 }
 
-void runCommand(const std::string& input) {
-    const std::string line = Text::trim(input);
+static void runCommand(string input) {
+    string line = Text::trim(input);
     if (line.empty()) {
         return;
     }
-    const size_t space = line.find(' ');
-    const std::string command = line.substr(0, space);
-    const std::string arguments = space == std::string::npos ? "" : line.substr(space + 1);
+    size_t space = line.find(' ');
+    string command = line.substr(0, space);
+    string arguments = space == string::npos ? "" : line.substr(space + 1);
 
     if (command == "bg") {
         addReading(arguments);
@@ -98,11 +96,9 @@ void runCommand(const std::string& input) {
     }
 }
 
-}  // namespace
-
 void wokwiConsoleTick() {
     for (int next = Console::read(); next >= 0; next = Console::read()) {
-        const char c = static_cast<char>(next);
+        char c = static_cast<char>(next);
         if (c == '\n' || c == '\r') {
             runCommand(inputLine);
             inputLine = "";

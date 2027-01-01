@@ -5,9 +5,7 @@
 
 #include "Pins.h"
 
-namespace {
-Adafruit_SHT31 climateSensor;
-}
+static Adafruit_SHT31 climateSensor;
 
 void Sensors::setup() {
     analogReadResolution(10);
@@ -21,6 +19,8 @@ bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
     percent = constrain(map(raw, 475, 665, 0, 100), 0, 100);
     return true;
 }
+
+bool Sensors::hasLightSensor() { return true; }
 
 bool Sensors::readLight(uint16_t& raw) {
     raw = analogRead(LIGHT_PIN);

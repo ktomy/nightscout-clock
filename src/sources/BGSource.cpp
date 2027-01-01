@@ -5,6 +5,7 @@
 #include "managers/WifiManager.h"
 #include "platform/Memory.h"
 #include "platform/Wifi.h"
+#include "utilities/Common.h"
 #include "utilities/Text.h"
 
 void BGSource::setup() {
@@ -26,7 +27,7 @@ void BGSource::abandonRequest() {
     handleFailedAttempt();
 }
 
-bool BGSource::rejectIfStopped(WebRequest& request) const {
+bool BGSource::rejectIfStopped(WebRequest& request) {
     if (!stopped) {
         return false;
     }
@@ -41,14 +42,14 @@ void BGSource::handleFailedAttempt() {
     }
 }
 
-void BGSource::showConnectionError(const std::string& message, int responseCode) {
+void BGSource::showConnectionError(string message, int responseCode) {
     // No answer, or an error on the server's side: the next poll can succeed without a restart.
     bool isTemporary = responseCode <= 0 || responseCode >= HttpStatus::INTERNAL_SERVER_ERROR;
     DisplayManager.showFatalError(message, !isTemporary);
     handleFailedAttempt();
 }
 
-void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) const {
+void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) {
 #ifdef DEBUG_MEMORY
     DEBUG_PRINTF("[net] %s %s: %s", stage, request, Memory::report().c_str());
 #endif
@@ -94,7 +95,7 @@ void BGSource::tick() {
         DEBUG_PRINTF("Deleted %zu old readings", deletedCount);
 #endif
 
-        const bool wasConnected = firstConnectionSuccess;
+        bool wasConnected = firstConnectionSuccess;
         if (!wasConnected) {
             DisplayManager.showMessage("TO API", COLOR_WHITE);
         }
@@ -145,10 +146,10 @@ bool BGSource::hasNewData(unsigned long long epochToCompare) {
     return lastReadingEpoch > epochToCompare;
 }
 
-const GlucoseReadings& BGSource::getGlucoseData() const { return glucoseReadings; }
+const GlucoseReadings& BGSource::getGlucoseData() { return glucoseReadings; }
 
-BG_TREND BGSource::parseDirection(const std::string& directionInput) {
-    const std::string direction = Text::toLower(directionInput);
+BG_TREND BGSource::parseDirection(string directionInput) {
+    string direction = Text::toLower(directionInput);
     BG_TREND trend = BG_TREND::NONE;
     if (direction == "doubleup") {
         trend = BG_TREND::DOUBLE_UP;

@@ -8,7 +8,7 @@ namespace {
 const char* LOW = R"({"data_source": "api", "alarm_low_enabled": true, "alarm_low_value": 70,
     "alarm_low_snooze_interval": 30, "alarm_low_repeat_interval_seconds": 300)";
 
-std::string settings(const std::string& more) { return LOW + more + "}"; }
+std::string settings(std::string more) { return LOW + more + "}"; }
 
 void send(int sgv) {
     const std::string body = "[{\"dateString\": \"now\", \"sgv\": " + std::to_string(sgv) +
@@ -140,8 +140,7 @@ TEST(snoozingIsConfirmedInTheSmallFont) {
     static std::string shown;
     Host::later(1000, [] { shown = Host::panel.toText(); });
     press(Button::SELECT);
-    CHECK_EQUAL(
-        shown,
+    const char* const narrow =
         "................................\n"
         ".ccc.c..c..c...c..ccc.ccc.cc....\n"
         ".c...cc.c.c.c.c.c...c.c...c.c...\n"
@@ -149,7 +148,25 @@ TEST(snoozingIsConfirmedInTheSmallFont) {
         "...c.c..c.c.c.c.c.c...c...c.c...\n"
         ".ccc.c..c..c...c..ccc.ccc.cc....\n"
         "................................\n"
-        "................................\n");
+        "................................\n";
+    const char* const wide =
+        "....................................................\n"
+        "....................................................\n"
+        "....................................................\n"
+        "....................................................\n"
+        "......ccc..c...c..ccc...ccc..ccccc.ccccc.ccc........\n"
+        ".....c...c.c...c.c...c.c...c.....c.c.....c..c.......\n"
+        ".....c.....cc..c.c...c.c...c....c..c.....c...c......\n"
+        "......ccc..c.c.c.c...c.c...c...c...cccc..c...c......\n"
+        ".........c.c..cc.c...c.c...c..c....c.....c...c......\n"
+        ".....c...c.c...c.c...c.c...c.c.....c.....c..c.......\n"
+        "......ccc..c...c..ccc...ccc..ccccc.ccccc.ccc........\n"
+        "....................................................\n"
+        "....................................................\n"
+        "....................................................\n"
+        "....................................................\n"
+        "....................................................\n";
+    CHECK_EQUAL(shown, MATRIX_WIDTH == 32 ? narrow : wide);
 }
 
 TEST(alarmInIntensiveModeSoundsAllTheTime) {

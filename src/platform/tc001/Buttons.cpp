@@ -4,8 +4,7 @@
 
 #include "Pins.h"
 
-namespace {
-int pinOf(Button button) {
+static int pinOf(Button button) {
     switch (button) {
         case Button::LEFT:
             return BUTTON_LEFT_PIN;
@@ -15,7 +14,6 @@ int pinOf(Button button) {
             return BUTTON_RIGHT_PIN;
     }
 }
-}  // namespace
 
 void Buttons::setup() {
     for (Button button : {Button::LEFT, Button::SELECT, Button::RIGHT}) {
@@ -24,3 +22,5 @@ void Buttons::setup() {
 }
 
 bool Buttons::isDown(Button button) { return digitalRead(pinOf(button)) == LOW; }
+
+int Buttons::takeKnobSteps() { return 0; }

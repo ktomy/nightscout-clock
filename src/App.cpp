@@ -1,7 +1,5 @@
 #include "App.h"
 
-#include <string>
-
 #include "globals.h"
 #include "managers/BGAlarmManager.h"
 #include "managers/BGDisplayManager.h"
@@ -18,23 +16,23 @@
 
 #ifdef WOKWI
 #include "serial/WokwiConsole.h"
+#include "utilities/Common.h"
 #endif
 
-namespace {
-float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the screen
+static float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the screen
 
-void showJoinAP() {
+static void showJoinAP() {
     SettingsManager.settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
     DisplayManager.setBrightness(70);
-    const std::string hint = "Join " + SettingsManager.settings.hostname +
-                             " Wi-fi network and go to http://" + WifiManager.myIP + "/";
+    string hint = "Join " + SettingsManager.settings.hostname + " Wi-fi network and go to http://" +
+                  WifiManager.myIP + "/";
 
     if (apModeHintPosition < -240) {
         apModeHintPosition = MATRIX_WIDTH;
         DisplayManager.clearMatrix();
     }
 
-    DisplayManager.HSVtext(apModeHintPosition, DisplayManager_::MESSAGE_Y, hint.c_str(), true, 1);
+    DisplayManager.HSVtext(apModeHintPosition, DisplayManager_::messageY(), hint.c_str(), true, 1);
     apModeHintPosition -= 0.18f;
 }
 
@@ -48,14 +46,13 @@ void logMemory() {
         DEBUG_PRINTF("[mem] %s", Memory::report().c_str());
     }
     static size_t lowestSeen = SIZE_MAX;
-    const size_t lowest = Memory::lowestFree();
+    size_t lowest = Memory::lowestFree();
     if (lowest + 2048 < lowestSeen) {
         DEBUG_PRINTF("[mem] new low: lowest free heap %zu, free heap %zu", lowest, Memory::freeNow());
         lowestSeen = lowest;
     }
 }
 #endif
-}  // namespace
 
 void App::setup() {
     // The middle button held at power-on asks for a factory reset below.
@@ -71,12 +68,12 @@ void App::setup() {
 
     DisplayManager.applySettings();
 
-    DisplayManager.HSVtext(3, DisplayManager_::MESSAGE_Y, "V " VERSION, true, 0);
+    DisplayManager.HSVtext(3, DisplayManager_::messageY(), "V " VERSION, true, 0);
     System::delay(2000);
 
     PeripheryManager.setup();
 
-    if (PeripheryManager.isButtonSelectPressed()) {
+    if (PeripheryManager.isSelectHeldSinceStart()) {
         DEBUG_PRINTLN("Center button pressed, resetting to factory defaults...");
         DisplayManager.scrollColorfulText("Factory reset initiated...");
         DEBUG_PRINTLN("Performing factory reset...");

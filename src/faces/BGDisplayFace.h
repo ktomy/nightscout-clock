@@ -29,35 +29,35 @@ struct RenderContext {
 
 class BGDisplayFace {
 public:
-    virtual void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const = 0;
-    virtual void showNoData() const;
-    virtual bool needsFrequentRefresh() const;
-    virtual unsigned long getFrequentRefreshIntervalMs() const;
+    virtual void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) = 0;
+    virtual void showNoData();
+    virtual bool needsFrequentRefresh();
+    virtual unsigned long getFrequentRefreshIntervalMs();
     // Called when this face becomes the active one. Faces are constructed once
     // and reused, so any per-view state that would otherwise leak across a
     // switch (e.g. a cached "content fits / is scrolling" flag) is reset here.
-    virtual void onActivate() const;
-    virtual RenderDecision getRenderDecision(const RenderContext& ctx) const;
-    virtual void renderPartial(const RenderContext& ctx) const;
+    virtual void onActivate();
+    virtual RenderDecision getRenderDecision(RenderContext ctx);
+    virtual void renderPartial(RenderContext ctx);
     // How often a moving face redraws its moving part; 0 for a still face.
-    virtual unsigned long getAnimationStepMillis() const { return 0; }
+    virtual unsigned long getAnimationStepMillis() { return 0; }
     // Redraws only the moving part of the face for animation step `frame`.
-    virtual void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const {}
+    virtual void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) {}
     // Faces that show no glucose keep animating when the readings are old or missing.
-    virtual bool animatesWithoutFreshData() const { return false; }
+    virtual bool animatesWithoutFreshData() { return false; }
     // Faces that change every second get a TIME_TICK every second instead of every minute.
-    virtual bool ticksEverySecond() const;
+    virtual bool ticksEverySecond();
     // Suppress new alarms while this face is selected; existing alarms continue normally.
-    virtual bool suppressesNewAlarms() const;
+    virtual bool suppressesNewAlarms();
     // Whether the face shows the data source's DeviceValues, requested only while such a face is in use.
-    virtual bool showsDeviceValues() const { return false; }
+    virtual bool showsDeviceValues() { return false; }
 
 protected:
     // Configurable color for old readings and no-data screens;
     // gray can be invisible at minimum brightness.
-    uint16_t getDataOldColor() const;
+    uint16_t getDataOldColor();
     // The display color of a glucose range.
-    uint16_t getBandColor(BG_LEVEL level) const;
+    uint16_t getBandColor(BG_LEVEL level);
     static bool isUrgent(BG_LEVEL level);
     // Which quarter of the low or high range a reading is in: 0 next to in range, 3 next to urgent.
     static int getWarningQuarter(int sgv, BG_LEVEL level);
@@ -70,7 +70,7 @@ protected:
     static const uint16_t IN_RANGE_COLORS[6];
     // The glucose color of pixel `index` of a moving part at step `frame`: a lighter stripe in low or
     // high, urgent color near the urgent limit, and every third pixel dark past an urgent limit.
-    uint16_t getMotionColor(BG_LEVEL level, int quarter, int index, unsigned long frame) const;
+    uint16_t getMotionColor(BG_LEVEL level, int quarter, int index, unsigned long frame);
     static unsigned long getStepMillis(ANIMATION_SPEED speed);
     // A full-saturation rainbow color for `hue`. Below an eighth of the brightness range, a channel
     // below full strength goes dark, so the hue steps through six colors of fully lit channels instead.

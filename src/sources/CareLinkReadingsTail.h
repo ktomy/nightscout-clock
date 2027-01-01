@@ -2,8 +2,8 @@
 #define CareLinkReadingsTail_h
 
 #include <cstddef>
-#include <string>
-#include <vector>
+
+#include "utilities/Common.h"
 
 // CareLink's data answer has a day of readings, about 290 in its "sgs" array, of which the clock
 // uses only the last hours. Parsed whole, they took about 30 KB of the heap while the TLS
@@ -16,7 +16,7 @@ public:
 
     // Takes the next character of the answer and adds what can be passed on to out. Then, until
     // takeKept() returns false, the kept readings are still to be passed on.
-    void put(char c, std::string& out) {
+    void put(char c, string& out) {
         while (takeKept(out)) {
         }
         if (inArray) {
@@ -69,7 +69,7 @@ public:
 
     // Adds the next of the kept readings to out, one at a time so that they are never all copied
     // at once, and returns false when there are none left.
-    bool takeKept(std::string& out) {
+    bool takeKept(string& out) {
         if (!passingKept) {
             return false;
         }
@@ -77,9 +77,9 @@ public:
             if (passed > 0) {
                 out += ',';
             }
-            std::string& reading = elements[(next + kept - count + passed) % kept];
+            string& reading = elements[(next + kept - count + passed) % kept];
             out += reading;
-            std::string().swap(reading);
+            string().swap(reading);
             passed++;
             return true;
         }
@@ -89,8 +89,8 @@ public:
         passingKept = false;
         count = 0;
         // The rest of the answer is parsed while this still exists: give the memory back now.
-        std::vector<std::string>().swap(elements);
-        std::string().swap(element);
+        vector<string>().swap(elements);
+        string().swap(element);
         return closeArray;
     }
 
@@ -104,15 +104,15 @@ private:
     bool escaped = false;
     bool afterString = false;
     bool afterColon = false;
-    std::string lastString;
+    string lastString;
 
     // Inside it: the last elements, in a ring that keeps its strings' memory from one to the next.
     bool inArray = false;
     int depth = 0;
-    std::vector<std::string> elements;
+    vector<string> elements;
     size_t count = 0;
     size_t next = 0;
-    std::string element;
+    string element;
 
     // The array's end: the kept readings are then passed on.
     bool passingKept = false;

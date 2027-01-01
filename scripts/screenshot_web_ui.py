@@ -17,6 +17,8 @@ ORIGIN = "http://nsclock.test"
 MANIFEST_URLS = {
     "https://nsclock.app/manifest.json": "",
     "https://nsclock.app/debug/manifest-debug.json": "-debug",
+    "https://nsclock.app/tc002/manifest.json": "",
+    "https://nsclock.app/tc002/manifest-debug.json": "-debug",
 }
 
 
@@ -40,6 +42,9 @@ def main():
         "--all-tabs", action="store_true",
         help="capture every tab; append the tab ID to --output for tabs other than Display",
     )
+    parser.add_argument(
+        "--clock", choices=["tc001", "tc002"], default="tc001", help="the clock whose page to show",
+    )
     args = parser.parse_args()
     if args.output.suffix.lower() != ".png":
         parser.error("--output must have a .png extension")
@@ -51,8 +56,8 @@ def main():
                     "Then install Chromium: python -m playwright install chromium\n")
 
     try:
-        subprocess.run(["node", str(ROOT / "web/emulator/build.mjs")], cwd=ROOT, check=True)
-        subprocess.run(["node", str(ROOT / "web/build.mjs")], cwd=ROOT, check=True)
+        subprocess.run(["node", str(ROOT / "web/emulator/build.mjs"), "--clock", args.clock], cwd=ROOT, check=True)
+        subprocess.run(["node", str(ROOT / "web/build.mjs"), "--clock", args.clock], cwd=ROOT, check=True)
     except FileNotFoundError:
         parser.exit(1, "Install Node.js using the version in .node-version.\n")
     except subprocess.CalledProcessError:
@@ -60,6 +65,9 @@ def main():
 
     # Always start from factory defaults, never a developer's private config.json.
     config = json.loads((ROOT / "data/config_initial.json").read_text())
+    own_config = ROOT / f"data/config_{args.clock}.json"
+    if own_config.is_file():
+        config.update(json.loads(own_config.read_text()))
     config.update({
         "ssid": "Home WiFi",
         "password": "example-password",
@@ -82,7 +90,7 @@ def main():
             suffix = MANIFEST_URLS[route.request.url.split("?", 1)[0]]
             route.fulfill(json={
                 "version": version + suffix,
-                "builds": [{"parts": [{"path": "artifacts/firmware.bin", "offset": 65536}]}],
+                "builds": [{"parts": [{"path": "artifacts/firmware.bin", "offset": 65536 if args.clock == "tc001" else 0}]}],
             })
         elif f"{url.scheme}://{url.netloc}" != ORIGIN:
             errors.append(f"Unexpected external request: {route.request.url}")
@@ -102,7 +110,11 @@ def main():
         elif path == "/version.txt":
             route.fulfill(content_type="text/plain", body=version)
         else:
-            asset = (ROOT / "data" / (path.lstrip("/") or "index.html")).resolve()
+            name = path.lstrip("/") or "index.html"
+            asset = (ROOT / "data" / name).resolve()
+            own_asset = (ROOT / "data" / args.clock / name).resolve()
+            if own_asset.with_name(own_asset.name + ".gz").is_file():
+                asset = own_asset
             if not asset.is_relative_to(ROOT / "data"):
                 errors.append(f"Invalid asset path: {path}")
                 route.abort()

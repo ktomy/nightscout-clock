@@ -4,9 +4,9 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <string>
 
 #include "platform/WebServer.h"
+#include "utilities/Common.h"
 
 // Installs firmware uploaded from the settings page into the slot that is not running, and boots the
 // other slot when asked to go back. See /api/update* in addRoutes().
@@ -23,7 +23,7 @@ public:
     void tick();
     // True from the start request until the restart. The main loop then runs only the server and
     // this, so the display shows the update and nothing else uses the network.
-    bool isActive() const { return state != State::IDLE; }
+    bool isActive() { return state != State::IDLE; }
     // For code that never returns to the main loop, such as the fatal-error screen: once an update
     // has started, runs it here, and does not return, because it ends with a restart.
     void takeOverIfStarted();
@@ -31,6 +31,14 @@ public:
     // one. tick() does this after a minute, and setup() makes every restart after boot do it, so only
     // a crash in the first minute, or a restart during setup(), goes back.
     void confirmRunningFirmware();
+
+    // What its routes do.
+    void handleStart(WebRequest& request);
+    void handleStatusGet(WebRequest& request);
+    void handlePreviousGet(WebRequest& request);
+    void handlePreviousPost(WebRequest& request);
+    void handleUpload(WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final);
+    void finishUploadRequest(WebRequest& request);
 
 private:
     enum class State : uint8_t { IDLE, STOPPING, READY, RECEIVING, SUCCEEDED, FAILED };
@@ -40,17 +48,11 @@ private:
     FirmwareUpdateManager_& operator=(const FirmwareUpdateManager_&) = delete;
 
     void findPreviousFirmware();
-    void handleStart(WebRequest& request);
-    void handleStatusGet(WebRequest& request);
-    void handlePreviousGet(WebRequest& request);
-    void handlePreviousPost(WebRequest& request);
-    void handleUpload(WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final);
-    void finishUploadRequest(WebRequest& request);
     // Both texts are constants, so the web server task and the main loop can set them without a lock.
     void fail(const char* reason, const char* detail = nullptr);
     // For the main loop's timeouts: fails only if the state is still `current`.
     void failIfStill(State current, const char* reason);
-    std::string failureText() const;
+    string failureText();
     void showMessage(const char* text);
     static const char* stateName(State state);
 
@@ -72,7 +74,7 @@ private:
     // available.
     bool previousAvailable = false;
     bool previousFailed = false;
-    std::string previousVersion;
+    string previousVersion;
     bool previousDebug = false;
 };
 

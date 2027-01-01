@@ -8,46 +8,39 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 
-#include <memory>
-#include <new>
-
 // The core marks a new firmware as working before setup() runs, so one that crashes in setup() would
 // restart forever. Returning true leaves that to confirmRunning(): until then, a restart makes the
 // bootloader return to the previous firmware.
 extern "C" bool verifyRollbackLater() { return true; }
-
-namespace {
-constexpr size_t READ_SIZE = 4096;
-}
 
 FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() {
     const esp_partition_t* other = esp_ota_get_next_update_partition(NULL);
     if (other == nullptr) {
         return OtherFirmware::NONE;
     }
-    const esp_partition_pos_t position = {other->address, other->size};
+    esp_partition_pos_t position = {other->address, other->size};
     esp_image_metadata_t image;
     if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &position, &image) != ESP_OK) {
         return OtherFirmware::NONE;
     }
     esp_ota_img_states_t state;
-    const bool failed = esp_ota_get_state_partition(other, &state) == ESP_OK &&
-                        (state == ESP_OTA_IMG_INVALID || state == ESP_OTA_IMG_ABORTED);
+    bool failed = esp_ota_get_state_partition(other, &state) == ESP_OK &&
+                  (state == ESP_OTA_IMG_INVALID || state == ESP_OTA_IMG_ABORTED);
     return failed ? OtherFirmware::FAILED : OtherFirmware::WORKING;
 }
 
-void FirmwareSlots::readOther(const std::function<bool(const uint8_t* data, size_t size)>& take) {
+size_t FirmwareSlots::readOther(size_t offset, uint8_t* buffer, size_t size) {
     const esp_partition_t* other = esp_ota_get_next_update_partition(NULL);
-    std::unique_ptr<uint8_t[]> buffer(new (std::nothrow) uint8_t[READ_SIZE]);
-    if (other == nullptr || !buffer) {
-        return;
+    if (other == nullptr || offset >= other->size) {
+        return 0;
     }
-    for (size_t offset = 0; offset + READ_SIZE <= other->size; offset += READ_SIZE) {
-        if (esp_partition_read(other, offset, buffer.get(), READ_SIZE) != ESP_OK ||
-            !take(buffer.get(), READ_SIZE)) {
-            return;
-        }
+    if (size > other->size - offset) {
+        size = other->size - offset;
     }
+    if (esp_partition_read(other, offset, buffer, size) != ESP_OK) {
+        return 0;
+    }
+    return size;
 }
 
 // Update writes a firmware's first bytes last, and changes the slot to start only when it is complete
@@ -78,11 +71,13 @@ bool FirmwareSlots::confirmRunning() {
     return esp_ota_mark_app_valid_cancel_rollback() == ESP_OK;
 }
 
-void FirmwareSlots::beforeRestart(void (*callback)()) { esp_register_shutdown_handler(callback); }
+void FirmwareSlots::beforeRestart(void callback()) { esp_register_shutdown_handler(callback); }
+
+static void restartNow(void*) { ESP.restart(); }
 
 void FirmwareSlots::restartAfter(uint32_t ms) {
     esp_timer_create_args_t arguments = {};
-    arguments.callback = [](void*) { ESP.restart(); };
+    arguments.callback = restartNow;
     arguments.name = "restart";
     esp_timer_handle_t timer;
     if (esp_timer_create(&arguments, &timer) != ESP_OK ||

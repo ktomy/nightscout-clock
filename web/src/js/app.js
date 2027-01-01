@@ -336,11 +336,8 @@ async function loadTimezones() {
     form.setCtx("tzNames", ui.timezoneNames)
 }
 
-// The builds nsclock.app publishes. Each manifest names its version and, relative to itself, its files.
-const RELEASE_MANIFEST = "https://nsclock.app/manifest.json"
-const DEBUG_MANIFEST = "https://nsclock.app/debug/manifest-debug.json"
-// Where the firmware goes in flash, which identifies it among a manifest's files.
-const FIRMWARE_OFFSET = 0x10000
+// The manifests of the builds nsclock.app publishes each name a version and, relative to themselves, its
+// files. The firmware is the file that goes to CLOCK.firmwareOffset in flash.
 
 /**
  * Read a published build's version and firmware address, with a five-second timeout.
@@ -354,7 +351,7 @@ async function readManifest(url) {
         const res = await fetch(url, { cache: "no-store", signal: ctrl.signal })
         if (!res.ok) return null
         const manifest = await res.json()
-        const part = ((manifest.builds || [])[0]?.parts || []).find(p => p.offset === FIRMWARE_OFFSET)
+        const part = ((manifest.builds || [])[0]?.parts || []).find(p => p.offset === CLOCK.firmwareOffset)
         if (!part || !manifest.version) return null
         return { version: String(manifest.version).replace(/-debug$/, ""), url: new URL(part.path, url).href }
     } catch (e) {
@@ -374,7 +371,7 @@ async function loadVersions() {
     v.current = (await api.version().catch(() => "")).trim()
     const status = ui.status || await api.status().then(r => (r.ok ? r.data : null)).catch(() => null)
     v.debug = status && typeof status.debug === "boolean" ? status.debug : null
-    const [release, debug] = await Promise.all([readManifest(RELEASE_MANIFEST), readManifest(DEBUG_MANIFEST)])
+    const [release, debug] = await Promise.all([readManifest(CLOCK.manifests.release), readManifest(CLOCK.manifests.debug)])
     v.published = {}
     v.urls = {}
     for (const [kind, build] of [["release", release], ["debug", debug]]) {

@@ -4,10 +4,12 @@
 #include <esp_heap_caps.h>
 #include <mbedtls/platform.h>
 
+#include "utilities/Common.h"
+
 static volatile uint32_t failedCount = 0;
 
 // What mbedTLS uses without the wrapper (CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC).
-static constexpr uint32_t CAPS = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+static const uint32_t CAPS = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 
 #ifdef DEBUG_MEMORY
 // The WiFi task's WPA supplicant uses mbedTLS too.
@@ -59,7 +61,7 @@ void TlsMemory::setup() { mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree); 
 uint32_t TlsMemory::failures() { return failedCount; }
 
 #ifdef DEBUG_MEMORY
-std::string TlsMemory::stats() {
+string TlsMemory::stats() {
     portENTER_CRITICAL(&countLock);
     size_t inUse = bytesInUse;
     size_t peak = peakBytes;

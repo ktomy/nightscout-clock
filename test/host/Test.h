@@ -17,7 +17,7 @@ struct Case {
     Case* next = nullptr;
 };
 
-void fail(const char* file, int line, const std::string& message);
+void fail(const char* file, int line, std::string message);
 
 // Runs a part of a test in a process of its own, with the managers as they are when the clock starts.
 // A failure in it fails the test.
@@ -39,8 +39,7 @@ void checkEqual(const char* file, int line, const char* expression, const A& act
 }
 
 void checkContains(
-    const char* file, int line, const char* expression, const std::string& text,
-    const std::string& part);
+    const char* file, int line, const char* expression, std::string text, std::string part);
 }  // namespace Test
 
 #define TEST(name)                                        \

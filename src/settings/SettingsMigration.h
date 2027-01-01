@@ -58,7 +58,7 @@ inline void migrateToVersion1(JsonObject saved) {
         {"face_race_car", "race_car"},           {"face_simple_dark", "simple_dark"},
         {"face_big_text_dark", "big_text_dark"}, {"face_dragon", "dragon"},
     };
-    for (const auto& block : FACE_BLOCKS) {
+    for (auto block : FACE_BLOCKS) {
         JsonObjectConst faceSettings = saved[block.key];
         for (JsonPairConst setting : faceSettings) {
             saved["faces"][block.faceId][setting.key()] = setting.value();

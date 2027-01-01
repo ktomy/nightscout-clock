@@ -2,10 +2,10 @@
 
 #include "globals.h"
 #include "settings/SettingsTime.h"
+#include "utilities/Common.h"
 
-namespace {
 // Days use tm_wday numbering: "12345" means Monday to Friday.
-bool parseAlertWindowDays(const std::string& value, AlertWindow& window) {
+static bool parseAlertWindowDays(string value, AlertWindow& window) {
     if (value.length() == 0 || value.length() > 7) {
         return false;
     }
@@ -25,8 +25,8 @@ bool parseAlertWindowDays(const std::string& value, AlertWindow& window) {
     return true;
 }
 
-std::string alertWindowDaysAsString(const AlertWindow& window) {
-    std::string value = "";
+static string alertWindowDaysAsString(AlertWindow window) {
+    string value = "";
     for (int day = 0; day < 7; day++) {
         if (window.days[day]) {
             value += (char)('0' + day);
@@ -35,10 +35,8 @@ std::string alertWindowDaysAsString(const AlertWindow& window) {
     return value;
 }
 
-}  // namespace
-
-std::vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
-    std::vector<AlertWindow> windows;
+vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
+    vector<AlertWindow> windows;
     if (!configured.is<JsonArrayConst>()) {
         return windows;
     }
@@ -49,9 +47,9 @@ std::vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
         }
 
         AlertWindow window;
-        const bool daysAreReadable = parseAlertWindowDays(entry["days"].as<std::string>(), window);
-        window.startMinutes = parseTimeOfDayMinutes(entry["from"].as<std::string>());
-        window.endMinutes = parseTimeOfDayMinutes(entry["to"].as<std::string>());
+        bool daysAreReadable = parseAlertWindowDays(entry["days"].as<string>(), window);
+        window.startMinutes = parseTimeOfDayMinutes(entry["from"].as<string>());
+        window.endMinutes = parseTimeOfDayMinutes(entry["to"].as<string>());
 
         // Skip incomplete or zero-length windows when loading settings.
         if (!daysAreReadable || window.startMinutes < 0 || window.endMinutes < 0 ||
@@ -66,12 +64,11 @@ std::vector<AlertWindow> readAlertWindows(JsonVariantConst configured) {
     return windows;
 }
 
-void writeAlertWindows(
-    JsonDocument& doc, const char* windowsKey, const std::vector<AlertWindow>& windows) {
+void writeAlertWindows(JsonDocument& doc, const char* windowsKey, vector<AlertWindow> windows) {
     doc.remove(windowsKey);
 
     JsonArray configured = doc[windowsKey].to<JsonArray>();
-    for (const AlertWindow& window : windows) {
+    for (AlertWindow window : windows) {
         JsonObject entry = configured.add<JsonObject>();
         entry["days"] = alertWindowDaysAsString(window);
         entry["from"] = minutesAsTimeOfDay(window.startMinutes);

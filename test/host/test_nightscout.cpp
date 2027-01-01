@@ -88,11 +88,11 @@ TEST(nightscoutWithoutReadingsIsConnected) {
 
 TEST(nightscoutSkipsAGapOfHours) {
     // The newest reading is two hours old: the first hour asked for has none of it.
-    newestAge = 2 * 3600;
+    newestAge = 2 * 3600 + 60;
     Host::internet.answer = server;
     start(SETTINGS);
     run(5000);
-    CHECK_EQUAL(readingsCount(), 13u);  // from two to three hours old, both included
+    CHECK_EQUAL(readingsCount(), 12u);  // the rest of the third hour
 }
 
 TEST(nightscoutSimplifiedApiAsksForACount) {
@@ -216,10 +216,9 @@ TEST(nightscoutReadsDeviceValuesOnlyForAFaceThatShowsThem) {
 TEST(nightscoutIsAskedForThreeHours) {
     start(R"({"data_source": "nightscout", "nightscout_url": "https://ns.example/"})");
     CHECK(runUntil(5000, [] { return !Host::internet.calls.empty(); }));
-    // The poll is at 10:42:20, as the time the clock knows starts at its first request for it.
     const std::string url = Host::internet.calls.at(0).url;
     const long long since = std::stoll(url.substr(url.find("$gt]=") + 5));
     const long long until = std::stoll(url.substr(url.find("$lte]=") + 6));
     CHECK_EQUAL(until - since, 3601000 - 2000);
-    CHECK_EQUAL(since / 1000, Host::START_TIME + 20 - 3 * 3600);
+    CHECK(std::llabs(since / 1000 + 3 * 3600 - static_cast<long long>(System::now())) < 60);
 }

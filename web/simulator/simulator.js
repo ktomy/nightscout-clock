@@ -95,13 +95,13 @@ function selectInput(key, options) {
 }
 
 /**
- * The brightness modes, with the manual level as a slider (1 to 10) while manual is chosen.
+ * The brightness modes, with the manual level as a slider while manual is chosen.
  * @returns {HTMLElement}
  */
 function brightnessField() {
     let lastManual = 5
     const seg = el("div.seg", { role: "group", id: "brightness_level" })
-    const range = el("input", { type: "range", min: 1, max: 10, step: 1, id: "brightness_manual", "aria-label": "Manual brightness" })
+    const range = el("input", { type: "range", min: 1, max: MANUAL_LEVELS, step: 1, id: "brightness_manual", "aria-label": "Manual brightness" })
     const out = el("output")
     const manualRow = el("div.range-row", el("label.label", { for: range.id }, "Level"), range, out)
     const paint = () => {
@@ -117,7 +117,7 @@ function brightnessField() {
     range.addEventListener("input", () => { lastManual = Number(range.value); settings.set("brightness_level", lastManual) })
     settings.on("change", k => { if (k === "brightness_level") paint() })
     paint()
-    return el("div.stack", field(seg.id, "Brightness", seg, "Auto follows the light sensor: try the room light slider under the preview."), manualRow)
+    return el("div.stack", field(seg.id, "Brightness", seg, CLOCK.lightSensor ? "Auto follows the light sensor: try the room light slider under the preview." : null), manualRow)
 }
 
 /**

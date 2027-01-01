@@ -2,10 +2,8 @@
 
 #include <ArduinoJson.h>
 
-#include <algorithm>
 #include <cstdio>
 #include <utility>
-#include <vector>
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
@@ -16,8 +14,10 @@
 #include "managers/SettingsManager.h"
 #include "managers/WifiManager.h"
 #include "platform/EmbeddedFiles.h"
+#include "platform/Sensors.h"
 #include "platform/System.h"
 #include "platform/Wifi.h"
+#include "utilities/Common.h"
 #include "utilities/Crc32.h"
 #include "utilities/Text.h"
 
@@ -34,26 +34,29 @@ ServerManager_& ServerManager_::getInstance() {
 // Initialize the global shared instance
 ServerManager_& ServerManager = ServerManager.getInstance();
 
-namespace {
 // Web authentication constants, cookie set for 10 minutes
-constexpr uint32_t WEB_AUTH_TOKEN_TTL_MS = 10 * 60 * 1000;
-constexpr int WEB_AUTH_COOKIE_MAX_AGE_SEC = 10 * 60;
-const char* WEB_AUTH_COOKIE_NAME = "auth_token";
+static const uint32_t WEB_AUTH_TOKEN_TTL_MS = 10 * 60 * 1000;
+static const int WEB_AUTH_COOKIE_MAX_AGE_SEC = 10 * 60;
+static const char* WEB_AUTH_COOKIE_NAME = "auth_token";
 
 // How long a question about the time waits for a clock that does not know it yet.
-constexpr uint32_t TIME_WAIT_MS = 5000;
+static const uint32_t TIME_WAIT_MS = 5000;
 
-const char* JSON = "application/json";
-const char* STATUS_OK = "{\"status\": \"ok\"}";
-const char* JSON_PARSING_ERROR = "{\"status\": \"json parsing error\"}";
+static const char* JSON = "application/json";
+static const char* STATUS_OK = "{\"status\": \"ok\"}";
+static const char* JSON_PARSING_ERROR = "{\"status\": \"json parsing error\"}";
 
-std::string getCookieValue(const std::string& cookieHeader, const std::string& name) {
+// The login of the settings page: one at a time, for ten minutes.
+static string webAuthToken;
+static uint32_t webAuthTokenIssuedMs = 0;
+
+static string getCookieValue(string cookieHeader, string name) {
     size_t pos = 0;
     while (pos < cookieHeader.length()) {
-        const size_t end = std::min(cookieHeader.find(';', pos), cookieHeader.length());
-        const std::string pair = Text::trim(cookieHeader.substr(pos, end - pos));
-        const size_t eq = pair.find('=');
-        if (eq != std::string::npos && eq > 0 && Text::trim(pair.substr(0, eq)) == name) {
+        size_t end = min(cookieHeader.find(';', pos), cookieHeader.length());
+        string pair = Text::trim(cookieHeader.substr(pos, end - pos));
+        size_t eq = pair.find('=');
+        if (eq != string::npos && eq > 0 && Text::trim(pair.substr(0, eq)) == name) {
             return pair.substr(eq + 1);
         }
         pos = end + 1;
@@ -61,32 +64,27 @@ std::string getCookieValue(const std::string& cookieHeader, const std::string& n
     return "";
 }
 
-std::string buildAuthCookie(const std::string& token, int maxAgeSeconds) {
-    return std::string(WEB_AUTH_COOKIE_NAME) + "=" + token +
-           "; Max-Age=" + std::to_string(maxAgeSeconds) + "; Path=/; SameSite=Strict; HttpOnly";
+static string buildAuthCookie(string token, int maxAgeSeconds) {
+    return string(WEB_AUTH_COOKIE_NAME) + "=" + token + "; Max-Age=" + to_string(maxAgeSeconds) +
+           "; Path=/; SameSite=Strict; HttpOnly";
 }
 
-void sendWithCookie(WebRequest& request, const std::string& cookie) {
+static void sendWithCookie(WebRequest& request, string cookie) {
     WebResponse response;
     response.contentType = JSON;
     response.body = STATUS_OK;
     response.addHeader("Set-Cookie", cookie);
-    request.send(std::move(response));
+    request.send(response);
 }
 
-const char* boolText(bool value) { return value ? "true" : "false"; }
-}  // namespace
+static const char* boolText(bool value) { return value ? "true" : "false"; }
 
-bool ServerManager_::isAuthorized(const WebRequest& request) const {
-    return !isWebAuthEnabled() || isRequestAuthenticated(request);
-}
-
-bool ServerManager_::isWebAuthEnabled() const {
+static bool isWebAuthEnabled() {
     return SettingsManager.settings.web_auth_enable &&
            SettingsManager.settings.web_auth_password.length() > 0;
 }
 
-bool ServerManager_::isRequestAuthenticated(const WebRequest& request) const {
+static bool isRequestAuthenticated(WebRequest& request) {
     if (!isWebAuthEnabled() || webAuthToken.empty() ||
         System::millis() - webAuthTokenIssuedMs > WEB_AUTH_TOKEN_TTL_MS) {
         return false;
@@ -94,10 +92,14 @@ bool ServerManager_::isRequestAuthenticated(const WebRequest& request) const {
     return getCookieValue(request.header("Cookie"), WEB_AUTH_COOKIE_NAME) == webAuthToken;
 }
 
-std::string ServerManager_::generateAuthToken() {
+static string generateAuthToken() {
     uint8_t random[16];
     System::fillRandom(random, sizeof(random));
     return Text::toHex(random, sizeof(random));
+}
+
+bool ServerManager_::isAuthorized(WebRequest& request) {
+    return !isWebAuthEnabled() || isRequestAuthenticated(request);
 }
 
 bool ServerManager_::enforceAuthentication(WebRequest& request) {
@@ -108,27 +110,168 @@ bool ServerManager_::enforceAuthentication(WebRequest& request) {
     return false;
 }
 
-void ServerManager_::handleFacesGet(WebRequest& request) {
-    if (!enforceAuthentication(request)) {
+static void handleAuthStatus(WebRequest& request) {
+    request.send(
+        200, JSON,
+        string("{\"enabled\": ") + boolText(isWebAuthEnabled()) +
+            ", \"authenticated\": " + boolText(isRequestAuthenticated(request)) + ", \"hasPassword\": " +
+            boolText(SettingsManager.settings.web_auth_password.length() > 0) + "}");
+}
+
+static void handleLogin(WebRequest& request, JsonVariant json) {
+    if (!json.is<JsonObject>()) {
+        request.send(400, JSON, JSON_PARSING_ERROR);
+        return;
+    }
+    if (!isWebAuthEnabled()) {
+        request.send(200, JSON, "{\"status\": \"disabled\"}");
+        return;
+    }
+    if (json["password"].as<string>() != SettingsManager.settings.web_auth_password) {
+        request.send(401, JSON, "{\"status\": \"invalid\"}");
+        return;
+    }
+
+    webAuthToken = generateAuthToken();
+    webAuthTokenIssuedMs = System::millis();
+    sendWithCookie(request, buildAuthCookie(webAuthToken, WEB_AUTH_COOKIE_MAX_AGE_SEC));
+}
+
+static void handleLogout(WebRequest& request) {
+    if (!isWebAuthEnabled()) {
+        request.send(200, JSON, "{\"status\": \"disabled\"}");
+        return;
+    }
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    webAuthToken = "";
+    sendWithCookie(request, buildAuthCookie("", 0));
+}
+
+static void addAuthRoutes(WebServer& web) {
+    web.on("/api/auth/status", HttpMethod::GET, handleAuthStatus, RouteMatch::WITH_SUBPATHS);
+    web.onJson("/api/auth/login", handleLogin, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/auth/logout", HttpMethod::POST, handleLogout, RouteMatch::WITH_SUBPATHS);
+}
+
+static void handleSave(WebRequest& request, JsonVariant json) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    if (!json.is<JsonObject>()) {
+        request.send(200, JSON, JSON_PARSING_ERROR);
+        return;
+    }
+    bool saved = SettingsManager.trySaveJsonAsSettings(json);
+    request.send(200, JSON, saved ? STATUS_OK : "{\"status\": \"Settings save error\"}");
+}
+
+static void handleConfigGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    string json;
+    if (!SettingsManager.readConfigJson(json)) {
+        request.send(500, JSON, "{\"status\": \"error\", \"error\": \"settings unreadable\"}");
+        return;
+    }
+    // The settings can be large, so they are moved into the answer instead of copied.
+    request.send(200, JSON, std::move(json));
+}
+
+static void handleAlarmPost(WebRequest& request, JsonVariant json) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    if (!json.is<JsonObject>()) {
+        request.send(400, JSON, JSON_PARSING_ERROR);
+        return;
+    }
+    if (!json["rtttl"].is<const char*>()) {
+        request.send(400, JSON, "{\"status\": \"rtttl key not found\"}");
+        return;
+    }
+
+    string melody = Text::trim(json["rtttl"].as<string>());
+    if (melody.find(':') == string::npos) {
+        request.send(400, JSON, "{\"status\": \"invalid melody\"}");
+        return;
+    }
+
+    PeripheryManager.playRTTTLString(melody);
+    request.send(200, JSON, STATUS_OK);
+}
+
+static void handleReset(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    request.send(200, JSON, STATUS_OK);
+    System::delay(1000);
+    System::restart();
+}
+
+static void handleFactoryReset(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    request.send(200, JSON, STATUS_OK);
+    System::delay(1000);
+    SettingsManager.factoryReset();
+}
+
+static void addSettingsRoutes(WebServer& web) {
+    web.onJson("/api/save", handleSave, RouteMatch::WITH_SUBPATHS);
+    web.on("/config.json", HttpMethod::GET, handleConfigGet, RouteMatch::WITH_SUBPATHS);
+    web.onJson("/api/alarm", handleAlarmPost, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/reset", HttpMethod::POST, handleReset, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/factory-reset", HttpMethod::POST, handleFactoryReset, RouteMatch::WITH_SUBPATHS);
+}
+
+static void handleDisplayPowerPost(WebRequest& request, JsonVariant json) {
+    if (!ServerManager.enforceAuthentication(request)) {
+        return;
+    }
+    if (!json.is<JsonObject>()) {
+        request.send(400, JSON, JSON_PARSING_ERROR);
+        return;
+    }
+    if (!json["power"].is<const char*>()) {
+        request.send(400, JSON, "{\"status\": \"power key not found\"}");
+        return;
+    }
+    string power = json["power"].as<string>();
+    if (power != "on" && power != "off") {
+        request.send(400, JSON, "{\"status\": \"Invalid power state\"}");
+        return;
+    }
+    DisplayManager.setPower(power == "on");
+    request.send(200, JSON, STATUS_OK);
+}
+
+static void handleFacesGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
 
     JsonDocument doc;
     JsonArray faces = doc.to<JsonArray>();
-    const std::vector<RegisteredClockFace>& allFaces = bgDisplayManager.getFaces();
+    vector<RegisteredClockFace> allFaces = bgDisplayManager.getFaces();
     for (size_t index = 0; index < allFaces.size(); index++) {
         JsonObject item = faces.add<JsonObject>();
         item["id"] = allFaces[index].id;
         item["name"] = allFaces[index].name;
-        item["active"] = bgDisplayManager.isFaceActive(static_cast<int>(index));
+        item["active"] = bgDisplayManager.isFaceActive(index);
     }
-    std::string body;
+    string body;
     serializeJson(doc, body);
     request.send(200, JSON, body);
 }
 
-bool ServerManager_::mayControlDisplay(WebRequest& request) {
-    if (!enforceAuthentication(request)) {
+// For the routes that change what the display shows: whether the request may. Answers it if not.
+static bool mayControlDisplay(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
         return false;
     }
     if (WifiManager.isInAPMode) {
@@ -139,7 +282,7 @@ bool ServerManager_::mayControlDisplay(WebRequest& request) {
     return true;
 }
 
-void ServerManager_::handleFacePost(WebRequest& request, JsonVariant json) {
+static void handleFacePost(WebRequest& request, JsonVariant json) {
     if (!mayControlDisplay(request)) {
         return;
     }
@@ -148,7 +291,7 @@ void ServerManager_::handleFacePost(WebRequest& request, JsonVariant json) {
         return;
     }
 
-    const std::string id = json["face"].as<std::string>();
+    string id = json["face"].as<string>();
     if (!bgDisplayManager.requestFace(id)) {
         request.send(400, JSON, "{\"status\": \"error\", \"error\": \"unknown face id\"}");
         return;
@@ -156,15 +299,43 @@ void ServerManager_::handleFacePost(WebRequest& request, JsonVariant json) {
     request.send(200, JSON, "{\"status\": \"ok\", \"face\": \"" + id + "\"}");
 }
 
-void ServerManager_::handleBrightnessGet(WebRequest& request) {
-    if (!enforceAuthentication(request)) {
+static void handleNextFace(WebRequest& request) {
+    if (mayControlDisplay(request)) {
+        bgDisplayManager.requestNextFace();
+        request.send(200, JSON, STATUS_OK);
+    }
+}
+
+static void handlePreviousFace(WebRequest& request) {
+    if (mayControlDisplay(request)) {
+        bgDisplayManager.requestPreviousFace();
+        request.send(200, JSON, STATUS_OK);
+    }
+}
+
+static void handleNextBrightness(WebRequest& request) {
+    if (mayControlDisplay(request)) {
+        DisplayManager.requestBrightnessStep();
+        request.send(200, JSON, STATUS_OK);
+    }
+}
+
+static void handlePreviousBrightness(WebRequest& request) {
+    if (mayControlDisplay(request)) {
+        DisplayManager.requestPreviousBrightnessStep();
+        request.send(200, JSON, STATUS_OK);
+    }
+}
+
+static void handleBrightnessGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
     request.send(
         200, JSON, "{\"value\": \"" + brightnessValueName(DisplayManager.getBrightnessValue()) + "\"}");
 }
 
-void ServerManager_::handleBrightnessPost(WebRequest& request, JsonVariant json) {
+static void handleBrightnessPost(WebRequest& request, JsonVariant json) {
     if (!mayControlDisplay(request)) {
         return;
     }
@@ -177,219 +348,54 @@ void ServerManager_::handleBrightnessPost(WebRequest& request, JsonVariant json)
             "of 10, auto_linear or auto_dimmed\"}");
         return;
     }
+    if ((value.kind == BrightnessValue::AUTO_LINEAR || value.kind == BrightnessValue::AUTO_DIMMED) &&
+        !Sensors::hasLightSensor()) {
+        request.send(
+            400, JSON, "{\"status\": \"error\", \"error\": \"this clock has no light sensor\"}");
+        return;
+    }
     DisplayManager.requestBrightnessValue(value);
-    request.send(200, JSON, STATUS_OK);
-}
-
-void ServerManager_::handleLogin(WebRequest& request, JsonVariant json) {
-    if (!json.is<JsonObject>()) {
-        request.send(400, JSON, JSON_PARSING_ERROR);
-        return;
-    }
-    if (!isWebAuthEnabled()) {
-        request.send(200, JSON, "{\"status\": \"disabled\"}");
-        return;
-    }
-    if (json["password"].as<std::string>() != SettingsManager.settings.web_auth_password) {
-        request.send(401, JSON, "{\"status\": \"invalid\"}");
-        return;
-    }
-
-    webAuthToken = generateAuthToken();
-    webAuthTokenIssuedMs = System::millis();
-    sendWithCookie(request, buildAuthCookie(webAuthToken, WEB_AUTH_COOKIE_MAX_AGE_SEC));
-}
-
-void ServerManager_::handleLogout(WebRequest& request) {
-    if (!isWebAuthEnabled()) {
-        request.send(200, JSON, "{\"status\": \"disabled\"}");
-        return;
-    }
-    if (!enforceAuthentication(request)) {
-        return;
-    }
-    webAuthToken = "";
-    sendWithCookie(request, buildAuthCookie("", 0));
-}
-
-void ServerManager_::addAuthRoutes() {
-    web->on(
-        "/api/auth/status", HttpMethod::GET,
-        [this](WebRequest& request) {
-            request.send(
-                200, JSON,
-                std::string("{\"enabled\": ") + boolText(isWebAuthEnabled()) + ", \"authenticated\": " +
-                    boolText(isRequestAuthenticated(request)) + ", \"hasPassword\": " +
-                    boolText(SettingsManager.settings.web_auth_password.length() > 0) + "}");
-        },
-        RouteMatch::WITH_SUBPATHS);
-    web->onJson(
-        "/api/auth/login", [this](WebRequest& request, JsonVariant json) { handleLogin(request, json); },
-        RouteMatch::WITH_SUBPATHS);
-    web->on(
-        "/api/auth/logout", HttpMethod::POST, [this](WebRequest& request) { handleLogout(request); },
-        RouteMatch::WITH_SUBPATHS);
-}
-
-void ServerManager_::handleAlarmPost(WebRequest& request, JsonVariant json) {
-    if (!enforceAuthentication(request)) {
-        return;
-    }
-    if (!json.is<JsonObject>()) {
-        request.send(400, JSON, JSON_PARSING_ERROR);
-        return;
-    }
-    if (!json["rtttl"].is<const char*>()) {
-        request.send(400, JSON, "{\"status\": \"rtttl key not found\"}");
-        return;
-    }
-
-    const std::string melody = Text::trim(json["rtttl"].as<std::string>());
-    if (melody.find(':') == std::string::npos) {
-        request.send(400, JSON, "{\"status\": \"invalid melody\"}");
-        return;
-    }
-
-    PeripheryManager.playRTTTLString(melody);
-    request.send(200, JSON, STATUS_OK);
-}
-
-void ServerManager_::addSettingsRoutes() {
-    web->onJson(
-        "/api/save",
-        [this](WebRequest& request, JsonVariant json) {
-            if (!enforceAuthentication(request)) {
-                return;
-            }
-            if (!json.is<JsonObject>()) {
-                request.send(200, JSON, JSON_PARSING_ERROR);
-                return;
-            }
-            const bool saved = SettingsManager.trySaveJsonAsSettings(json);
-            request.send(200, JSON, saved ? STATUS_OK : "{\"status\": \"Settings save error\"}");
-        },
-        RouteMatch::WITH_SUBPATHS);
-    web->on(
-        "/config.json", HttpMethod::GET,
-        [this](WebRequest& request) {
-            if (!enforceAuthentication(request)) {
-                return;
-            }
-            std::string json;
-            if (!SettingsManager.readConfigJson(json)) {
-                request.send(500, JSON, "{\"status\": \"error\", \"error\": \"settings unreadable\"}");
-                return;
-            }
-            request.send(200, JSON, std::move(json));
-        },
-        RouteMatch::WITH_SUBPATHS);
-    web->onJson(
-        "/api/alarm", [this](WebRequest& request, JsonVariant json) { handleAlarmPost(request, json); },
-        RouteMatch::WITH_SUBPATHS);
-    web->on(
-        "/api/reset", HttpMethod::POST,
-        [this](WebRequest& request) {
-            if (!enforceAuthentication(request)) {
-                return;
-            }
-            request.send(200, JSON, STATUS_OK);
-            System::delay(1000);
-            System::restart();
-        },
-        RouteMatch::WITH_SUBPATHS);
-    web->on(
-        "/api/factory-reset", HttpMethod::POST,
-        [this](WebRequest& request) {
-            if (!enforceAuthentication(request)) {
-                return;
-            }
-            request.send(200, JSON, STATUS_OK);
-            System::delay(1000);
-            SettingsManager.factoryReset();
-        },
-        RouteMatch::WITH_SUBPATHS);
-}
-
-void ServerManager_::handleDisplayPowerPost(WebRequest& request, JsonVariant json) {
-    if (!enforceAuthentication(request)) {
-        return;
-    }
-    if (!json.is<JsonObject>()) {
-        request.send(400, JSON, JSON_PARSING_ERROR);
-        return;
-    }
-    if (!json["power"].is<const char*>()) {
-        request.send(400, JSON, "{\"status\": \"power key not found\"}");
-        return;
-    }
-    const std::string power = json["power"].as<std::string>();
-    if (power != "on" && power != "off") {
-        request.send(400, JSON, "{\"status\": \"Invalid power state\"}");
-        return;
-    }
-    DisplayManager.setPower(power == "on");
     request.send(200, JSON, STATUS_OK);
 }
 
 // Like the buttons, the face and brightness routes change only what the clock shows now: not the
 // default face, schedule, cycling, or the brightness configured in the settings.
-void ServerManager_::addDisplayRoutes() {
-    const auto onControl = [this](const char* path, void (*change)()) {
-        web->on(
-            path, HttpMethod::POST,
-            [this, change](WebRequest& request) {
-                if (mayControlDisplay(request)) {
-                    change();
-                    request.send(200, JSON, STATUS_OK);
-                }
-            },
-            RouteMatch::WITH_SUBPATHS);
-    };
-
-    web->onJson(
-        "/api/displaypower",
-        [this](WebRequest& request, JsonVariant json) { handleDisplayPowerPost(request, json); },
-        RouteMatch::WITH_SUBPATHS);
-    web->on(
-        "/api/faces", HttpMethod::GET, [this](WebRequest& request) { handleFacesGet(request); },
-        RouteMatch::WITH_SUBPATHS);
+static void addDisplayRoutes(WebServer& web) {
+    web.onJson("/api/displaypower", handleDisplayPowerPost, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/faces", HttpMethod::GET, handleFacesGet, RouteMatch::WITH_SUBPATHS);
     // These two match their path exactly; otherwise they would also take the /next and /prev requests
     // below that are sent with a JSON content type.
-    web->onJson(
-        "/api/face", [this](WebRequest& request, JsonVariant json) { handleFacePost(request, json); },
-        RouteMatch::EXACT);
-    onControl("/api/face/next", [] { bgDisplayManager.requestNextFace(); });
-    onControl("/api/face/prev", [] { bgDisplayManager.requestPreviousFace(); });
-    onControl("/api/brightness/next", [] { DisplayManager.requestBrightnessStep(); });
-    onControl("/api/brightness/prev", [] { DisplayManager.requestPreviousBrightnessStep(); });
-    web->on(
-        "/api/brightness", HttpMethod::GET,
-        [this](WebRequest& request) { handleBrightnessGet(request); }, RouteMatch::WITH_SUBPATHS);
-    web->onJson(
-        "/api/brightness",
-        [this](WebRequest& request, JsonVariant json) { handleBrightnessPost(request, json); },
-        RouteMatch::EXACT);
+    web.onJson("/api/face", handleFacePost, RouteMatch::EXACT);
+    web.on("/api/face/next", HttpMethod::POST, handleNextFace, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/face/prev", HttpMethod::POST, handlePreviousFace, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/brightness/next", HttpMethod::POST, handleNextBrightness, RouteMatch::WITH_SUBPATHS);
+    web.on(
+        "/api/brightness/prev", HttpMethod::POST, handlePreviousBrightness, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/brightness", HttpMethod::GET, handleBrightnessGet, RouteMatch::WITH_SUBPATHS);
+    web.onJson("/api/brightness", handleBrightnessPost, RouteMatch::EXACT);
 }
 
 // Whether the clock is connected, the internet is reachable, the setup network is open, and the state
 // of the data source.
-void ServerManager_::handleStatusGet(WebRequest& request) {
-    std::string status = std::string("{\"isConnected\": ") + boolText(WifiManager.isConnected);
-    status += std::string(", \"hasInternet\": ") + boolText(Wifi::hasInternet());
-    status += std::string(", \"isInAPMode\": ") + boolText(WifiManager.isInAPMode);
+static void handleStatusGet(WebRequest& request) {
+    string status = string("{\"isConnected\": ") + boolText(WifiManager.isConnected);
+    status += string(", \"hasInternet\": ") + boolText(Wifi::hasInternet());
+    status += string(", \"isInAPMode\": ") + boolText(WifiManager.isInAPMode);
     // Signal strength of the home network in dBm; 0 when the clock is not connected to one.
-    status += ", \"rssi\": " +
-              std::to_string(WifiManager.isConnected && !WifiManager.isInAPMode ? Wifi::rssi() : 0);
+    int rssi = 0;
+    if (WifiManager.isConnected && !WifiManager.isInAPMode) {
+        rssi = Wifi::rssi();
+    }
+    status += ", \"rssi\": " + to_string(rssi);
     status += ", \"bgSource\": \"" + toString(bgSourceManager.getCurrentSourceType());
     status += "\", \"bgSourceStatus\": \"" + bgSourceManager.getSourceStatus();
     // This runs in the web server task, so it reads the main loop's snapshot, not the list.
-    const GlucoseReading latest = bgSourceManager.getLatestReading();
-    status += "\", \"sgv\": " + std::to_string(latest.sgv);
-    status +=
-        std::string(", \"hasRecentData\": ") +
-        boolText(
-            !latest.isEmpty() &&
-            latest.getSecondsAgo() <= 60 * SettingsManager.settings.bg_data_too_old_threshold_minutes);
+    GlucoseReading latest = bgSourceManager.getLatestReading();
+    status += "\", \"sgv\": " + to_string(latest.sgv);
+    bool hasRecentData =
+        !latest.isEmpty() &&
+        latest.getSecondsAgo() <= 60 * SettingsManager.settings.bg_data_too_old_threshold_minutes;
+    status += string(", \"hasRecentData\": ") + boolText(hasRecentData);
     status += ", \"faceId\": \"" + bgDisplayManager.getCurrentFaceId();
     // Which kind of firmware runs, so the settings page offers the matching update.
 #ifdef DEBUG
@@ -397,30 +403,30 @@ void ServerManager_::handleStatusGet(WebRequest& request) {
 #else
     status += "\", \"debug\": false}";
 #endif
-    request.send(200, JSON, std::move(status));
+    request.send(200, JSON, status);
 }
 
 // Nearby WiFi networks for the settings page. A blocking scan would stall the web server for seconds,
 // so the first call starts a background scan and answers 202, and the page polls until the list arrives
 // with 200. Results are dropped once sent, so every scan starts fresh.
-void ServerManager_::handleWifiScanGet(WebRequest& request) {
-    if (!enforceAuthentication(request)) {
+static void handleWifiScanGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
-    std::vector<Wifi::Network> around;
-    const WifiManager_::ScanAnswer answer = WifiManager.scanForNetworks(around);
+    vector<Wifi::Network> around;
+    WifiManager_::ScanAnswer answer = WifiManager.scanForNetworks(around);
+    if (answer == WifiManager_::ScanAnswer::FAILED) {
+        request.send(503, JSON, "{\"status\": \"error\", \"error\": \"scan failed\"}");
+        return;
+    }
     if (answer != WifiManager_::ScanAnswer::DONE) {
-        const bool failed = answer == WifiManager_::ScanAnswer::FAILED;
-        request.send(
-            failed ? 503 : 202, JSON,
-            failed ? "{\"status\": \"error\", \"error\": \"scan failed\"}"
-                   : "{\"status\": \"scanning\"}");
+        request.send(202, JSON, "{\"status\": \"scanning\"}");
         return;
     }
 
     JsonDocument doc;
     JsonArray networks = doc.to<JsonArray>();
-    for (const Wifi::Network& found : around) {
+    for (Wifi::Network found : around) {
         if (found.ssid.empty()) {
             continue;  // hidden network
         }
@@ -429,75 +435,44 @@ void ServerManager_::handleWifiScanGet(WebRequest& request) {
         network["rssi"] = found.rssi;
         network["open"] = found.open;
     }
-    std::string body;
+    string body;
     serializeJson(doc, body);
-    request.send(200, JSON, std::move(body));
+    request.send(200, JSON, body);
 }
 
-void ServerManager_::addStatusRoutes() {
-    web->on(
-        "/api/status", HttpMethod::GET, [this](WebRequest& request) { handleStatusGet(request); },
-        RouteMatch::WITH_SUBPATHS);
-    web->on(
-        "/api/wifi/scan", HttpMethod::GET, [this](WebRequest& request) { handleWifiScanGet(request); },
-        RouteMatch::WITH_SUBPATHS);
 #ifdef DEBUG
-    // Download the in-memory debug log buffer (see LogBuffer). Requires
-    // authentication, same as /api/save, since logs may contain network
-    // details. Release builds keep no log, so the route answers 404 there.
-    // The buffer wraps and loses the boot lines, so the version heads every download.
-    web->on(
-        "/api/logs", HttpMethod::GET,
-        [this](WebRequest& request) {
-            if (enforceAuthentication(request)) {
-                request.send(200, "text/plain", LogBuffer::get("Nightscout clock " VERSION "\n"));
-            }
-        },
-        RouteMatch::WITH_SUBPATHS);
-#endif
+// The in-memory debug log (see LogBuffer). It needs a login, as /api/save does, since the log may
+// contain network details. The buffer wraps and loses the boot lines, so the version heads every
+// download.
+static void handleLogsGet(WebRequest& request) {
+    if (ServerManager.enforceAuthentication(request)) {
+        request.send(200, "text/plain", LogBuffer::get("Nightscout clock " VERSION "\n"));
+    }
 }
-
-void ServerManager_::setupWebServer() {
-#ifdef DEBUG_BG_SOURCE
-    DEBUG_PRINTLN("ServerManager::setupWebServer");
 #endif
-    web = WebServer::create(80);
 
-    web->addDefaultHeader("Access-Control-Allow-Origin", "*");
-    web->addDefaultHeader("Access-Control-Allow-Methods", "GET, POST, PUT");
-    web->addDefaultHeader("Access-Control-Allow-Headers", "Content-Type");
-
-    addAuthRoutes();
-    addSettingsRoutes();
-    addDisplayRoutes();
-    addStatusRoutes();
-    FirmwareUpdateManager.addRoutes(*web);
-    // Not at the first start, when the data source is set up later and App adds them.
-    bgSourceManager.addRoutes(*web);
-    addEmbeddedFileRoutes();
-
-    // Captive portal detection endpoints
-    const auto redirect = [](WebRequest& request) { request.redirect("/"); };
-    // Android: responds with HTTP 204 so the device opens the portal
-    web->on("/generate_204", HttpMethod::GET, redirect, RouteMatch::WITH_SUBPATHS);
-    // Windows: redirect NCSI probe to the settings page
-    web->on("/connecttest.txt", HttpMethod::GET, redirect, RouteMatch::WITH_SUBPATHS);
-
-    web->onNotFound(
-        [](WebRequest& request) { request.send(request.method() == HttpMethod::OPTIONS ? 200 : 404); });
-
-    web->begin();
+static void addStatusRoutes(WebServer& web) {
+    web.on("/api/status", HttpMethod::GET, handleStatusGet, RouteMatch::WITH_SUBPATHS);
+    web.on("/api/wifi/scan", HttpMethod::GET, handleWifiScanGet, RouteMatch::WITH_SUBPATHS);
+#ifdef DEBUG
+    // Release builds keep no log, so the route answers 404 there.
+    web.on("/api/logs", HttpMethod::GET, handleLogsGet, RouteMatch::WITH_SUBPATHS);
+#endif
 }
 
 // Answers with a file built into the firmware. The ETag is the file's CRC, so a browser checks each
 // time (no-cache) but downloads the file again only after a firmware update changed it.
 static void addEmbeddedFileRoute(
     WebServer& web, const char* path, EmbeddedFile file, const char* contentType, bool gzipped) {
-    char etag[16];
-    snprintf(etag, sizeof(etag), "\"%lx\"", static_cast<unsigned long>(crc32(0, file.data, file.size)));
+    char etagText[16];
+    snprintf(
+        etagText, sizeof(etagText), "\"%lx\"",
+        static_cast<unsigned long>(crc32(0, file.data, file.size)));
+    string etag = etagText;
+    // Each route keeps its own file, so this handler is a lambda that holds it.
     web.on(
         path, HttpMethod::GET,
-        [file, contentType, gzipped, etag = std::string(etag)](WebRequest& request) {
+        [file, contentType, gzipped, etag](WebRequest& request) {
             WebResponse response;
             if (request.header("If-None-Match") == etag) {
                 response.status = 304;
@@ -510,36 +485,75 @@ static void addEmbeddedFileRoute(
             }
             response.addHeader("Cache-Control", "no-cache");
             response.addHeader("ETag", etag);
-            request.send(std::move(response));
+            request.send(response);
         },
         RouteMatch::EXACT);
 }
 
-void ServerManager_::addEmbeddedFileRoutes() {
-    const EmbeddedFile page = EmbeddedFiles::settingsPage();
-    addEmbeddedFileRoute(*web, "/", page, "text/html", true);
-    addEmbeddedFileRoute(*web, "/index.html", page, "text/html", true);
+static void handleVersionGet(WebRequest& request) {
+    WebResponse response;
+    response.contentType = "text/plain";
+    response.body = VERSION;
+    response.addHeader("Cache-Control", "no-store");
+    request.send(response);
+}
+
+static void addEmbeddedFileRoutes(WebServer& web) {
+    EmbeddedFile page = EmbeddedFiles::settingsPage();
+    addEmbeddedFileRoute(web, "/", page, "text/html", true);
+    addEmbeddedFileRoute(web, "/index.html", page, "text/html", true);
     addEmbeddedFileRoute(
-        *web, "/clockemu.js", EmbeddedFiles::clockPreview(), "application/javascript", true);
-    addEmbeddedFileRoute(*web, "/favicon.ico", EmbeddedFiles::icon(), "image/x-icon", true);
-    addEmbeddedFileRoute(*web, "/tzdata.json", EmbeddedFiles::timezones(), JSON, true);
+        web, "/clockemu.js", EmbeddedFiles::clockPreview(), "application/javascript", true);
+    addEmbeddedFileRoute(web, "/favicon.ico", EmbeddedFiles::icon(), "image/x-icon", true);
+    addEmbeddedFileRoute(web, "/tzdata.json", EmbeddedFiles::timezones(), JSON, true);
     // iOS opens the setup page from this captive portal check.
     addEmbeddedFileRoute(
-        *web, "/hotspot-detect.html", EmbeddedFiles::captivePortalPage(), "text/html", false);
-    web->on(
-        "/version.txt", HttpMethod::GET,
-        [](WebRequest& request) {
-            WebResponse response;
-            response.contentType = "text/plain";
-            response.body = VERSION;
-            response.addHeader("Cache-Control", "no-store");
-            request.send(std::move(response));
-        },
-        RouteMatch::EXACT);
+        web, "/hotspot-detect.html", EmbeddedFiles::captivePortalPage(), "text/html", false);
+    web.on("/version.txt", HttpMethod::GET, handleVersionGet, RouteMatch::EXACT);
+}
+
+// For the captive portal checks of phones and computers.
+static void redirectToSettings(WebRequest& request) { request.redirect("/"); }
+
+static void handleNotFound(WebRequest& request) {
+    if (request.method() == HttpMethod::OPTIONS) {
+        request.send(200);
+    } else {
+        request.send(404);
+    }
+}
+
+void ServerManager_::setupWebServer() {
+#ifdef DEBUG_BG_SOURCE
+    DEBUG_PRINTLN("ServerManager::setupWebServer");
+#endif
+    web = WebServer::create(80);
+
+    web->addDefaultHeader("Access-Control-Allow-Origin", "*");
+    web->addDefaultHeader("Access-Control-Allow-Methods", "GET, POST, PUT");
+    web->addDefaultHeader("Access-Control-Allow-Headers", "Content-Type");
+
+    addAuthRoutes(*web);
+    addSettingsRoutes(*web);
+    addDisplayRoutes(*web);
+    addStatusRoutes(*web);
+    FirmwareUpdateManager.addRoutes(*web);
+    // Not at the first start, when the data source is set up later and App adds them.
+    bgSourceManager.addRoutes(*web);
+    addEmbeddedFileRoutes(*web);
+
+    // Android: responds with HTTP 204 so the device opens the portal
+    web->on("/generate_204", HttpMethod::GET, redirectToSettings, RouteMatch::WITH_SUBPATHS);
+    // Windows: redirect NCSI probe to the settings page
+    web->on("/connecttest.txt", HttpMethod::GET, redirectToSettings, RouteMatch::WITH_SUBPATHS);
+
+    web->onNotFound(handleNotFound);
+
+    web->begin();
 }
 
 bool ServerManager_::waitForTime(tm& timeinfo) {
-    const uint32_t start = System::millis();
+    uint32_t start = System::millis();
     while (!tryGetTimezonedTime(timeinfo)) {
         if (System::millis() - start > TIME_WAIT_MS) {
             return false;

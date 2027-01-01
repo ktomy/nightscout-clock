@@ -5,13 +5,14 @@
 
 #include <new>
 
+#include "utilities/Common.h"
 #include "utilities/Url.h"
 
 namespace {
 // Collects what HTTPClient writes. It stops taking more when memory runs out, which ends the transfer.
 class StringSink : public Stream {
 public:
-    explicit StringSink(std::string& target) : target(target) {}
+    explicit StringSink(string& target) : target(target) {}
     size_t write(uint8_t byte) override { return write(&byte, 1); }
     size_t write(const uint8_t* data, size_t size) override {
         try {
@@ -26,7 +27,7 @@ public:
     int peek() override { return -1; }
 
 private:
-    std::string& target;
+    string& target;
 };
 
 class Esp32HttpClient : public HttpClient, private ByteStream {
@@ -42,7 +43,7 @@ public:
         secure.Stream::setTimeout(5000);
     }
 
-    bool begin(const std::string& address) override {
+    bool begin(string address) override {
         http.end();
         Url url;
         if (!Url::parse(address, url)) {
@@ -50,7 +51,7 @@ public:
         }
         Url server = url;
         server.target.clear();
-        const std::string origin = server.toString();
+        string origin = server.toString();
         // HTTPClient would reuse a connection to another port, or of the other kind.
         if (origin != currentOrigin) {
             close();
@@ -61,9 +62,7 @@ public:
         return http.begin(*connection, url.toString().c_str());
     }
 
-    void addHeader(const std::string& name, const std::string& value) override {
-        http.addHeader(name.c_str(), value.c_str());
-    }
+    void addHeader(string name, string value) override { http.addHeader(name.c_str(), value.c_str()); }
     void collectHeader(const char* name) override { http.collectHeaders(&name, 1); }
     void followRedirects() override { http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS); }
 
@@ -79,14 +78,14 @@ public:
     }
 
     int get() override { return http.GET(); }
-    int post(const std::string& body) override {
+    int post(const string& body) override {
         return http.POST(reinterpret_cast<uint8_t*>(const_cast<char*>(body.data())), body.size());
     }
 
-    std::string header(const char* name) override { return http.header(name).c_str(); }
+    string header(const char* name) override { return http.header(name).c_str(); }
     int size() override { return http.getSize(); }
-    std::string body() override {
-        std::string text;
+    string body() override {
+        string text;
         if (http.getSize() > 0) {
             try {
                 text.reserve(http.getSize());
@@ -117,7 +116,7 @@ private:
     WiFiClientSecure secure;
     WiFiClient plain;
     WiFiClient* connection = nullptr;
-    std::string currentOrigin;
+    string currentOrigin;
     bool reuse = true;
     bool http10 = false;
     // Last, so it goes first: its destructor stops the connection it kept.

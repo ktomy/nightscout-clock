@@ -3,7 +3,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
+
+#include "utilities/Common.h"
 
 // A TLS connection needs one block of about 17 KB for each of its two record buffers, plus several
 // KB more during the handshake. When the heap is too fragmented for those blocks, every handshake
@@ -26,7 +27,7 @@ public:
 #ifdef DEBUG_MEMORY
     // The bytes mbedTLS holds now, the most it held since the previous call, and the number of
     // failed allocations, for the memory debug lines.
-    static std::string stats();
+    static string stats();
     // The bytes mbedTLS holds now.
     static size_t bytesNow();
 #endif

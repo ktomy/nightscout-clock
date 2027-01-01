@@ -9,6 +9,7 @@
 #include <random>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 #include "platform/ConfigStore.h"
 #include "platform/Console.h"
@@ -26,6 +27,7 @@ std::string consoleOutput;
 std::deque<uint8_t> consoleInput;
 Panel panel;
 bool buttonDown[3] = {};
+int knobSteps = 0;
 SensorValues sensors;
 SpeakerState speaker;
 Storage storage;
@@ -107,15 +109,15 @@ int Console::read() {
 }
 
 void LedPanel::setup() {}
-void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
-    std::copy(std::begin(frame), std::end(frame), panel.frame);
+void LedPanel::show(const Rgb frame[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
+    std::copy(frame, frame + MATRIX_WIDTH * MATRIX_HEIGHT, panel.frame);
     panel.brightness = brightness;
     panel.shows++;
     advance(panel.showMs);
 }
 
 int Panel::litPixels() const {
-    return static_cast<int>(std::count_if(std::begin(frame), std::end(frame), [](const Rgb& pixel) {
+    return static_cast<int>(std::count_if(std::begin(frame), std::end(frame), [](Rgb pixel) {
         return pixel.r != 0 || pixel.g != 0 || pixel.b != 0;
     }));
 }
@@ -123,7 +125,7 @@ int Panel::litPixels() const {
 // Each byte reaches the LEDs scaled by the brightness, as FastLED does it on the clock.
 std::vector<uint8_t> Panel::light() const {
     std::vector<uint8_t> bytes;
-    for (const Rgb& pixel : frame) {
+    for (Rgb pixel : frame) {
         for (const uint8_t value : {pixel.r, pixel.g, pixel.b}) {
             bytes.push_back(brightness == 0 ? 0 : static_cast<uint8_t>((value * (1 + brightness)) >> 8));
         }
@@ -148,6 +150,7 @@ std::string Panel::toText() const {
 
 void Buttons::setup() {}
 bool Buttons::isDown(Button button) { return buttonDown[static_cast<int>(button)]; }
+int Buttons::takeKnobSteps() { return std::exchange(knobSteps, 0); }
 
 void Sensors::setup() {}
 bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
@@ -158,8 +161,9 @@ bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
     raw = static_cast<uint16_t>(475 + sensors.batteryPercent * 19 / 10);
     return true;
 }
+bool Sensors::hasLightSensor() { return sensors.hasLight; }
 bool Sensors::readLight(uint16_t& raw) {
-    if (!sensors.works) {
+    if (!sensors.works || !sensors.hasLight) {
         return false;
     }
     raw = sensors.light;
@@ -195,7 +199,7 @@ bool ConfigStore::write(const std::string& json) {
     return true;
 }
 std::string ConfigStore::readSecret(const char* key) { return storage.secrets[key]; }
-bool ConfigStore::writeSecret(const char* key, const std::string& value) {
+bool ConfigStore::writeSecret(const char* key, std::string value) {
     storage.secrets[key] = value;
     return true;
 }
@@ -228,14 +232,13 @@ EmbeddedFile EmbeddedFiles::timezones() { return fileOf("the time zones"); }
 EmbeddedFile EmbeddedFiles::captivePortalPage() { return fileOf("the captive portal page"); }
 
 FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() { return slots.other; }
-void FirmwareSlots::readOther(const std::function<bool(const uint8_t* data, size_t size)>& take) {
-    constexpr size_t PIECE = 4096;
-    for (size_t i = 0; i < slots.otherImage.size(); i += PIECE) {
-        const size_t size = std::min(PIECE, slots.otherImage.size() - i);
-        if (!take(reinterpret_cast<const uint8_t*>(slots.otherImage.data()) + i, size)) {
-            return;
-        }
+size_t FirmwareSlots::readOther(size_t offset, uint8_t* buffer, size_t size) {
+    if (offset >= slots.otherImage.size()) {
+        return 0;
     }
+    size = std::min(size, slots.otherImage.size() - offset);
+    memcpy(buffer, slots.otherImage.data() + offset, size);
+    return size;
 }
 bool FirmwareSlots::beginUpdate(size_t size) {
     if (slots.beginFails || size > slots.size) {
@@ -277,5 +280,5 @@ bool FirmwareSlots::confirmRunning() {
     slots.confirmations++;
     return true;
 }
-void FirmwareSlots::beforeRestart(void (*callback)()) { beforeRestartCallback = callback; }
+void FirmwareSlots::beforeRestart(void callback()) { beforeRestartCallback = callback; }
 void FirmwareSlots::restartAfter(uint32_t ms) { slots.restartAt = hostClock.ms + ms; }

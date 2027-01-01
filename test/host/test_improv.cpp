@@ -10,9 +10,7 @@
 using namespace Firmware;
 
 namespace {
-std::string field(const std::string& text) {
-    return std::string(1, static_cast<char>(text.size())) + text;
-}
+std::string field(std::string text) { return std::string(1, static_cast<char>(text.size())) + text; }
 
 // Sends a command to the clock, and returns the packets it answers with, each as type and data.
 std::vector<std::string> command(improv::Command command, const std::string& data, uint32_t ms = 1000) {
@@ -24,7 +22,7 @@ std::vector<std::string> command(improv::Command command, const std::string& dat
     const size_t start = Host::consoleOutput.size();
     run(ms);
     std::vector<std::string> packets;
-    const std::string& output = Host::consoleOutput;
+    std::string output = Host::consoleOutput;
     for (size_t at = output.find("\nIMPROV", start); at != std::string::npos;
          at = output.find("\nIMPROV", at + 1)) {
         packets.push_back(
@@ -34,7 +32,7 @@ std::vector<std::string> command(improv::Command command, const std::string& dat
 }
 
 std::string state(improv::State state) { return {improv::TYPE_CURRENT_STATE, static_cast<char>(state)}; }
-std::string answer(improv::Command command, const std::string& fields) {
+std::string answer(improv::Command command, std::string fields) {
     return std::string{improv::TYPE_RPC_RESPONSE, static_cast<char>(command)} + field(fields);
 }
 }  // namespace

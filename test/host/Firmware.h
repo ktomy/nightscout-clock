@@ -12,9 +12,9 @@
 namespace Firmware {
 // Saves `settings`, a JSON object laid over a clock that is set up for the WiFi network "home", and
 // starts the clock there.
-void start(const std::string& settings);
+void start(std::string settings);
 // The same without starting.
-void save(const std::string& settings);
+void save(std::string settings);
 // Runs the main loop for this long, with a pass every `stepMs`.
 void run(uint32_t ms, uint32_t stepMs = 50);
 // Runs the main loop until the condition holds, at most `ms`; false if it never did.

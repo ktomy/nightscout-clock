@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "fonts/ClockFont.h"
+#include "utilities/Common.h"
 
 // The size of the display, in pixels. A build for another one sets both, and has its own faces
 // (faces/FaceSet.h).
@@ -25,20 +26,31 @@ public:
     using Frame = Rgb[MATRIX_WIDTH * MATRIX_HEIGHT];
 
     // Row by row from the top left.
-    const Frame& pixels() const { return frame; }
+    const Frame& pixels() { return frame; }
     void clear();
     void drawPixel(int x, int y, uint16_t color);
+    // Lays the color over what is there, for a part of the pixel from 0 to 15.
+    void blendPixel(int x, int y, uint16_t color, int coverage);
     void fillRect(int x, int y, int width, int height, uint16_t color);
     // One bit per pixel, each row starting with a new byte; zeros are left out.
     void drawBitmap(int x, int y, const uint8_t bitmap[], int width, int height, uint16_t color);
 
     void setFont(const ClockFont& newFont) { font = &newFont; }
-    const ClockFont& getFont() const { return *font; }
-    void setTextColor(uint16_t color) { textColor = color; }
+    const ClockFont& getFont() { return *font; }
+    void setTextColor(uint16_t color) {
+        textColor = color;
+        columnColors.clear();
+    }
+    // A color for each column of the display, from the left, until the next setTextColor().
+    void setTextColors(vector<uint16_t> colorOfColumn) { columnColors = colorOfColumn; }
     // Where the next character starts: x is its left side, and y the line the letters stand on.
     void setCursor(int x, int y);
     void print(char character);
     void print(const char* text);
+
+    // Without them, a pixel that a shape covers in part is lit or dark: at a low brightness the LEDs
+    // cannot show half of it.
+    void setSoftEdges(bool soft) { softEdges = soft; }
 
     // What the LEDs can show in red mode: each pixel red, at the level of its brightest channel.
     void turnRed();
@@ -47,6 +59,8 @@ private:
     Frame frame = {};
     const ClockFont* font = nullptr;
     uint16_t textColor = 0xFFFF;
+    vector<uint16_t> columnColors;
+    bool softEdges = true;
     int16_t cursorX = 0;
     int16_t cursorY = 0;
 };

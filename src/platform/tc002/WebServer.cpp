@@ -1,0 +1,438 @@
+#include "platform/WebServer.h"
+
+#include <netinet/in.h>
+#include <strings.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <thread>
+
+#include "globals.h"
+#include "platform/tc002/Multipart.h"
+#include "platform/tc002/Socket.h"
+#include "utilities/Common.h"
+
+namespace {
+static const int TIMEOUT_MS = 10000;
+static const int MAX_CONNECTIONS = 24;
+static const size_t MAX_HEAD = 16 * 1024;
+static const size_t MAX_JSON = 16 * 1024;
+
+using Headers = vector<std::pair<string, string>>;
+
+const char* reasonOf(int status) {
+    switch (status) {
+        case 200:
+            return "OK";
+        case 202:
+            return "Accepted";
+        case 204:
+            return "No Content";
+        case 302:
+            return "Found";
+        case 304:
+            return "Not Modified";
+        case 400:
+            return "Bad Request";
+        case 401:
+            return "Unauthorized";
+        case 403:
+            return "Forbidden";
+        case 404:
+            return "Not Found";
+        case 409:
+            return "Conflict";
+        case 413:
+            return "Payload Too Large";
+        case 500:
+            return "Internal Server Error";
+        default:
+            return "Status";
+    }
+}
+
+HttpMethod methodOf(string name) {
+    return name == "GET"       ? HttpMethod::GET
+           : name == "POST"    ? HttpMethod::POST
+           : name == "DELETE"  ? HttpMethod::DELETE
+           : name == "OPTIONS" ? HttpMethod::OPTIONS
+                               : HttpMethod::OTHER;
+}
+
+string decode(string text) {
+    string decoded;
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == '%' && i + 2 < text.size() && isxdigit(text[i + 1]) && isxdigit(text[i + 2])) {
+            decoded += static_cast<char>(strtol(text.substr(i + 1, 2).c_str(), nullptr, 16));
+            i += 2;
+        } else {
+            decoded += text[i] == '+' ? ' ' : text[i];
+        }
+    }
+    return decoded;
+}
+
+// One connection, which takes one request.
+class Request : public WebRequest {
+public:
+    Request(int connection, const Headers& defaultHeaders)
+        : connection(connection), defaultHeaders(defaultHeaders) {}
+    ~Request() override { close(connection); }
+
+    // Reads the request up to its body.
+    bool readHead() {
+        size_t end;
+        while ((end = received.find("\r\n\r\n")) == string::npos) {
+            if (received.size() > MAX_HEAD || !receiveMore()) {
+                return false;
+            }
+        }
+        string head = received.substr(0, end + 2);
+        received.erase(0, end + 4);
+
+        size_t lineEnd = head.find("\r\n");
+        string first = head.substr(0, lineEnd);
+        size_t space = first.find(' ');
+        size_t secondSpace = first.find(' ', space + 1);
+        if (space == string::npos || secondSpace == string::npos) {
+            return false;
+        }
+        methodName = first.substr(0, space);
+        string target = first.substr(space + 1, secondSpace - space - 1);
+        size_t mark = target.find('?');
+        path = decode(target.substr(0, mark));
+        query = mark != string::npos ? target.substr(mark + 1) : "";
+        for (size_t at = lineEnd + 2; at < head.size(); at = lineEnd + 2) {
+            lineEnd = head.find("\r\n", at);
+            string line = head.substr(at, lineEnd - at);
+            size_t colon = line.find(':');
+            if (colon != string::npos) {
+                size_t value = line.find_first_not_of(" \t", colon + 1);
+                headers.emplace_back(
+                    line.substr(0, colon), value != string::npos ? line.substr(value) : "");
+            }
+        }
+        bodyLeft = strtoul(header("Content-Length").c_str(), nullptr, 10);
+        if (strcasecmp(header("Expect").c_str(), "100-continue") == 0) {
+            string go = "HTTP/1.1 100 Continue\r\n\r\n";
+            Socket::sendAll(connection, go.data(), go.size(), TIMEOUT_MS);
+        }
+        return true;
+    }
+    size_t bodySize() { return bodyLeft; }
+
+    // The next bytes of the body; none at its end, or when the connection breaks.
+    string readBody() {
+        if (bodyLeft == 0 || (received.empty() && !receiveMore())) {
+            return "";
+        }
+        string piece = received.substr(0, bodyLeft);
+        received.erase(0, piece.size());
+        bodyLeft -= piece.size();
+        return piece;
+    }
+
+    string name() { return methodName; }
+    string pathOnly() { return path; }
+    bool isAnswered() { return answered; }
+
+    HttpMethod method() override { return methodOf(methodName); }
+    string header(const char* wanted) override {
+        for (auto header : headers) {
+            if (strcasecmp(header.first.c_str(), wanted) == 0) {
+                return header.second;
+            }
+        }
+        return "";
+    }
+    string parameter(const char* wanted) override {
+        for (size_t at = 0; at < query.size();) {
+            size_t end = min(query.find('&', at), query.size());
+            string pair = query.substr(at, end - at);
+            size_t equals = min(pair.find('='), pair.size());
+            if (decode(pair.substr(0, equals)) == wanted) {
+                return equals < pair.size() ? decode(pair.substr(equals + 1)) : "";
+            }
+            at = end + 1;
+        }
+        return "";
+    }
+    const void* id() override { return this; }
+
+    using WebRequest::send;
+    // Only keeps the answer, which goes out when the handler has returned, so that a slow connection
+    // does not hold up the others.
+    void send(WebResponse newResponse) override {
+        response = newResponse;
+        answered = true;
+    }
+    void sendAnswer() {
+        bool isFile = response.file.data != nullptr;
+        const char* data =
+            isFile ? reinterpret_cast<const char*>(response.file.data) : response.body.data();
+        size_t size = isFile ? response.file.size : response.body.size();
+        string head =
+            "HTTP/1.1 " + to_string(response.status) + " " + reasonOf(response.status) + "\r\n";
+        if (!response.contentType.empty()) {
+            head += "Content-Type: " + response.contentType + "\r\n";
+        }
+        if (response.status != 204 && response.status != 304) {
+            head += "Content-Length: " + to_string(size) + "\r\n";
+        }
+        for (const Headers* all : {&defaultHeaders, static_cast<const Headers*>(&response.headers)}) {
+            for (auto header : *all) {
+                head += header.first + ": " + header.second + "\r\n";
+            }
+        }
+        head += "Connection: close\r\n\r\n";
+        if (Socket::sendAll(connection, head.data(), head.size(), TIMEOUT_MS) && methodName != "HEAD") {
+            Socket::sendAll(connection, data, size, TIMEOUT_MS);
+        }
+        // Waits for the other side to have it all: closing at once, with unread bytes left, can make the
+        // system throw the answer away.
+        shutdown(connection, SHUT_WR);
+        char rest[1024];
+        for (int i = 0; i < 64 && Socket::receive(connection, rest, sizeof(rest), 1000) > 0; i++) {
+        }
+    }
+
+private:
+    bool receiveMore() {
+        char piece[8192];
+        size_t size = Socket::receive(connection, piece, sizeof(piece), TIMEOUT_MS);
+        received.append(piece, size);
+        return size > 0;
+    }
+
+    int connection;
+    const Headers& defaultHeaders;
+    string received;
+    string methodName;
+    string path;
+    string query;
+    Headers headers;
+    size_t bodyLeft = 0;
+    WebResponse response;
+    bool answered = false;
+};
+
+class LinuxWebServer : public WebServer {
+public:
+    explicit LinuxWebServer(uint16_t port) : port(port) {}
+    ~LinuxWebServer() override { end(); }
+
+    void on(const char* path, HttpMethod method, Handler handler, RouteMatch match) override {
+        Route route(path, match);
+        route.method = method;
+        route.handler = handler;
+        add(route);
+    }
+    void onJson(const char* path, JsonHandler handler, RouteMatch match) override {
+        Route route(path, match);
+        route.jsonHandler = handler;
+        add(route);
+    }
+    void onUpload(const char* path, UploadHandler upload, Handler done) override {
+        Route route(path, RouteMatch::EXACT);
+        route.method = HttpMethod::POST;
+        route.handler = done;
+        route.uploadHandler = upload;
+        add(route);
+    }
+    void onNotFound(Handler handler) override {
+        std::lock_guard<std::mutex> lock(mutex);
+        notFound = handler;
+    }
+    void addDefaultHeader(const char* name, const char* value) override {
+        std::lock_guard<std::mutex> lock(mutex);
+        defaultHeaders.emplace_back(name, value);
+    }
+
+    void begin() override {
+        listener = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+        int yes = 1;
+        setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+        sockaddr_in address = {};
+        address.sin_family = AF_INET;
+        address.sin_port = htons(port);
+        if (bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 ||
+            listen(listener, 16) != 0) {
+            DEBUG_PRINTF("The web server cannot use port %u: %s", port, strerror(errno));
+            close(listener);
+            listener = -1;
+            return;
+        }
+        running = true;
+        accepting = std::thread([this] { acceptConnections(); });
+    }
+    void end() override {
+        running = false;
+        if (accepting.joinable()) {
+            accepting.join();
+        }
+        while (connections > 0) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (listener >= 0) {
+            close(listener);
+        }
+        listener = -1;
+    }
+
+private:
+    struct Route {
+        string path;
+        RouteMatch match;
+        HttpMethod method = HttpMethod::GET;
+        Handler handler;
+        JsonHandler jsonHandler;
+        UploadHandler uploadHandler;
+
+        Route(const char* path, RouteMatch match) : path(path), match(match) {}
+
+        bool takes(Request& request) {
+            string wanted = request.pathOnly();
+            bool below = match == RouteMatch::WITH_SUBPATHS &&
+                         wanted.compare(0, path.size() + 1, path + "/") == 0;
+            if (wanted != path && !below) {
+                return false;
+            }
+            if (!jsonHandler) {
+                return request.method() == method ||
+                       (method == HttpMethod::GET && request.name() == "HEAD");
+            }
+            bool hasBody =
+                request.name() == "POST" || request.name() == "PUT" || request.name() == "PATCH";
+            return request.method() == HttpMethod::GET ||
+                   (hasBody &&
+                    strncasecmp(request.header("Content-Type").c_str(), "application/json", 16) == 0);
+        }
+    };
+
+    void add(Route route) {
+        std::lock_guard<std::mutex> lock(mutex);
+        routes.push_back(route);
+    }
+
+    void acceptConnections() {
+        while (running) {
+            if (connections >= MAX_CONNECTIONS || !Socket::waitToRead(listener, 200)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(connections > 0 ? 1 : 0));
+                continue;
+            }
+            int connection = accept4(listener, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+            if (connection < 0) {
+                continue;
+            }
+            connections++;
+            std::thread([this, connection] {
+                handle(connection);
+                connections--;
+            }).detach();
+        }
+    }
+
+    // The route stays where it is, since routes are only added, at the end of a list.
+    Route* routeFor(Request& request) {
+        std::lock_guard<std::mutex> lock(mutex);
+        for (Route& route : routes) {
+            if (route.takes(request)) {
+                return &route;
+            }
+        }
+        return nullptr;
+    }
+
+    void handle(int connection) {
+        Headers shared;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            shared = defaultHeaders;
+        }
+        Request request(connection, shared);
+        if (!request.readHead()) {
+            return;
+        }
+        Route* route = routeFor(request);
+        if (route == nullptr) {
+            std::lock_guard<std::mutex> lock(handlerMutex);
+            if (notFound) {
+                notFound(request);
+            } else {
+                request.send(404);
+            }
+        } else if (route->uploadHandler) {
+            receiveUpload(*route, request);
+        } else if (route->jsonHandler) {
+            receiveJson(*route, request);
+        } else {
+            std::lock_guard<std::mutex> lock(handlerMutex);
+            route->handler(request);
+        }
+        if (!request.isAnswered()) {
+            request.send(500);
+        }
+        request.sendAnswer();
+    }
+
+    void receiveJson(Route& route, Request& request) {
+        JsonDocument doc;
+        if (request.method() != HttpMethod::GET) {
+            if (request.bodySize() > MAX_JSON) {
+                request.send(413);
+                return;
+            }
+            string body;
+            string piece;
+            while (!(piece = request.readBody()).empty()) {
+                body += piece;
+            }
+            if (deserializeJson(doc, body) != DeserializationError::Ok) {
+                request.send(400);
+                return;
+            }
+        }
+        std::lock_guard<std::mutex> lock(handlerMutex);
+        route.jsonHandler(request, doc.as<JsonVariant>());
+    }
+
+    void receiveUpload(Route& route, Request& request) {
+        Multipart parts(request.header("Content-Type"));
+        size_t index = 0;
+        string piece;
+        while (!(piece = request.readBody()).empty()) {
+            for (Multipart::FilePiece file : parts.add(piece)) {
+                std::lock_guard<std::mutex> lock(handlerMutex);
+                route.uploadHandler(
+                    request, index, reinterpret_cast<const uint8_t*>(file.data.data()), file.data.size(),
+                    file.final);
+                index += file.data.size();
+            }
+        }
+        std::lock_guard<std::mutex> lock(handlerMutex);
+        route.handler(request);
+    }
+
+    uint16_t port;
+    std::mutex mutex;  // Guards the routes and default headers.
+    list<Route> routes;
+    Headers defaultHeaders;
+    Handler notFound;
+    // Handlers run one at a time, as they expect.
+    std::mutex handlerMutex;
+
+    int listener = -1;
+    std::atomic<bool> running{false};
+    std::atomic<int> connections{0};
+    std::thread accepting;
+};
+}  // namespace
+
+std::unique_ptr<WebServer> WebServer::create(uint16_t port) {
+    return std::unique_ptr<WebServer>(new LinuxWebServer(port));
+}

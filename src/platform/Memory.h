@@ -2,7 +2,8 @@
 #define PLATFORM_MEMORY_H
 
 #include <cstddef>
-#include <string>
+
+#include "utilities/Common.h"
 
 // What small devices have to watch: free memory, and whether encrypted connections still get theirs.
 // Platforms with plenty of it answer with nothing.
@@ -11,7 +12,7 @@ namespace Memory {
 void restartIfExhausted();
 // For the debug log: the memory, the stack and the WiFi signal in one line. Empty when there is
 // nothing to tell.
-std::string report();
+string report();
 // The memory free now and the least there has been since the start, in bytes; 0 when not known.
 size_t freeNow();
 size_t lowestFree();

@@ -46,7 +46,7 @@ static void testMgdlLimitsStartTheirBand() {
 // Every reading the clock shows as the same mmol/L value is in the same band.
 static void testSameShownValueSameBand() {
     for (int highTenths = 41; highTenths <= 299; highTenths++) {
-        const GlucoseBands bands = mmolBands(3.0, 3.9, highTenths / 10.0, 30.0);
+        GlucoseBands bands = mmolBands(3.0, 3.9, highTenths / 10.0, 30.0);
         int previous = -1;
         BG_LEVEL previousLevel = BG_LEVEL::INVALID;
         for (int sgv = 36; sgv <= 401; sgv++) {
@@ -65,8 +65,8 @@ static void testSameShownValueSameBand() {
 // allows.
 static void testMmolLimitsStartTheirBand() {
     for (int tenths = 21; tenths <= 298; tenths++) {
-        const GlucoseBands high = mmolBands(1.0, 2.0, tenths / 10.0, 29.9);
-        const GlucoseBands low = mmolBands(2.0, tenths / 10.0, 29.8, 29.9);
+        GlucoseBands high = mmolBands(1.0, 2.0, tenths / 10.0, 29.9);
+        GlucoseBands low = mmolBands(2.0, tenths / 10.0, 29.8, 29.9);
         for (int sgv = 36; sgv <= 401; sgv++) {
             const int shown = toDisplayTenths(sgv, true);
             if (shown >= tenths && shown < 299) {
@@ -85,13 +85,13 @@ static void testMmolLimitsStartTheirBand() {
 
 // The settings from the bug report: high from 10.0 showed 10.0 green for 180 mg/dL and yellow for 181.
 static void testReportedSettings() {
-    const GlucoseBands bands = mmolBands(3.0, 3.9, 10.0, 13.9);
+    GlucoseBands bands = mmolBands(3.0, 3.9, 10.0, 13.9);
     assert(toDisplayTenths(180, true) == 100 && toDisplayTenths(181, true) == 100);
     assert(bands.level(179) == BG_LEVEL::NORMAL);
     assert(bands.level(180) == BG_LEVEL::WARNING_HIGH);
     assert(bands.level(181) == BG_LEVEL::WARNING_HIGH);
 
-    const GlucoseBands from101 = mmolBands(3.0, 3.9, 10.1, 13.9);
+    GlucoseBands from101 = mmolBands(3.0, 3.9, 10.1, 13.9);
     assert(from101.level(181) == BG_LEVEL::NORMAL);
     assert(from101.level(182) == BG_LEVEL::WARNING_HIGH);
 

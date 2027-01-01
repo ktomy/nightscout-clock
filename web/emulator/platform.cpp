@@ -50,20 +50,24 @@ void System::restart() { abort(); }
 
 void LedPanel::setup() {}
 // Each byte reaches the LEDs scaled by the brightness, as FastLED does it on the clock.
-void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
-    const auto scale = [brightness](uint8_t value) -> uint8_t {
-        return brightness == 0 ? 0 : (value * (1 + brightness)) >> 8;
-    };
-    uint8_t* out = shown;
-    for (const Rgb& pixel : frame) {
-        *out++ = scale(pixel.r);
-        *out++ = scale(pixel.g);
-        *out++ = scale(pixel.b);
+static uint8_t scale(uint8_t value, uint8_t brightness) {
+    if (brightness == 0) {
+        return 0;
+    }
+    return (value * (1 + brightness)) >> 8;
+}
+
+void LedPanel::show(const Rgb frame[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
+    for (int i = 0; i < MATRIX_WIDTH * MATRIX_HEIGHT; i++) {
+        shown[3 * i] = scale(frame[i].r, brightness);
+        shown[3 * i + 1] = scale(frame[i].g, brightness);
+        shown[3 * i + 2] = scale(frame[i].b, brightness);
     }
 }
 
 void Buttons::setup() {}
 bool Buttons::isDown(Button button) { return buttonDown[static_cast<int>(button)]; }
+int Buttons::takeKnobSteps() { return 0; }
 
 void Sensors::setup() {}
 // A charged clock, so the battery face does not show an empty one.
@@ -72,6 +76,8 @@ bool Sensors::readBattery(uint8_t& percent, uint16_t& raw) {
     raw = 646;
     return true;
 }
+// The TC002, the clock with the larger display, has none.
+bool Sensors::hasLightSensor() { return MATRIX_HEIGHT == 8; }
 bool Sensors::readLight(uint16_t& raw) {
     raw = static_cast<uint16_t>(std::lround(lightFraction * 1023));
     return true;

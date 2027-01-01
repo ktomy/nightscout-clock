@@ -45,3 +45,13 @@ jobs:
 
       - name: Build PlatformIO Project
         run: pio run --environment ulanzi
+
+      # The compiler and Mbed TLS, which scripts/tc002/build.sh downloads.
+      - uses: actions/cache@v6
+        with:
+          path: .pio/tc002
+          key: ${{ runner.os }}-tc002-${{ hashFiles('scripts/tc002/build.sh') }}
+      - name: Build for the Ulanzi TC002
+        run: |
+          sudo apt-get install --yes --no-install-recommends squashfs-tools
+          scripts/tc002/build.sh --release

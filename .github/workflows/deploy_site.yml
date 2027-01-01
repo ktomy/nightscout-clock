@@ -60,10 +60,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          gh release download "$TAG" --dir release --pattern 'nightscout-clock-*.zip'
+          gh release download "$TAG" --dir release --pattern 'nightscout-clock-*'
           unzip -q release/nightscout-clock-firmware.zip -d www/artifacts
           unzip -q release/nightscout-clock-debug-firmware.zip -d www/debug/artifacts
           unzip -q release/nightscout-clock-simulator.zip -d www/simulator
+          # Where the settings page of a TC002 looks for updates. Versions up to 1.5.1 have none for it.
+          if [ -f release/nightscout-clock-tc002.bin ]; then
+            mkdir www/tc002/artifacts
+            cp release/nightscout-clock-tc002.bin release/nightscout-clock-tc002-debug.bin www/tc002/artifacts/
+          else
+            rm -r www/tc002
+          fi
           # Releases from before firmware updates (1.3.5 and earlier) also install a LittleFS image; later
           # ones have none, so their installer leaves that part out.
           python3 - <<'PY'

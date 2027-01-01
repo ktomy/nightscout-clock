@@ -102,7 +102,7 @@ TEST(partsCanvasStaysInside) {
         }
     }
     canvas.fillRect(-5, -5, 100, 100, 0xf800);
-    for (const Rgb& pixel : canvas.pixels()) {
+    for (Rgb pixel : canvas.pixels()) {
         CHECK(pixel.r == 255 && pixel.g == 0 && pixel.b == 0);
     }
     canvas.clear();

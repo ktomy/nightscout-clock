@@ -1,32 +1,31 @@
 #ifndef BGAlarmManager_h
 #define BGAlarmManager_h
 
-#include <vector>
-
 #include "managers/BGAlarmSchedule.h"
 #include "settings/SettingsAlarm.h"
+#include "utilities/Common.h"
 
 struct AlarmData {
     // The shown values that sound the alarm, both ends included: whole mg/dL or tenths of a mmol/L.
     int bottom;
     int top;
     BGAlarmTiming timing;
-    std::vector<AlertWindow> alertWindows;
-    std::string alarmSound;
+    vector<AlertWindow> alertWindows;
+    string alarmSound;
 };
 
 class BGAlarmManager_ {
 private:
     BGAlarmManager_() = default;
-    std::vector<AlarmData> enabledAlarms;
+    vector<AlarmData> enabledAlarms;
     // The no-data alert's number in the schedule, after the glucose alerts, or NO_ALARM when it is off.
     int noDataAlarm = NO_ALARM;
     long noDataAfterSeconds = 0;
     BGAlarmTiming noDataTiming = {0, 0};
-    std::vector<AlertWindow> noDataAlertWindows;
-    std::string noDataSound;
+    vector<AlertWindow> noDataAlertWindows;
+    string noDataSound;
     // The glucose alert whose range holds `value`, a shown value, or NO_ALARM.
-    int glucoseAlarmFor(int value) const;
+    int glucoseAlarmFor(int value);
     BGAlarmSchedule schedule;
     bool mmol = false;
 

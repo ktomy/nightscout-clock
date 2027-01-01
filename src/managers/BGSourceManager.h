@@ -11,6 +11,7 @@
 #include "sources/BGSourceMedtrum.h"
 #include "sources/BGSourceNightscout.h"
 #include "sources/BGSourceNone.h"
+#include "utilities/Common.h"
 
 class BGSourceManager_ {
 public:
@@ -23,15 +24,15 @@ public:
     // Stops the data source for good before a firmware update, whichever source it is (BGSource::end).
     // The clock restarts after the update, so nothing starts it again.
     void end();
-    bool isStopped() const { return bgSource != nullptr && bgSource->isStopped(); }
+    bool isStopped() { return bgSource != nullptr && bgSource->isStopped(); }
     bool hasNewData(unsigned long long epochToCompare);
     const GlucoseReadings& getGlucoseData();
-    const DeviceValues& getDeviceValues() const;
+    DeviceValues getDeviceValues();
     // A copy of the newest reading, for the web server task: the readings change in the main loop.
-    GlucoseReading getLatestReading() const { return latestReading; }
-    BG_SOURCE getCurrentSourceType() const { return currentSourceType; }
-    BGSource* getSource() const { return bgSource; }
-    std::string getSourceStatus() const { return (bgSource) ? bgSource->getStatus() : "unknown"; }
+    GlucoseReading getLatestReading() { return latestReading; }
+    BG_SOURCE getCurrentSourceType() { return currentSourceType; }
+    BGSource* getSource() { return bgSource; }
+    string getSourceStatus() { return (bgSource) ? bgSource->getStatus() : "unknown"; }
 
 private:
     BGSourceManager_();

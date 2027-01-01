@@ -2,20 +2,22 @@
 // the firmware's own display code compiled to WebAssembly (data/clockemu.js.gz). Every face shows the same
 // sample data at the same time, so the pictures stay consistent as faces are added.
 //
-//   node scripts/render_faces.mjs [--out <dir>] [--face <id>]
+//   node scripts/render_faces.mjs [--clock tc002] [--out <dir>] [--face <id>]
 //
 // Build the preview first with `node web/emulator/build.mjs` (see CONTRIBUTING.md). Writes
-// docs/images/faces/<face id>.png by default. Needs only Node.js.
+// docs/images/faces/<face id>.png by default, or docs/images/faces-tc002/ for that clock. Needs only Node.js.
 import fs from "node:fs"
 import path from "node:path"
 import vm from "node:vm"
 import zlib from "node:zlib"
 import { fileURLToPath } from "node:url"
+import { chosenClock, factorySettings } from "../web/clocks.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const EMULATOR = path.join(ROOT, "data", "clockemu.js.gz")
-const W = 32, H = 8
-const CELL = 24             // screen pixels per LED: 768 x 192 images
+const { id: CLOCK_ID, clock: CLOCK, outDir } = chosenClock(path.join(ROOT, "data"))
+const EMULATOR = path.join(outDir, "clockemu.js.gz")
+const W = CLOCK.width, H = CLOCK.height
+const CELL = W > 32 ? 15 : 24  // screen pixels per LED: 768 x 192 or 780 x 240 images
 
 // The sample every face shows: 10:42 on a fixed day, 118 mg/dl and flat, a minute old, after three hours of
 // readings that rise to 168 and settle back, so the graph faces have a curve to draw and the delta is 0.
@@ -49,17 +51,18 @@ const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The settings page's face list and settings conversion, loaded the way the page loads its classic scripts.
 const { FACES, buildSaveJson, normalizeLoaded, withActiveFaces } = vm.runInThisContext(`(function () {
+    const CLOCK = ${JSON.stringify(CLOCK)}
     ${read("web/src/js/util.js")}
     ${read("web/src/js/schema.js")}
     return { FACES, buildSaveJson, normalizeLoaded, withActiveFaces }
 })()`)
 
 /**
- * Load the clock preview module from data/clockemu.js.gz.
+ * Load the clock preview module.
  * @returns {Promise<any>}
  */
 async function loadEmulator() {
-    if (!fs.existsSync(EMULATOR)) fail("data/clockemu.js.gz is missing: run `node web/emulator/build.mjs` first.")
+    if (!fs.existsSync(EMULATOR)) fail(`${path.relative(ROOT, EMULATOR)} is missing: run \`node web/emulator/build.mjs\` first.`)
     // The module is built for browsers; these are the only browser globals it looks for.
     const context = vm.createContext({ console, WebAssembly, atob, TextDecoder, TextEncoder, setTimeout, clearTimeout,
         performance, URL, document: { currentScript: { src: "" } }, location: { href: "" } })
@@ -165,11 +168,11 @@ function png({ width, height, pixels }) {
         chunk("IDAT", zlib.deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))])
 }
 
-const out = path.resolve(option("--out") || path.join(ROOT, "docs", "images", "faces"))
+const out = path.resolve(option("--out") || path.join(ROOT, "docs", "images", CLOCK_ID === "tc001" ? "faces" : `faces-${CLOCK_ID}`))
 const only = option("--face")
 
 // The factory settings with every face active, as the face simulator shows them.
-const factory = JSON.parse(read("data/config_initial.json"))
+const factory = factorySettings(path.join(ROOT, "data"), CLOCK_ID)
 const loaded = normalizeLoaded({ ...factory, units: "mgdl" })
 const config = buildSaveJson({ ...loaded, faces: withActiveFaces(loaded.faces, FACES.map(f => f.id)) })
 

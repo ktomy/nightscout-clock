@@ -1,0 +1,14 @@
+{
+    "name": "Nightscout clock for the Ulanzi TC002 (Debug)",
+    "version": "1.5.1-debug",
+    "builds": [
+        {
+            "parts": [
+                {
+                    "path": "artifacts/nightscout-clock-tc002-debug.bin",
+                    "offset": 0
+                }
+            ]
+        }
+    ]
+}

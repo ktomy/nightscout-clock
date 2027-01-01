@@ -99,3 +99,96 @@ TEST(lowBatteryBeeps) {
     CHECK(Host::speaker.played.size() >= 1);
     CHECK_EQUAL(Host::speaker.played.at(0).size(), 1u);
 }
+
+// What is saved now as the brightness level; 1 is "min".
+namespace {
+int savedLevel() {
+    JsonDocument doc;
+    deserializeJson(doc, Host::storage.saved);
+    return doc["brightness_mode"] == "manual" ? doc["brightness_level"].as<int>() : -1;
+}
+
+void turn(int steps) {
+    Host::knobSteps += steps;
+    run(50);
+}
+}  // namespace
+
+TEST(knobSetsAndSavesTheBrightness) {
+    start(MANUAL);
+    run(500);
+    turn(1);
+    CHECK_EQUAL(brightness(), "50");
+    CHECK(DisplayManager.isBrightnessOverlayActive());
+    turn(2);
+    CHECK_EQUAL(brightness(), "70");
+    turn(-9);
+    CHECK_EQUAL(brightness(), "min");
+    turn(30);
+    CHECK_EQUAL(brightness(), "100");
+    CHECK_EQUAL(static_cast<int>(Host::panel.brightness), static_cast<int>(MAX_BRIGHTNESS));
+    turn(-2);
+    CHECK_EQUAL(Host::storage.writes, 0);  // not while it turns
+    run(2500);
+    CHECK_EQUAL(Host::storage.writes, 1);
+    CHECK_EQUAL(savedLevel(), 9);
+    // The brightness is now the configured one, which a long press of the middle button restores.
+    press(Button::SELECT);
+    press(Button::SELECT, 1500);
+    CHECK_EQUAL(brightness(), "80");
+    CHECK_EQUAL(bgDisplayManager.getCurrentFaceId(), "big_text");
+}
+
+TEST(knobWakesTheDisplay) {
+    start(MANUAL);
+    run(500);
+    Host::post("/api/brightness", R"({"value": "off"})");
+    run(4000);
+    CHECK_EQUAL(brightness(), "off");
+    turn(-1);
+    CHECK_EQUAL(brightness(), "off");
+    turn(1);
+    CHECK_EQUAL(brightness(), "40");
+}
+
+TEST(knobLeavesRedAndAutomaticBrightness) {
+    start(R"({"data_source": "api", "brightness_mode": "red", "brightness_level": 102})");
+    run(500);
+    turn(-1);
+    CHECK_EQUAL(brightness(), "red");
+    turn(1);
+    CHECK_EQUAL(brightness(), "min");
+    Host::post("/api/brightness", R"({"value": "auto_linear"})");
+    Host::sensors.light = 1023;
+    run(120000);
+    CHECK_EQUAL(brightness(), "auto_linear");
+    turn(-1);
+    CHECK(brightness() == "80" || brightness() == "90");  // a step below the room's
+}
+
+TEST(knobIsTemporaryWithASchedule) {
+    start(R"({"data_source": "api", "brightness_mode": "manual", "brightness_level": 5,
+        "face_schedule_enabled": true,
+        "face_schedule": [{"time": "08:00", "face": "big_text", "brightness": 3}]})");
+    run(1000);
+    turn(4);
+    CHECK_EQUAL(brightness(), "60");
+    run(5000);
+    CHECK_EQUAL(Host::storage.writes, 0);
+}
+
+TEST(withoutALightSensorThereIsNoAutomaticBrightness) {
+    Host::sensors.hasLight = false;
+    start(R"({"data_source": "api", "brightness_mode": "auto_dimmed", "brightness_level": 101})");
+    run(500);
+    CHECK_EQUAL(brightness(), "60");
+    CHECK_EQUAL(Host::post("/api/brightness", R"({"value": "auto_linear"})").status, 400);
+    Host::post("/api/brightness", R"({"value": "100"})");
+    run(3000);
+    press(Button::SELECT);
+    CHECK_EQUAL(brightness(), "off");
+    run(3000);
+    Host::post("/api/brightness/prev", "");
+    run(100);
+    CHECK_EQUAL(brightness(), "100");
+}

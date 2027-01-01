@@ -1,0 +1,75 @@
+#include "faces/32x8/BGDisplayFaceBatteryUptime.h"
+
+#include "globals.h"
+#include "platform/System.h"
+#include "utilities/Common.h"
+
+static const int BATTERY_INDICATOR_X = 11;
+static const int BATTERY_INDICATOR_Y = 0;
+static const int BATTERY_DOT_COUNT = 10;
+
+uint16_t BGDisplayFaceBatteryUptime::getBatteryColor() {
+    if (BATTERY_PERCENT < 10) {
+        return getBandColor(BG_LEVEL::URGENT_LOW);
+    }
+    if (BATTERY_PERCENT < 30) {
+        return getBandColor(BG_LEVEL::WARNING_LOW);
+    }
+    return getBandColor(BG_LEVEL::NORMAL);
+}
+
+void BGDisplayFaceBatteryUptime::showReadings(const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) {
+    showSystemInfo();
+}
+
+void BGDisplayFaceBatteryUptime::showNoData() { showSystemInfo(); }
+
+// The uptime readout has minute resolution, so re-render on the per-minute tick.
+RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(RenderContext ctx) {
+    if (ctx.reason == RenderReason::TIME_TICK) {
+        return RenderDecision::FULL;
+    }
+    return BGDisplayFace::getRenderDecision(ctx);
+}
+
+void BGDisplayFaceBatteryUptime::showSystemInfo() {
+    DisplayManager.clearMatrix();
+    // The previous face may have left LARGE selected, which is too wide for this layout.
+    DisplayManager.setFont(FONT_TYPE::MEDIUM);
+
+    string batteryText = to_string(BATTERY_PERCENT) + "%";
+    string uptimeText = formatUptime();
+
+    showBatteryIndicator();
+
+    DisplayManager.setTextColor(getBatteryColor());
+    DisplayManager.printText(0, 7, batteryText.c_str(), TEXT_ALIGNMENT::LEFT, 2);
+
+    DisplayManager.setTextColor(COLOR_WHITE);
+    DisplayManager.printText(31, 7, uptimeText.c_str(), TEXT_ALIGNMENT::RIGHT, 2);
+}
+
+void BGDisplayFaceBatteryUptime::showBatteryIndicator() {
+    int filledDots = BATTERY_PERCENT == 100 ? BATTERY_DOT_COUNT : BATTERY_PERCENT / 10;
+
+    for (int i = 0; i < BATTERY_DOT_COUNT; i++) {
+        auto color = i < filledDots ? getBatteryColor() : COLOR_GRAY;
+        DisplayManager.drawPixel(BATTERY_INDICATOR_X + i, BATTERY_INDICATOR_Y, color);
+    }
+}
+
+string BGDisplayFaceBatteryUptime::formatUptime() {
+    uint64_t uptimeMinutes = System::uptimeSeconds() / 60;
+
+    if (uptimeMinutes < 100) {
+        return to_string(uptimeMinutes) + "M";
+    }
+
+    uint64_t uptimeHours = uptimeMinutes / 60;
+    if (uptimeHours < 100) {
+        return to_string(uptimeHours) + "H";
+    }
+
+    uint64_t uptimeDays = uptimeHours / 24;
+    return to_string(uptimeDays) + "D";
+}

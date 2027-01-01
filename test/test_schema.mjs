@@ -6,12 +6,15 @@ import test from "node:test"
 import vm from "node:vm"
 import { fileURLToPath } from "node:url"
 
+import { CLOCKS } from "../web/clocks.mjs"
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = file => fs.readFileSync(path.join(ROOT, file), "utf8")
 
 // The page's scripts are classic scripts sharing one scope, so load them the same way.
 const { CONFIG_VERSION, FACES, VERSION_0_FACES, activeFaceIds, buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, getPath, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, migrateSettings, normalizeLoaded, parseNightscoutUrl, readingText, setPath, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig, withActiveFaces } =
     vm.runInThisContext(`(function () {
+        const CLOCK = ${JSON.stringify(CLOCKS.tc001)}
         ${read("web/src/js/util.js")}
         ${read("web/src/js/schema.js")}
         return { CONFIG_VERSION, FACES, VERSION_0_FACES, activeFaceIds, buildSaveJson, compareVersions, firmwareFileInfo, firmwareOffer, getPath, inRangeText, isValidRtttl, mergeSettingsFile, mgdlToText, migrateSettings, normalizeLoaded, parseNightscoutUrl, readingText, setPath, snoozeCoversRepeat, stepShown, tabOfKey, textToMgdl, validateConfig, withActiveFaces }
@@ -199,7 +202,7 @@ test("the page, the firmware and the API offer the same repeat intervals", () =>
     assert.deepEqual([...validator.matchAll(/case (\d+):/g)].map(m => Number(m[1])), OFFERED_REPEATS)
     for (const t of ALERTS) {
         assert.match(read("openapi.yaml"), new RegExp(`alarm_${t}_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
-        assert.match(read("src/managers/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(\\(\\*doc\\)\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
+        assert.match(read("src/managers/SettingsManager.cpp"), new RegExp(`readAlarmRepeatInterval\\(doc\\["alarm_${t}_repeat_interval_seconds"\\]\\)`))
     }
     const config = validConfig(allAlertsOn)
     for (const seconds of OFFERED_REPEATS) {
@@ -350,8 +353,9 @@ test("a firmware file names its version and build; other files are refused", () 
 
 test("the firmware's marker matches the one the page looks for", () => {
     const source = read("src/managers/FirmwareUpdateManager.cpp")
-    assert.match(source, /#define MARKER_PREFIX "NSCLOCK-OTA-1:"/)
-    assert.match(read("web/src/js/schema.js"), /const FIRMWARE_MARKER = "NSCLOCK-OTA-1:"/)
+    assert.match(source, /#define MARKER_PREFIX "NSCLOCK-" FIRMWARE_FAMILY "-1:"/)
+    assert.match(source, new RegExp(`#define FIRMWARE_FAMILY "${CLOCKS.tc001.firmwareFamily}"`))
+    assert.match(read("web/src/js/schema.js"), /const FIRMWARE_MARKER = `NSCLOCK-\$\{CLOCK.firmwareFamily\}-1:`/)
 })
 
 test("the no-data alert is off by default, and its factory times are valid", () => {
@@ -405,9 +409,9 @@ test("a settings file takes the no-data alert's offered times and keeps the cloc
 test("the firmware reads the no-data alert's settings", () => {
     const manager = read("src/managers/SettingsManager.cpp")
     for (const key of ["enabled", "minutes", "snooze_interval", "repeat_interval_seconds", "melody"]) {
-        assert.match(manager, new RegExp(`\\(\\*doc\\)\\["alarm_no_data_${key}"\\]`))
+        assert.match(manager, new RegExp(`doc\\["alarm_no_data_${key}"\\]`))
     }
-    assert.match(manager, /readAlertWindows\(\(\*doc\)\["alarm_no_data_alert_windows"\]\)/)
+    assert.match(manager, /readAlertWindows\(doc\["alarm_no_data_alert_windows"\]\)/)
     assert.match(read("openapi.yaml"), new RegExp(`alarm_no_data_repeat_interval_seconds: \\{ type: integer, enum: \\[${OFFERED_REPEATS.join(", ")}\\] \\}`))
 })
 
@@ -538,4 +542,21 @@ test("the firmware migrates settings when it loads and before it saves them", ()
     assert.ok(load.indexOf("migrateSettings(") > 0 && load.indexOf("migrateSettings(") < load.indexOf("overlaySettings("))
     assert.ok(save.indexOf("migrateSettings(") > 0 && save.indexOf("migrateSettings(") < save.indexOf('["config_version"] = CONFIG_VERSION'))
     assert.ok(save.indexOf('["config_version"] = CONFIG_VERSION') < save.indexOf("serializeJson("))
+})
+
+test("the page for a clock with a knob and no light sensor offers no automatic brightness", () => {
+    const page = clock => vm.runInThisContext(`(function () {
+        const CLOCK = ${JSON.stringify(clock)}
+        ${read("web/src/js/util.js")}
+        ${read("web/src/js/schema.js")}
+        return { modes: BRIGHTNESS_MODES.map(m => m[0]), levels: KEY_OPTIONS.brightness_level.map(o => o[0]), firmwareFileInfo }
+    })()`)
+    const { modes, levels, firmwareFileInfo: info } = page(CLOCKS.tc002)
+    assert.equal(modes.join(), "red,manual")
+    assert.equal(levels.join(), "1,2,3,4,5,6,7,8,9,10,11,102")
+    assert.equal(page(CLOCKS.tc001).levels.join(), "1,2,3,4,5,6,7,8,9,10,100,101,102")
+    // Each clock takes only its own firmware.
+    const file = text => new TextEncoder().encode(`${text}\0`)
+    assert.equal(info(file("NSCLOCK-OTA-1:1.6.0:release")), null)
+    assert.equal(info(file("NSCLOCK-TC002-1:1.6.0:release")).version, "1.6.0")
 })

@@ -48,8 +48,8 @@ public:
 
 private:
     static constexpr uint32_t DEBOUNCE_MS = 50;
-    const uint32_t longPressMs;
-    const LongPress mode;
+    uint32_t longPressMs;
+    LongPress mode;
     bool wasDown = false;
     uint32_t pressedAt = 0;
     uint32_t lastDownAt = 0;

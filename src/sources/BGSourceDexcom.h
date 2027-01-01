@@ -2,6 +2,7 @@
 #define BGSOURCEDEXCOM_H
 
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 #define DEXCOM_APPLICATION_ID "d89443d2-327c-4a6f-89e5-496bbb0317db"
 #define DEXCOM_APPLICATION_ID_JAPAN "d8665ade-9673-4e27-9ff6-92db4ce13d13"
@@ -18,18 +19,15 @@ public:
 private:
     void updateReadings(GlucoseReadings& readings) override;
     void updateReadings(
-        DEXCOM_SERVER dexcomServer, const std::string& dexcomUsername, const std::string& dexcomPassword,
+        DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword,
         GlucoseReadings& readings);
-    std::list<GlucoseReading> retrieveReadings(
-        DEXCOM_SERVER dexcomServer, const std::string& dexcomUsername, const std::string& dexcomPassword,
-        int forMinutes, int readingsCount, bool isRetry = false);
-    std::string accountId;
-    std::string sessionId;
-    std::string getAccountId(
-        DEXCOM_SERVER dexcomServer, const std::string& dexcomUsername,
-        const std::string& dexcomPassword);
-    std::string getSessionId(
-        DEXCOM_SERVER dexcomServer, const std::string& accountId, const std::string& dexcomPassword);
+    list<GlucoseReading> retrieveReadings(
+        DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword, int forMinutes,
+        int readingsCount, bool isRetry = false);
+    string accountId;
+    string sessionId;
+    string getAccountId(DEXCOM_SERVER dexcomServer, string dexcomUsername, string dexcomPassword);
+    string getSessionId(DEXCOM_SERVER dexcomServer, string accountId, string dexcomPassword);
 };
 
 #endif  // BGSOURCEDEXCOM_H

@@ -1,14 +1,12 @@
 #ifndef FACESET_H
 #define FACESET_H
 
-#include <string>
-#include <vector>
-
 #include "faces/BGDisplayFace.h"
+#include "utilities/Common.h"
 
 struct RegisteredClockFace {
-    std::string id;
-    std::string name;
+    string id;
+    string name;
     BGDisplayFace* instance;
 };
 
@@ -17,7 +15,7 @@ struct RegisteredClockFace {
 // the same ID in several sets shares its settings.
 namespace FaceSet {
 // Stable IDs identify faces; the order only controls navigation.
-std::vector<RegisteredClockFace> create();
+vector<RegisteredClockFace> create();
 // The face that surprise mode shows for a moment. It cannot be selected, so create() leaves it out.
 BGDisplayFace& surprise();
 }  // namespace FaceSet

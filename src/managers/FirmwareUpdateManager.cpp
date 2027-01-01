@@ -10,6 +10,7 @@
 #include "managers/WifiManager.h"
 #include "platform/FirmwareSlots.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 #ifdef DEBUG
 #define FIRMWARE_KIND "debug"
@@ -18,22 +19,26 @@
 #endif
 
 // Every firmware that can be installed over the air carries this text, so an upload without it is not
-// one: a random file, or an NSClock version from before updates, which expects another flash layout.
+// one: a random file, one for another clock, or an NSClock version from before updates, which expects
+// another flash layout.
 // It also names the version and kind, which is how the clock knows what its other slot holds.
-#define MARKER_PREFIX "NSCLOCK-OTA-1:"
+#ifndef FIRMWARE_FAMILY
+#define FIRMWARE_FAMILY "OTA"  // the Ulanzi TC001's, from when there was no other
+#endif
+#define MARKER_PREFIX "NSCLOCK-" FIRMWARE_FAMILY "-1:"
 const char firmwareMarker[] __attribute__((used)) = MARKER_PREFIX VERSION ":" FIRMWARE_KIND;
 // The prefix as a literal only inside sizeof, so the marker is its only copy in the firmware.
-static constexpr size_t MARKER_PREFIX_LENGTH = sizeof(MARKER_PREFIX) - 1;
-static constexpr size_t MARKER_TEXT_MAX = 47;
+static const size_t MARKER_PREFIX_LENGTH = sizeof(MARKER_PREFIX) - 1;
+static const size_t MARKER_TEXT_MAX = 47;
 
 // The page asks to start, then has this long to begin the upload.
-static constexpr uint32_t READY_TIMEOUT_MS = 60000;
+static const uint32_t READY_TIMEOUT_MS = 60000;
 // An upload that sends nothing for this long has stalled, for example because the page was closed.
-static constexpr uint32_t STALL_TIMEOUT_MS = 15000;
+static const uint32_t STALL_TIMEOUT_MS = 15000;
 // A newly installed firmware that runs this long, connected or in setup mode, is kept.
-static constexpr uint32_t CONFIRM_AFTER_MS = 60000;
-static constexpr uint32_t SUCCESS_SHOWN_MS = 2000;
-static constexpr uint32_t FAILURE_SHOWN_MS = 3000;
+static const uint32_t CONFIRM_AFTER_MS = 60000;
+static const uint32_t SUCCESS_SHOWN_MS = 2000;
+static const uint32_t FAILURE_SHOWN_MS = 3000;
 
 FirmwareUpdateManager_& FirmwareUpdateManager_::getInstance() {
     static FirmwareUpdateManager_ instance;
@@ -69,7 +74,7 @@ void FirmwareUpdateManager_::setup() {
 void FirmwareUpdateManager_::findPreviousFirmware() {
     // The other slot is empty after an install that erased the flash, and an update that failed leaves
     // a partial or corrupt firmware there.
-    const FirmwareSlots::OtherFirmware other = FirmwareSlots::checkOther();
+    FirmwareSlots::OtherFirmware other = FirmwareSlots::checkOther();
     if (other == FirmwareSlots::OtherFirmware::NONE) {
         DEBUG_PRINTLN("The other firmware slot holds no complete firmware");
         return;
@@ -78,29 +83,40 @@ void FirmwareUpdateManager_::findPreviousFirmware() {
     // Looks for "<prefix><version>:<kind>" and the zero that ends it.
     size_t matched = 0;
     bool inText = false;
-    std::string text;
-    FirmwareSlots::readOther([&](const uint8_t* data, size_t size) {
-        for (size_t i = 0; i < size; i++) {
+    string text;
+    vector<uint8_t> piece(4096);
+    size_t offset = 0;
+    bool found = false;
+    while (!found) {
+        size_t size = FirmwareSlots::readOther(offset, piece.data(), piece.size());
+        if (size == 0) {
+            break;
+        }
+        offset += size;
+        for (size_t i = 0; i < size && !found; i++) {
+            uint8_t byte = piece[i];
             if (!inText) {
-                inText = matchMarkerByte(matched, data[i]);
+                inText = matchMarkerByte(matched, byte);
                 text.clear();
                 continue;
             }
-            if (data[i] != 0 && text.size() < MARKER_TEXT_MAX) {
-                text += static_cast<char>(data[i]);
+            if (byte != 0 && text.size() < MARKER_TEXT_MAX) {
+                text += static_cast<char>(byte);
                 continue;
             }
             inText = false;
-            const size_t colon = text.rfind(':');
-            const std::string kind = colon != std::string::npos ? text.substr(colon + 1) : "";
+            size_t colon = text.rfind(':');
+            string kind;
+            if (colon != string::npos) {
+                kind = text.substr(colon + 1);
+            }
             if (colon != 0 && (kind == "debug" || kind == "release")) {
                 previousVersion = text.substr(0, colon);
                 previousDebug = kind == "debug";
-                return false;
+                found = true;
             }
         }
-        return true;
-    });
+    }
     if (previousVersion.empty()) {
         return;
     }
@@ -130,26 +146,23 @@ const char* FirmwareUpdateManager_::stateName(State state) {
     return "unknown";
 }
 
+static void startUpdate(WebRequest& request) { FirmwareUpdateManager.handleStart(request); }
+static void getUpdateStatus(WebRequest& request) { FirmwareUpdateManager.handleStatusGet(request); }
+static void receiveUpdate(
+    WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final) {
+    FirmwareUpdateManager.handleUpload(request, index, data, len, final);
+}
+static void finishUpdate(WebRequest& request) { FirmwareUpdateManager.finishUploadRequest(request); }
+static void getPrevious(WebRequest& request) { FirmwareUpdateManager.handlePreviousGet(request); }
+static void goBackToPrevious(WebRequest& request) { FirmwareUpdateManager.handlePreviousPost(request); }
+
 void FirmwareUpdateManager_::addRoutes(WebServer& web) {
-    web.on(
-        "/api/update/start", HttpMethod::POST, [this](WebRequest& request) { handleStart(request); },
-        RouteMatch::EXACT);
-    web.on(
-        "/api/update/status", HttpMethod::GET, [this](WebRequest& request) { handleStatusGet(request); },
-        RouteMatch::EXACT);
+    web.on("/api/update/start", HttpMethod::POST, startUpdate, RouteMatch::EXACT);
+    web.on("/api/update/status", HttpMethod::GET, getUpdateStatus, RouteMatch::EXACT);
     // The firmware file, as a multipart upload, with its size in X-Update-Size.
-    web.onUpload(
-        "/api/update",
-        [this](WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final) {
-            handleUpload(request, index, data, len, final);
-        },
-        [this](WebRequest& request) { finishUploadRequest(request); });
-    web.on(
-        "/api/update/previous", HttpMethod::GET,
-        [this](WebRequest& request) { handlePreviousGet(request); }, RouteMatch::EXACT);
-    web.on(
-        "/api/update/previous", HttpMethod::POST,
-        [this](WebRequest& request) { handlePreviousPost(request); }, RouteMatch::EXACT);
+    web.onUpload("/api/update", receiveUpdate, finishUpdate);
+    web.on("/api/update/previous", HttpMethod::GET, getPrevious, RouteMatch::EXACT);
+    web.on("/api/update/previous", HttpMethod::POST, goBackToPrevious, RouteMatch::EXACT);
 }
 
 // Stops the data source and shows UPDATE; the page polls /api/update/status until "ready".
@@ -162,7 +175,7 @@ void FirmwareUpdateManager_::handleStart(WebRequest& request) {
     if (goingBack || !state.compare_exchange_strong(expected, State::STOPPING)) {
         request.send(
             409, "application/json",
-            std::string("{\"status\": \"error\", \"state\": \"") + stateName(expected) + "\"}");
+            string("{\"status\": \"error\", \"state\": \"") + stateName(expected) + "\"}");
         return;
     }
     // A firmware that receives an update works. If this one is new and still unconfirmed, a failed
@@ -175,8 +188,8 @@ void FirmwareUpdateManager_::handleStatusGet(WebRequest& request) {
     if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
-    const State current = state;
-    std::string body = std::string("{\"state\": \"") + stateName(current) + "\"";
+    State current = state;
+    string body = string("{\"state\": \"") + stateName(current) + "\"";
     if (current == State::FAILED) {
         body += ", \"error\": \"" + failureText() + "\"";
     }
@@ -188,9 +201,9 @@ void FirmwareUpdateManager_::handlePreviousGet(WebRequest& request) {
     if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
-    std::string body = std::string("{\"available\": ") + (previousAvailable ? "true" : "false");
+    string body = string("{\"available\": ") + (previousAvailable ? "true" : "false");
     if (previousAvailable || previousFailed) {
-        body += std::string(", \"failed\": ") + (previousFailed ? "true" : "false");
+        body += string(", \"failed\": ") + (previousFailed ? "true" : "false");
         body += ", \"version\": \"" + previousVersion + "\", \"debug\": ";
         body += previousDebug ? "true" : "false";
     }
@@ -245,7 +258,7 @@ void FirmwareUpdateManager_::handleUpload(
         markerFound = false;
         // The file's size, without the multipart framing around it. begin() refuses a file bigger than
         // the slot, and end() one that arrived shorter.
-        const long size = atol(request.header("X-Update-Size").c_str());
+        long size = atol(request.header("X-Update-Size").c_str());
         if (size <= 0) {
             fail("the upload did not give the firmware's size");
             return;
@@ -324,12 +337,12 @@ void FirmwareUpdateManager_::failIfStill(State current, const char* reason) {
     DEBUG_PRINTF("Firmware update failed: %s", reason);
 }
 
-std::string FirmwareUpdateManager_::failureText() const {
+string FirmwareUpdateManager_::failureText() {
     const char* reason = failureReason;
     const char* detail = failureDetail;
-    std::string text = reason != nullptr ? reason : "unknown";
+    string text = reason != nullptr ? reason : "unknown";
     if (detail != nullptr && detail[0] != '\0') {
-        text += std::string(" (") + detail + ")";
+        text += string(" (") + detail + ")";
     }
     return text;
 }
@@ -390,7 +403,7 @@ void FirmwareUpdateManager_::tick() {
         case State::RECEIVING: {
             // Read before System::millis(): the upload task updates it, and a value newer than the
             // System::millis() read would make the difference wrap around.
-            const uint32_t lastData = lastDataMs;
+            uint32_t lastData = lastDataMs;
             if (System::millis() - lastData > STALL_TIMEOUT_MS) {
                 // Only if the upload has not ended meanwhile, with its own outcome.
                 failIfStill(State::RECEIVING, "the upload stalled");

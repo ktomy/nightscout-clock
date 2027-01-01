@@ -9,28 +9,27 @@
 #include "EmbeddedFile.h"
 #include "globals.h"
 #include "settings/SettingsOverlay.h"
+#include "utilities/Common.h"
 
 DECLARE_EMBEDDED_FILE(configInitial, data_config_initial_json)
 #ifdef WOKWI
 DECLARE_EMBEDDED_FILE(wokwiConfig, scripts_wokwi_config_json)
 #endif
 
-namespace {
-const char* PARTITION = "config";
-const char* NAMESPACE = "settings";
+static const char* PARTITION = "config";
+static const char* NAMESPACE = "settings";
 // A blob, not a string: NVS strings stop at 4000 bytes, and the config is already 3 KB. A blob can
 // take most of the 64 KB partition, and a rewrite keeps the old copy until the new one is complete.
-const char* KEY = "json";
-const char* SECRETS_NAMESPACE = "secrets";
+static const char* KEY = "json";
+static const char* SECRETS_NAMESPACE = "secrets";
 
-void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
+static void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
     DeserializationError error =
         deserializeJson(doc, reinterpret_cast<const char*>(file.data), file.size);
     if (error) {
         DEBUG_PRINTF("Built-in settings could not be read: %s", error.c_str());
     }
 }
-}  // namespace
 
 void ConfigStore::setup() {
     esp_err_t err = nvs_flash_init_partition(PARTITION);
@@ -45,7 +44,7 @@ void ConfigStore::setup() {
     }
 }
 
-ConfigStore::ReadResult ConfigStore::read(std::string& json) {
+ConfigStore::ReadResult ConfigStore::read(string& json) {
     // The NVS calls themselves, not Preferences, which reports any error as "not there": only a
     // namespace or key that does not exist means nothing is saved yet.
     nvs_handle_t handle;
@@ -63,7 +62,7 @@ ConfigStore::ReadResult ConfigStore::read(std::string& json) {
         nvs_close(handle);
         return ReadResult::NOTHING_SAVED;
     }
-    std::string saved;
+    string saved;
     if (err == ESP_OK) {
         try {
             saved.resize(size);
@@ -81,7 +80,7 @@ ConfigStore::ReadResult ConfigStore::read(std::string& json) {
     return ReadResult::OK;
 }
 
-bool ConfigStore::write(const std::string& json) {
+bool ConfigStore::write(const string& json) {
     Preferences prefs;
     if (!prefs.begin(NAMESPACE, false, PARTITION)) {
         return false;
@@ -91,17 +90,17 @@ bool ConfigStore::write(const std::string& json) {
     return written == json.length();
 }
 
-std::string ConfigStore::readSecret(const char* key) {
+string ConfigStore::readSecret(const char* key) {
     Preferences prefs;
     if (!prefs.begin(SECRETS_NAMESPACE, true, PARTITION)) {
         return "";
     }
-    const std::string value = prefs.isKey(key) ? prefs.getString(key, "").c_str() : "";
+    string value = prefs.isKey(key) ? prefs.getString(key, "").c_str() : "";
     prefs.end();
     return value;
 }
 
-bool ConfigStore::writeSecret(const char* key, const std::string& value) {
+bool ConfigStore::writeSecret(const char* key, string value) {
     Preferences prefs;
     if (!prefs.begin(SECRETS_NAMESPACE, false, PARTITION)) {
         return false;

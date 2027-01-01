@@ -1,0 +1,84 @@
+#include "platform/ConfigStore.h"
+
+#include <dirent.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstring>
+
+#include "globals.h"
+#include "platform/tc002/EmbeddedFile.h"
+#include "platform/tc002/Files.h"
+#include "platform/tc002/SystemNetwork.h"
+#include "settings/SettingsOverlay.h"
+#include "utilities/Common.h"
+
+EMBED_FILE(configInitial, "config_initial.json")
+EMBED_FILE(configTc002, "config_tc002.json")
+
+static const string SETTINGS_FILE = DATA_DIRECTORY "/settings.json";
+static const string SECRETS_DIRECTORY = DATA_DIRECTORY "/secrets";
+
+static void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
+    DeserializationError error =
+        deserializeJson(doc, reinterpret_cast<const char*>(file.data), file.size);
+    if (error) {
+        DEBUG_PRINTF("Built-in settings could not be read: %s", error.c_str());
+    }
+}
+
+void ConfigStore::setup() { Files::makeDirectory(SECRETS_DIRECTORY); }
+
+ConfigStore::ReadResult ConfigStore::read(string& json) {
+    if (Files::read(SETTINGS_FILE, json)) {
+        return json.empty() ? ReadResult::NOTHING_SAVED : ReadResult::OK;
+    }
+    if (errno == ENOENT) {
+        return ReadResult::NOTHING_SAVED;
+    }
+    DEBUG_PRINTF("The settings could not be read: %s", strerror(errno));
+    return ReadResult::FAILED;
+}
+
+bool ConfigStore::write(const string& json) { return Files::write(SETTINGS_FILE, json); }
+
+string ConfigStore::readSecret(const char* key) {
+    string value;
+    Files::read(SECRETS_DIRECTORY + "/" + key, value);
+    return value;
+}
+
+bool ConfigStore::writeSecret(const char* key, string value) {
+    string path = SECRETS_DIRECTORY + "/" + key;
+    if (value.empty()) {
+        return unlink(path.c_str()) == 0 || errno == ENOENT;
+    }
+    return Files::write(path, value);
+}
+
+void ConfigStore::eraseSecrets() {
+    DIR* directory = opendir(SECRETS_DIRECTORY.c_str());
+    if (directory == nullptr) {
+        return;
+    }
+    while (const dirent* entry = readdir(directory)) {
+        unlink((SECRETS_DIRECTORY + "/" + entry->d_name).c_str());
+    }
+    closedir(directory);
+}
+
+void ConfigStore::loadFactorySettings(JsonDocument& doc) {
+    deserializeEmbedded(doc, embeddedFile(configInitial_start, configInitial_end));
+    JsonDocument own;
+    deserializeEmbedded(own, embeddedFile(configTc002_start, configTc002_end));
+    overlaySettings(doc.as<JsonVariant>(), own.as<JsonVariantConst>());
+
+    // When the clock first starts after the installation, it stays in the network that Ulanzi's firmware
+    // was in. A factory reset, which has settings to replace, forgets it.
+    string ssid;
+    string password;
+    if (!Files::exists(SETTINGS_FILE) && SystemNetwork::read(ssid, password)) {
+        doc["ssid"] = ssid;
+        doc["password"] = password;
+    }
+}

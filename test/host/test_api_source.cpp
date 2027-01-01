@@ -54,7 +54,7 @@ TEST(withoutADataSourceTheClockAsksForOne) {
 TEST(apiSourceTakesReadingsInTheMainLoop) {
     start(R"({"data_source": "api"})");
     run(1000);
-    CHECK(bgDisplayManager.getLastDisplayedGlucoseReading() == nullptr);
+    CHECK(bgDisplayManager.getLastDisplayedGlucoseReading().isEmpty());
     Host::post("/api/v1/entries", entry(140, ""));
     Host::web(HttpMethod::DELETE, "/api/v1/entries");
     Host::post("/api/v1/entries", entry(150, ""));
@@ -62,5 +62,5 @@ TEST(apiSourceTakesReadingsInTheMainLoop) {
     CHECK_EQUAL(readingsCount(), 0u);
     run(100);
     CHECK_EQUAL(readingsCount(), 1u);
-    CHECK_EQUAL(bgDisplayManager.getLastDisplayedGlucoseReading()->sgv, 150);
+    CHECK_EQUAL(bgDisplayManager.getLastDisplayedGlucoseReading().sgv, 150);
 }

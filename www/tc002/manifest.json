@@ -1,0 +1,14 @@
+{
+    "name": "Nightscout clock for the Ulanzi TC002",
+    "version": "1.5.1",
+    "builds": [
+        {
+            "parts": [
+                {
+                    "path": "artifacts/nightscout-clock-tc002.bin",
+                    "offset": 0
+                }
+            ]
+        }
+    ]
+}

@@ -10,6 +10,7 @@
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 // The getter for the instantiated singleton instance
 BGDisplayManager_& BGDisplayManager_::getInstance() {
@@ -45,7 +46,7 @@ void BGDisplayManager_::setup() {
 
     currentFace = faces[currentFaceIndex].instance;
     currentFace->onActivate();
-    DisplayManager.setFont(FONT_TYPE::MEDIUM);
+    DisplayManager.setFont(FONT_TYPE::SMALL);
 }
 
 // The active faces are the ones the buttons move between, and the ones cycling runs through.
@@ -54,10 +55,12 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = false;
     faceCycleTimerStarted = false;
 
-    const std::vector<std::string>& activeIds = SettingsManager.settings.active_faces;
     for (int index = 0; static_cast<size_t>(index) < faces.size(); index++) {
-        if (std::find(activeIds.begin(), activeIds.end(), faces[index].id) != activeIds.end()) {
-            activeFaces.push_back(index);
+        for (string id : SettingsManager.settings.active_faces) {
+            if (id == faces[index].id) {
+                activeFaces.push_back(index);
+                break;
+            }
         }
     }
 
@@ -75,15 +78,23 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = true;
 }
 
-const std::vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
+const vector<RegisteredClockFace>& BGDisplayManager_::getFaces() { return faces; }
 
-bool BGDisplayManager_::isFaceActive(int index) const {
-    return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
+bool BGDisplayManager_::isFaceActive(int index) { return placeAmongActive(index) >= 0; }
+
+// Where the face is among the active ones, or -1.
+int BGDisplayManager_::placeAmongActive(int index) {
+    for (size_t place = 0; place < activeFaces.size(); place++) {
+        if (activeFaces[place] == index) {
+            return static_cast<int>(place);
+        }
+    }
+    return -1;
 }
 
-std::string BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
+string BGDisplayManager_::getCurrentFaceId() { return faces[currentFaceIndex].id; }
 
-int BGDisplayManager_::findFaceIndex(const std::string& id) const {
+int BGDisplayManager_::findFaceIndex(string id) {
     for (size_t index = 0; index < faces.size(); index++) {
         if (faces[index].id == id) {
             return static_cast<int>(index);
@@ -92,22 +103,27 @@ int BGDisplayManager_::findFaceIndex(const std::string& id) const {
     return -1;
 }
 
-bool BGDisplayManager_::suppressesNewAlarms() const { return currentFace->suppressesNewAlarms(); }
+bool BGDisplayManager_::suppressesNewAlarms() { return currentFace->suppressesNewAlarms(); }
 
-bool BGDisplayManager_::usesDeviceValues() const {
-    return currentFace->showsDeviceValues() ||
-           std::any_of(activeFaces.begin(), activeFaces.end(), [this](int index) {
-               return faces[index].instance->showsDeviceValues();
-           });
+bool BGDisplayManager_::usesDeviceValues() {
+    if (currentFace->showsDeviceValues()) {
+        return true;
+    }
+    for (int index : activeFaces) {
+        if (faces[index].instance->showsDeviceValues()) {
+            return true;
+        }
+    }
+    return false;
 }
 
-const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
+GlucoseBands BGDisplayManager_::getGlucoseBands() { return glucoseBands; }
 
-void BGDisplayManager_::setFace(const std::string& id) { setFaceByIndex(findFaceIndex(id)); }
+void BGDisplayManager_::setFace(string id) { setFaceByIndex(findFaceIndex(id)); }
 
 // Safe to call from the web server task: it only records the face, and tick() switches to it.
-bool BGDisplayManager_::requestFace(const std::string& id) {
-    const int index = findFaceIndex(id);
+bool BGDisplayManager_::requestFace(string id) {
+    int index = findFaceIndex(id);
     if (index < 0) {
         return false;
     }
@@ -137,14 +153,12 @@ void BGDisplayManager_::showNextFace() {
         return;
     }
 
-    auto current = std::find(activeFaces.begin(), activeFaces.end(), currentFaceIndex);
-    if (current == activeFaces.end()) {
+    int current = placeAmongActive(currentFaceIndex);
+    if (current < 0 || current + 1 == static_cast<int>(activeFaces.size())) {
         setFaceByIndex(activeFaces.front());
-        return;
+    } else {
+        setFaceByIndex(activeFaces[current + 1]);
     }
-
-    current++;
-    setFaceByIndex(current == activeFaces.end() ? activeFaces.front() : *current);
 }
 
 void BGDisplayManager_::showPreviousFace() {
@@ -152,11 +166,11 @@ void BGDisplayManager_::showPreviousFace() {
         return;
     }
 
-    auto current = std::find(activeFaces.begin(), activeFaces.end(), currentFaceIndex);
-    if (current == activeFaces.end() || current == activeFaces.begin()) {
+    int current = placeAmongActive(currentFaceIndex);
+    if (current <= 0) {
         setFaceByIndex(activeFaces.back());
     } else {
-        setFaceByIndex(*--current);
+        setFaceByIndex(activeFaces[current - 1]);
     }
 }
 
@@ -187,7 +201,7 @@ void BGDisplayManager_::updateFaceCycle() {
         return;
     }
 
-    const uint32_t intervalMillis =
+    uint32_t intervalMillis =
         static_cast<uint32_t>(SettingsManager.settings.face_cycle_interval_seconds) * 1000;
     if (currentMillis - lastFaceCycleMillis >= intervalMillis) {
         showNextFace();
@@ -203,7 +217,7 @@ void BGDisplayManager_::updateSurpriseMode() {
 }
 
 void BGDisplayManager_::tick() {
-    const bool brightnessOverlayActive = DisplayManager.isBrightnessOverlayActive();
+    bool brightnessOverlayActive = DisplayManager.isBrightnessOverlayActive();
     if (brightnessOverlayActive) {
         brightnessOverlayWasActive = true;
         return;
@@ -219,7 +233,7 @@ void BGDisplayManager_::tick() {
     updateFaceSchedule();
     updateFaceCycle();
     updateSurpriseMode();
-    const int requestedFace = pendingFaceIndex.exchange(-1);
+    int requestedFace = pendingFaceIndex.exchange(-1);
     if (requestedFace >= 0) {
         setFaceByIndex(requestedFace);
     }
@@ -233,7 +247,7 @@ void BGDisplayManager_::tick() {
         requestedFaceSteps++;
     }
     if (!MATRIX_OFF && currentFace->needsFrequentRefresh()) {
-        const uint32_t now = System::millis();
+        uint32_t now = System::millis();
         if (now - lastFrequentRefreshMillis >= currentFace->getFrequentRefreshIntervalMs()) {
             lastFrequentRefreshMillis = now;
             runRenderCycle(RenderReason::FORCED, ServerManager.getTimezonedTime());
@@ -249,7 +263,7 @@ void BGDisplayManager_::tick() {
 // or at any time for a face that animates without fresh data.
 // Returns false when there is nothing to draw, or `redraw` is false and this step is already shown.
 bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
-    const unsigned long stepMillis = currentFace->getAnimationStepMillis();
+    unsigned long stepMillis = currentFace->getAnimationStepMillis();
     if (stepMillis == 0) {
         return false;
     }
@@ -257,7 +271,7 @@ bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
         return false;
     }
 
-    const unsigned long frame = System::millis() / stepMillis;
+    unsigned long frame = System::millis() / stepMillis;
     if (frame == lastAnimationFrame && !redraw) {
         return false;
     }
@@ -266,19 +280,19 @@ bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
     return true;
 }
 
+static bool startsEarlier(FaceScheduleEntry a, FaceScheduleEntry b) {
+    return a.startMinutes < b.startMinutes;
+}
+
 // Cycling and the schedule both own the face, so cycling wins when both are on.
 void BGDisplayManager_::configureFaceSchedule() {
     faceSchedule.clear();
-    for (const FaceScheduleEntry& entry : SettingsManager.settings.face_schedule) {
+    for (FaceScheduleEntry entry : SettingsManager.settings.face_schedule) {
         if (findFaceIndex(entry.face) >= 0) {
             faceSchedule.push_back(entry);
         }
     }
-    std::sort(
-        faceSchedule.begin(), faceSchedule.end(),
-        [](const FaceScheduleEntry& a, const FaceScheduleEntry& b) {
-            return a.startMinutes < b.startMinutes;
-        });
+    std::sort(faceSchedule.begin(), faceSchedule.end(), startsEarlier);
     appliedScheduleEntry = -1;
     lastScheduleMinuteOfDay = -1;
     faceScheduleActive =
@@ -307,7 +321,7 @@ void BGDisplayManager_::updateFaceSchedule() {
     if (!ServerManager.tryGetTimezonedTime(now)) {
         return;
     }
-    const int minuteOfDay = now.tm_hour * 60 + now.tm_min;
+    int minuteOfDay = now.tm_hour * 60 + now.tm_min;
 
     int current = static_cast<int>(faceSchedule.size()) - 1;
     for (size_t i = 0; i < faceSchedule.size(); i++) {
@@ -316,7 +330,7 @@ void BGDisplayManager_::updateFaceSchedule() {
         }
     }
 
-    const bool reachedRowTime =
+    bool reachedRowTime =
         minuteOfDay == faceSchedule[current].startMinutes && minuteOfDay != lastScheduleMinuteOfDay;
     lastScheduleMinuteOfDay = minuteOfDay;
 
@@ -329,7 +343,7 @@ void BGDisplayManager_::updateFaceSchedule() {
 
 // Applied the way the Web UI or the buttons would: the brightness settings change in memory,
 // so the automatic modes carry on from there, and the face is switched.
-void BGDisplayManager_::applyScheduleEntry(const FaceScheduleEntry& entry) {
+void BGDisplayManager_::applyScheduleEntry(FaceScheduleEntry entry) {
     DEBUG_PRINTF("Schedule: face %s, brightness %d\n", entry.face.c_str(), entry.brightness);
     if (entry.brightness >= 100) {
         SettingsManager.settings.brightness_mode = static_cast<BRIGHTNES_MODE>(entry.brightness);
@@ -346,7 +360,7 @@ void BGDisplayManager_::commitRenderedState(bool dataIsOld) {
     lastRefreshEpoch = ServerManager.getUtcEpoch();
 }
 
-void BGDisplayManager_::runRenderCycle(RenderReason reason, const tm& timeInfo) {
+void BGDisplayManager_::runRenderCycle(RenderReason reason, tm timeInfo) {
     bool dataIsOld = displayedReadings.size() > 0 &&
                      displayedReadings.back().getSecondsAgo() >
                          60 * SettingsManager.settings.bg_data_too_old_threshold_minutes;
@@ -378,9 +392,9 @@ void BGDisplayManager_::maybeRrefreshScreen(bool force) {
     auto currentEpoch = ServerManager.getUtcEpoch();
     tm timeInfo = ServerManager.getTimezonedTime();
 
-    auto lastReading = bgDisplayManager.getLastDisplayedGlucoseReading();
+    GlucoseReading lastReading = bgDisplayManager.getLastDisplayedGlucoseReading();
 
-    if (bgSourceManager.hasNewData(lastReading == NULL ? 0 : lastReading->epoch)) {
+    if (bgSourceManager.hasNewData(lastReading.epoch)) {
         DEBUG_PRINTLN("We have new data");
         bgDisplayManager.showData(bgSourceManager.getInstance().getGlucoseData());
     } else {
@@ -425,10 +439,9 @@ void BGDisplayManager_::showData(const GlucoseReadings& glucoseReadings) {
     runRenderCycle(RenderReason::NEW_DATA, ServerManager.getTimezonedTime());
 }
 
-const GlucoseReading* BGDisplayManager_::getLastDisplayedGlucoseReading() {
-    if (displayedReadings.size() > 0) {
-        return &displayedReadings.back();
-    } else {
-        return NULL;
+GlucoseReading BGDisplayManager_::getLastDisplayedGlucoseReading() {
+    if (displayedReadings.empty()) {
+        return {0, BG_TREND::NONE, 0};
     }
+    return displayedReadings.back();
 }

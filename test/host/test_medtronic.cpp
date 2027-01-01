@@ -80,7 +80,7 @@ void signedIn() {
     Host::internet.answer = server;
 }
 
-std::string stateOf(const std::string& url) { return CareLinkText::queryParameter(url, "state"); }
+std::string stateOf(std::string url) { return CareLinkText::queryParameter(url, "state"); }
 
 std::string startSignIn() {
     JsonDocument doc;

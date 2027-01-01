@@ -8,21 +8,20 @@
 #include "Pins.h"
 
 // Each note is a tone from the LED PWM peripheral, and a timer moves the melody on.
-namespace {
-constexpr int PWM_CHANNEL = 1;
-constexpr int PWM_BITS = 10;
-constexpr int PWM_START_FREQUENCY = 2000;
+static const int PWM_CHANNEL = 1;
+static const int PWM_BITS = 10;
+static const int PWM_START_FREQUENCY = 2000;
 // After each note, this share of its length in silence sets it off from the next one.
-constexpr float PAUSE_SHARE = 0.3f;
+static const float PAUSE_SHARE = 0.3f;
 
-std::mutex mutex;
-esp_timer_handle_t timer = nullptr;
-Melody current;
-size_t nextNote = 0;
-bool inPause = false;
-bool playing = false;
+static std::mutex mutex;
+static esp_timer_handle_t timer = nullptr;
+static Melody current;
+static size_t nextNote = 0;
+static bool inPause = false;
+static bool playing = false;
 
-void stop() {
+static void stop() {
     if (timer != nullptr) {
         esp_timer_stop(timer);
     }
@@ -34,7 +33,7 @@ void stop() {
     playing = false;
 }
 
-void step(void*) {
+static void step(void*) {
     std::lock_guard<std::mutex> lock(mutex);
     if (!playing) {
         return;
@@ -54,7 +53,6 @@ void step(void*) {
     inPause = !inPause;
     esp_timer_start_once(timer, static_cast<uint64_t>(milliseconds) * 1000);
 }
-}  // namespace
 
 void Speaker::setup() {
     pinMode(BUZZER_PIN, OUTPUT);

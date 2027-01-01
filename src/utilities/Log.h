@@ -5,10 +5,10 @@
 // Release builds have none, and do not evaluate the arguments.
 #ifdef DEBUG
 
-#include <string>
+#include "utilities/Common.h"
 
 namespace Log {
-void line(const char* function, const std::string& message);
+void line(const char* function, string message);
 void format(const char* function, const char* format, ...) __attribute__((format(printf, 2, 3)));
 }  // namespace Log
 

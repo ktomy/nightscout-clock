@@ -31,8 +31,8 @@ const unsigned long ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS = 2;
 
 // An alert's timing from its settings.
 inline BGAlarmTiming makeAlarmTiming(int repeatSeconds, int snoozeMinutes, bool intensiveMode) {
-    const unsigned long repeat = intensiveMode ? ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS
-                                               : static_cast<unsigned long>(repeatSeconds);
+    unsigned long repeat = intensiveMode ? ALARM_REPEAT_INTERVAL_INTENSIVE_SECONDS
+                                         : static_cast<unsigned long>(repeatSeconds);
     return BGAlarmTiming{repeat, 60UL * snoozeMinutes};
 }
 
@@ -70,7 +70,7 @@ public:
 
     // Glucose is in the range of `alarm`, which has `timing`. Returns true when its sound should play
     // now. With mayStart false, as on a face that keeps new alerts quiet, no alert starts.
-    bool update(int alarm, const BGAlarmTiming& timing, unsigned long now, bool mayStart) {
+    bool update(int alarm, BGAlarmTiming timing, unsigned long now, bool mayStart) {
         // Glucose moved into another alert's range: the sounding alert's snooze and repeat time end,
         // and the new alert starts fresh with its own.
         if (sounding && alarm != soundingAlarm) {

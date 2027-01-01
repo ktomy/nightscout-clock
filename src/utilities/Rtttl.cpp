@@ -3,27 +3,29 @@
 #include <cctype>
 #include <cstdlib>
 
-namespace {
+#include "utilities/Common.h"
+
 // The seventh octave, C to B: the highest one a piano has in full. The others follow from it.
-const uint16_t OCTAVE_7[12] = {2093, 2217, 2349, 2489, 2637, 2794, 2960, 3136, 3322, 3520, 3729, 3951};
-const uint16_t OCTAVES_4_TO_6[3][12] = {
+static const uint16_t OCTAVE_7[12] = {2093, 2217, 2349, 2489, 2637, 2794,
+                                      2960, 3136, 3322, 3520, 3729, 3951};
+static const uint16_t OCTAVES_4_TO_6[3][12] = {
     {262, 277, 294, 311, 330, 349, 370, 392, 415, 440, 466, 494},
     {523, 554, 587, 622, 659, 698, 740, 784, 831, 880, 932, 988},
     {1047, 1109, 1175, 1245, 1319, 1397, 1480, 1568, 1661, 1760, 1865, 1976},
 };
 
-constexpr int DEFAULT_DURATION = 4;
-constexpr int DEFAULT_OCTAVE = 6;
-constexpr int DEFAULT_BEATS = 63;
+static const int DEFAULT_DURATION = 4;
+static const int DEFAULT_OCTAVE = 6;
+static const int DEFAULT_BEATS = 63;
 
-bool isDigit(char c) { return c >= '0' && c <= '9'; }
+static bool isDigit(char c) { return c >= '0' && c <= '9'; }
 
-bool isNoteLength(int value) {
+static bool isNoteLength(int value) {
     return value == 1 || value == 2 || value == 4 || value == 8 || value == 16 || value == 32;
 }
 
 // `semitone` counts from C; 12 is the next octave's C.
-uint16_t frequencyOf(int octave, int semitone) {
+static uint16_t frequencyOf(int octave, int semitone) {
     octave += semitone / 12;
     semitone %= 12;
     if (octave < 4) {
@@ -35,7 +37,7 @@ uint16_t frequencyOf(int octave, int semitone) {
     return static_cast<uint16_t>(OCTAVE_7[semitone] << (octave - 7));
 }
 
-int semitoneOf(char letter) {
+static int semitoneOf(char letter) {
     switch (letter) {
         case 'c':
             return 0;
@@ -56,40 +58,44 @@ int semitoneOf(char letter) {
     }
 }
 
+namespace {
 struct Defaults {
     int duration = DEFAULT_DURATION;
     int octave = DEFAULT_OCTAVE;
     int beats = DEFAULT_BEATS;
 };
+}  // namespace
 
-// Calls `take` with each part between commas, without the spaces around it. Nothing follows a comma at
+// The parts between commas, from `start` on, without the spaces around them. Nothing follows a comma at
 // the end.
-template <typename Take>
-void forEachPart(const std::string& text, size_t start, Take take) {
+static vector<string> partsOf(string text, size_t start) {
+    vector<string> parts;
     while (start < text.size()) {
         size_t end = text.find(',', start);
-        if (end == std::string::npos) {
+        if (end == string::npos) {
             end = text.size();
         }
-        size_t from = start, to = end;
+        size_t from = start;
+        size_t to = end;
         while (from < to && isspace(static_cast<unsigned char>(text[from]))) {
             from++;
         }
         while (to > from && isspace(static_cast<unsigned char>(text[to - 1]))) {
             to--;
         }
-        take(text.substr(from, to - from));
+        parts.push_back(text.substr(from, to - from));
         start = end + 1;
     }
+    return parts;
 }
 
-Defaults parseDefaults(const std::string& text) {
+static Defaults parseDefaults(string text) {
     Defaults defaults;
-    forEachPart(text, 0, [&defaults](const std::string& part) {
+    for (string part : partsOf(text, 0)) {
         if (part.size() < 3 || part[1] != '=') {
-            return;
+            continue;
         }
-        const int value = atoi(part.c_str() + 2);
+        int value = atoi(part.c_str() + 2);
         if (part[0] == 'd' && isNoteLength(value)) {
             defaults.duration = value;
         } else if (part[0] == 'o' && value >= 4 && value <= 7) {
@@ -97,55 +103,72 @@ Defaults parseDefaults(const std::string& text) {
         } else if (part[0] == 'b' && value >= 10 && value <= 300) {
             defaults.beats = value;
         }
-    });
+    }
     return defaults;
 }
 
-Note parseNote(const std::string& text, const Defaults& defaults) {
+// The character at `position`, or a zero after the end.
+static char charAt(string text, size_t position) {
+    if (position < text.size()) {
+        return text[position];
+    }
+    return '\0';
+}
+
+static Note parseNote(string text, Defaults defaults) {
     size_t position = 0;
-    const auto next = [&text, &position]() { return position < text.size() ? text[position] : '\0'; };
 
     int duration = 0;
-    while (isDigit(next()) && duration < 1000) {
-        duration = duration * 10 + (text[position++] - '0');
+    while (isDigit(charAt(text, position)) && duration < 1000) {
+        duration = duration * 10 + (text[position] - '0');
+        position++;
     }
     if (duration == 0) {
         duration = defaults.duration;
     }
-    int semitone = semitoneOf(next());
+    int semitone = semitoneOf(charAt(text, position));
     position++;
-    if (next() == '#') {
+    if (charAt(text, position) == '#') {
         semitone++;
         position++;
     }
     // In half units of a 1/32 note, the shortest one, so that a dotted one is a whole number.
-    int halfUnits = isNoteLength(duration) ? 2 * 32 / duration : 0;
-    if (next() == '.') {
+    int halfUnits = 0;
+    if (isNoteLength(duration)) {
+        halfUnits = 2 * 32 / duration;
+    }
+    if (charAt(text, position) == '.') {
         halfUnits += halfUnits / 2;
         position++;
     }
-    const int octave = isDigit(next()) ? next() - '0' : defaults.octave;
+    int octave = defaults.octave;
+    if (isDigit(charAt(text, position))) {
+        octave = charAt(text, position) - '0';
+    }
 
-    const int unitMs = 60 * 1000 * 4 / defaults.beats / 32;
-    return {
-        semitone < 0 ? uint16_t{0} : frequencyOf(octave, semitone),
-        static_cast<uint16_t>(unitMs * halfUnits / 2)};
+    int unitMs = 60 * 1000 * 4 / defaults.beats / 32;
+    Note note;
+    note.frequency = 0;
+    if (semitone >= 0) {
+        note.frequency = frequencyOf(octave, semitone);
+    }
+    note.milliseconds = static_cast<uint16_t>(unitMs * halfUnits / 2);
+    return note;
 }
-}  // namespace
 
-Melody parseRtttl(const std::string& rtttl) {
+Melody parseRtttl(string rtttl) {
     Melody melody;
-    const size_t nameEnd = rtttl.find(':');
-    if (nameEnd == std::string::npos || nameEnd == 0) {
+    size_t nameEnd = rtttl.find(':');
+    if (nameEnd == string::npos || nameEnd == 0) {
         return melody;
     }
-    const size_t defaultsEnd = rtttl.find(':', nameEnd + 1);
-    if (defaultsEnd == std::string::npos) {
+    size_t defaultsEnd = rtttl.find(':', nameEnd + 1);
+    if (defaultsEnd == string::npos) {
         return melody;
     }
-    const Defaults defaults = parseDefaults(rtttl.substr(nameEnd + 1, defaultsEnd - nameEnd - 1));
-    forEachPart(rtttl, defaultsEnd + 1, [&melody, &defaults](const std::string& part) {
+    Defaults defaults = parseDefaults(rtttl.substr(nameEnd + 1, defaultsEnd - nameEnd - 1));
+    for (string part : partsOf(rtttl, defaultsEnd + 1)) {
         melody.push_back(parseNote(part, defaults));
-    });
+    }
     return melody;
 }
