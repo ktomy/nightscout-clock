@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "globals.h"
+#include "utilities/Common.h"
 
 // The speaker plays through the processor maker's library, which is part of the clock's system. There is
 // no header for it here, so this has the layout of what it takes.
@@ -133,13 +134,13 @@ private:
 // starts and ends softly, without a click.
 bool playNote(Output& output, const Note& note) {
     const int length = note.milliseconds * (RATE / 1000);
-    const int ramp = std::min(length / 4, RATE / 200);
+    const int ramp = min(length / 4, RATE / 200);
     if (note.frequency > 0) {
         const float step = 2 * static_cast<float>(M_PI) * note.frequency / RATE;
         float phase = 0;
         for (int i = 0; i < length; i++) {
             const float edge =
-                ramp > 0 ? std::min(1.0f, static_cast<float>(std::min(i, length - 1 - i)) / ramp) : 1;
+                ramp > 0 ? min(1.0f, static_cast<float>(min(i, length - 1 - i)) / ramp) : 1;
             const float wave =
                 0.65f * std::sin(phase) + 0.25f * std::sin(2 * phase) + 0.1f * std::sin(3 * phase);
             if (!output.add(static_cast<int16_t>(AMPLITUDE * edge * wave))) {

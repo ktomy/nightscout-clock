@@ -5,10 +5,12 @@
 #include <cstddef>
 #include <iterator>
 
+#include "utilities/Common.h"
+
 // Glucose readings in epoch order, oldest first, in a fixed array inside the object, so storing a
 // reading never allocates.
 //
-// It replaces a std::list, which took one heap block of about 32 bytes per reading. With one-minute
+// It replaces a list, which took one heap block of about 32 bytes per reading. With one-minute
 // readings, the data source's list and the display's copy held about 360 of them, 11 KB that was
 // missing from every TLS handshake, and the handshake runs out of memory first.
 //

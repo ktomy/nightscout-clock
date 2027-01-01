@@ -6,6 +6,7 @@
 #include "globals.h"
 #include "managers/SettingsManager.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 // The getter for the instantiated singleton instance
 WifiManager_& WifiManager_::getInstance() {
@@ -32,8 +33,7 @@ bool waitUntilConnected() {
 }
 
 bool tryConnectToWiFi(
-    const std::string& wifi_type, const std::string& ssid, const std::string& username,
-    const std::string& password) {
+    const string& wifi_type, const string& ssid, const string& username, const string& password) {
     if (ssid == "") {
         DEBUG_PRINTLN("SSID is empty, cannot connect to WiFi");
         return false;
@@ -42,7 +42,7 @@ bool tryConnectToWiFi(
     Wifi::startStation();
 
     // Apply a custom MAC address if one is configured (stored like any other setting).
-    const std::string& customMac = SettingsManager.settings.custom_mac;
+    const string& customMac = SettingsManager.settings.custom_mac;
     uint8_t mac[6];
     if (customMac.length() > 0 && SettingsManager.parseCustomMac(customMac, mac)) {
         if (Wifi::setMacAddress(mac)) {
@@ -65,7 +65,7 @@ bool tryConnectToWiFi(
 }  // namespace
 
 void WifiManager_::setup() {
-    const std::string hostname = getHostname();
+    const string hostname = getHostname();
     if (Wifi::isManagedBySystem()) {
         waitUntilConnected();
         followSystem();
@@ -114,12 +114,12 @@ void WifiManager_::tick() {
     }
 }
 
-std::string WifiManager_::getHostname() {
+string WifiManager_::getHostname() {
     if (SettingsManager.settings.hostname != "") {
         return SettingsManager.settings.hostname;
     }
 
-    std::string hostname = HOSTNAME_PREFIX;
+    string hostname = HOSTNAME_PREFIX;
 
     if (SettingsManager.settings.custom_hostname_enable) {
         hostname = SettingsManager.settings.custom_hostname;
@@ -132,7 +132,7 @@ std::string WifiManager_::getHostname() {
     return hostname;
 }
 
-std::string WifiManager_::join(bool allowAPMode) {
+string WifiManager_::join(bool allowAPMode) {
     isInAPMode = false;
 
     const auto& settings = SettingsManager.settings;
@@ -217,14 +217,14 @@ void WifiManager_::roamIfWeak() {
         if (state == Wifi::ScanState::NONE || !Wifi::isConnected()) {
             return;
         }
-        const std::string ssid = Wifi::ssid();
+        const string ssid = Wifi::ssid();
         uint8_t current[6];
         Wifi::bssid(current);
         const int rssi = Wifi::rssi();
         int best = -127;
         for (const Wifi::Network& network : Wifi::scanResults()) {
             if (network.ssid == ssid && memcmp(network.bssid, current, sizeof(current)) != 0) {
-                best = std::max(best, network.rssi);
+                best = max(best, network.rssi);
             }
         }
         // The settings page starts a new scan when it finds no results.
@@ -247,7 +247,7 @@ void WifiManager_::roamIfWeak() {
     roamScanning = Wifi::startScan();
 }
 
-WifiManager_::ScanAnswer WifiManager_::scanForNetworks(std::vector<Wifi::Network>& networks) {
+WifiManager_::ScanAnswer WifiManager_::scanForNetworks(vector<Wifi::Network>& networks) {
     if (Wifi::isManagedBySystem()) {
         return ScanAnswer::FAILED;
     }

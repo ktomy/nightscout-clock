@@ -24,6 +24,7 @@
 #include "platform/tc002/Socket.h"
 #include "platform/tc002/Supplicant.h"
 #include "platform/tc002/SystemNetwork.h"
+#include "utilities/Common.h"
 
 // The WiFi chip's driver, wpa_supplicant for joining networks, and hostapd and dnsmasq for the setup
 // network are part of the clock's system. This starts them, tells them what to do, and gets the clock's
@@ -41,19 +42,19 @@ constexpr const char* JOINED_FILE = "/tmp/nsclock-joined";
 // Guards all of these. Nothing waits for the network while holding it, only for the adapter's start.
 std::mutex mutex;
 Supplicant supplicant;
-std::string hostname;
-std::vector<std::string> joinCommands;  // For the network that was joined last.
+string hostname;
+vector<string> joinCommands;  // For the network that was joined last.
 bool setupNetworkOpen = false;
 bool associated = false;
 uint32_t association = 0;  // Goes up with every network and access point that the station joins.
 bool hasAddress = false;
 Dhcp::Lease lease;
-std::string currentSsid;
+string currentSsid;
 uint8_t currentBssid[6] = {};
 int currentRssi = 0;
 Wifi::ScanState scan = Wifi::ScanState::NONE;
 uint32_t scanStartedMs = 0;
-std::vector<Wifi::Network> scanned;
+vector<Wifi::Network> scanned;
 
 bool waitFor(uint32_t ms, const std::function<bool()>& condition) {
     const uint32_t start = System::millis();
@@ -131,7 +132,7 @@ void applyJoin() {
     supplicant.tell("DISCONNECT");
     supplicant.tell("REMOVE_NETWORK all");
     supplicant.ask("ADD_NETWORK");
-    for (const std::string& command : joinCommands) {
+    for (const string& command : joinCommands) {
         if (!supplicant.tell(command)) {
             // Without the value, which can be the password.
             DEBUG_PRINTF("wpa_supplicant refused %s", command.substr(0, command.find(' ', 14)).c_str());
@@ -141,23 +142,23 @@ void applyJoin() {
 }
 
 // A value in quotes, which end at the last one, so that it can have quotes itself.
-std::string quoted(const std::string& text) { return "\"" + text + "\""; }
+string quoted(const string& text) { return "\"" + text + "\""; }
 
-void joinWith(const std::string& ssid, const std::vector<std::string>& settings) {
+void joinWith(const string& ssid, const vector<string>& settings) {
     std::lock_guard<std::mutex> lock(mutex);
     joinCommands = {"SET_NETWORK 0 ssid " + Supplicant::hex(ssid), "SET_NETWORK 0 scan_ssid 1"};
-    for (const std::string& setting : settings) {
+    for (const string& setting : settings) {
         joinCommands.push_back("SET_NETWORK 0 " + setting);
     }
-    std::string wanted;
-    for (const std::string& command : joinCommands) {
+    string wanted;
+    for (const string& command : joinCommands) {
         wanted += command + "\n";
     }
     associated = false;
     if (!startSupplicant()) {
         return;
     }
-    std::string joined;
+    string joined;
     if (Files::read(JOINED_FILE, joined) && joined == wanted &&
         Supplicant::field(supplicant.ask("STATUS"), "wpa_state") == "COMPLETED") {
         return;
@@ -169,7 +170,7 @@ void joinWith(const std::string& ssid, const std::vector<std::string>& settings)
 
 // Asks wpa_supplicant how it is, with the mutex held.
 void updateStation() {
-    const std::string status = supplicant.ask("STATUS");
+    const string status = supplicant.ask("STATUS");
     if (status.empty()) {
         associated = false;
         if (!joinCommands.empty() && startSupplicant()) {
@@ -201,7 +202,7 @@ void updateScan() {
         return;
     }
     const uint32_t age = System::millis() - scanStartedMs;
-    const std::string state = Supplicant::field(supplicant.ask("STATUS"), "wpa_state");
+    const string state = Supplicant::field(supplicant.ask("STATUS"), "wpa_state");
     // The driver takes about 3 seconds for all channels. Meanwhile the state is SCANNING only when the
     // station is not in a network.
     if (age < 4000 || (state == "SCANNING" && age < 10000)) {
@@ -217,7 +218,7 @@ void takeLease(const Dhcp::Lease& found) {
     if (lease.router.s_addr != 0) {
         Interfaces::setRouter(STATION, lease.router);
     }
-    std::vector<in_addr> servers = lease.nameServers;
+    vector<in_addr> servers = lease.nameServers;
     if (servers.empty() && lease.router.s_addr != 0) {
         servers.push_back(lease.router);
     }
@@ -234,7 +235,7 @@ void keepStation() {
     while (true) {
         System::delay(300);
         Dhcp::Lease wanted;
-        std::string name;
+        string name;
         uint32_t forAssociation;
         bool renew;
         {
@@ -294,7 +295,7 @@ bool canReachInternet() {
         return false;
     }
     const int connection = Socket::connect("www.google.com", 80, 2000);
-    const std::string request =
+    const string request =
         "GET /generate_204 HTTP/1.1\r\nHost: www.google.com\r\nConnection: close\r\n\r\n";
     char answer[13] = {};  // "HTTP/1.1 204"
     const bool answered = connection >= 0 &&
@@ -320,7 +321,7 @@ void checkInternet() {
 
 bool Wifi::isManagedBySystem() { return false; }
 
-void Wifi::setHostname(const std::string& name) {
+void Wifi::setHostname(const string& name) {
     std::lock_guard<std::mutex> lock(mutex);
     hostname = name;
     sethostname(name.data(), name.size());
@@ -340,19 +341,18 @@ bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
     return Interfaces::setMac(STATION, mac);
 }
 
-void Wifi::join(const std::string& ssid, const std::string& password) {
+void Wifi::join(const string& ssid, const string& password) {
     if (password.empty()) {
         joinWith(ssid, {"key_mgmt NONE"});
         return;
     }
     // 64 hexadecimal digits are the key itself.
-    const bool isKey = password.size() == 64 &&
-                       password.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
+    const bool isKey =
+        password.size() == 64 && password.find_first_not_of("0123456789abcdefABCDEF") == string::npos;
     joinWith(ssid, {"key_mgmt WPA-PSK", "psk " + (isKey ? password : quoted(password))});
 }
 
-void Wifi::joinEnterprise(
-    const std::string& ssid, const std::string& username, const std::string& password) {
+void Wifi::joinEnterprise(const string& ssid, const string& username, const string& password) {
     joinWith(
         ssid,
         {"key_mgmt WPA-EAP", "eap PEAP", "phase2 \"auth=MSCHAPV2\"", "identity " + quoted(username),
@@ -387,7 +387,7 @@ bool Wifi::isConnected() {
     return associated && hasAddress;
 }
 
-std::string Wifi::localAddress() {
+string Wifi::localAddress() {
     std::lock_guard<std::mutex> lock(mutex);
     return inet_ntoa(lease.address);
 }
@@ -397,7 +397,7 @@ int Wifi::rssi() {
     return currentRssi;
 }
 
-std::string Wifi::ssid() {
+string Wifi::ssid() {
     std::lock_guard<std::mutex> lock(mutex);
     return currentSsid;
 }
@@ -408,8 +408,7 @@ void Wifi::bssid(uint8_t (&bssid)[6]) {
 }
 
 void Wifi::startSetupNetwork(
-    const std::string& ssid, const std::string& password, const std::string& address,
-    const std::string& netmask) {
+    const string& ssid, const string& password, const string& address, const string& netmask) {
     stopSetupNetwork();
     {
         std::lock_guard<std::mutex> lock(mutex);
@@ -424,8 +423,8 @@ void Wifi::startSetupNetwork(
     inet_aton(address.c_str(), &ip);
     inet_aton(netmask.c_str(), &mask);
 
-    std::string config =
-        std::string("interface=") + SETUP +
+    string config =
+        string("interface=") + SETUP +
         "\ndriver=nl80211\nctrl_interface=/tmp/nsclock-hostapd\nssid2=" + Supplicant::hex(ssid) +
         "\nhw_mode=g\nchannel=6\nieee80211n=1\n";
     if (!password.empty()) {
@@ -439,11 +438,11 @@ void Wifi::startSetupNetwork(
     Interfaces::setAddress(SETUP, ip, mask);
 
     // Gives out the addresses from .100, and answers every host name with the clock's.
-    const std::string network = address.substr(0, address.rfind('.') + 1);
+    const string network = address.substr(0, address.rfind('.') + 1);
     Files::write("/tmp/nsclock-dnsmasq.conf", "");
     Processes::start(
         {"/bin/dnsmasq", "--keep-in-foreground", "--conf-file=/tmp/nsclock-dnsmasq.conf",
-         std::string("--interface=") + SETUP, "--except-interface=lo", "--bind-interfaces", "--no-hosts",
+         string("--interface=") + SETUP, "--except-interface=lo", "--bind-interfaces", "--no-hosts",
          "--no-resolv", "--user=root", "--address=/#/" + address, "--dhcp-authoritative",
          "--dhcp-range=" + network + "100," + network + "200,1h",
          "--dhcp-leasefile=/tmp/nsclock-dnsmasq.leases", "--pid-file=/tmp/nsclock-dnsmasq.pid"},
@@ -474,7 +473,7 @@ bool Wifi::startScan() {
         supplicant.tell("REMOVE_NETWORK all");
         startThread();
     }
-    const std::string answer = supplicant.ask("SCAN");
+    const string answer = supplicant.ask("SCAN");
     // Busy means that a scan is running already, and its results are as good.
     if (answer != "OK\n" && answer != "FAIL-BUSY\n") {
         return false;
@@ -490,7 +489,7 @@ Wifi::ScanState Wifi::scanState() {
     return scan;
 }
 
-std::vector<Wifi::Network> Wifi::scanResults() {
+vector<Wifi::Network> Wifi::scanResults() {
     std::lock_guard<std::mutex> lock(mutex);
     return scanned;
 }
@@ -501,12 +500,12 @@ void Wifi::clearScanResults() {
     scan = ScanState::NONE;
 }
 
-std::vector<Wifi::Network> Wifi::scanNow() {
+vector<Wifi::Network> Wifi::scanNow() {
     if (!startScan()) {
         return {};
     }
     waitFor(12000, [] { return scanState() != ScanState::RUNNING; });
-    const std::vector<Network> networks = scanResults();
+    const vector<Network> networks = scanResults();
     clearScanResults();
     return networks;
 }

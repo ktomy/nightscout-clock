@@ -5,11 +5,11 @@
 #include <unistd.h>
 
 #include <cstdlib>
-#include <string>
 
 #include "platform/tc002/Files.h"
 #include "platform/tc002/Processes.h"
 #include "platform/tc002/Slots.h"
+#include "utilities/Common.h"
 
 namespace {
 // A firmware that worked once can still fail later, such as with settings it cannot handle. After this
@@ -19,18 +19,18 @@ constexpr int STARTS_BEFORE_INSTALLED = 5;
 constexpr int STARTS_BEFORE_NETWORK_ONLY = 10;
 
 // The directory that this library's own "lib" directory is in: /res, or one in memory for a test.
-std::string ownRoot() {
+string ownRoot() {
     Dl_info info;
     if (dladdr(reinterpret_cast<void*>(&ownRoot), &info) == 0) {
         return "/res";
     }
-    const std::string library = info.dli_fname;
+    const string library = info.dli_fname;
     const size_t lib = library.rfind("/lib/");
-    return lib != std::string::npos ? library.substr(0, lib) : "/res";
+    return lib != string::npos ? library.substr(0, lib) : "/res";
 }
 
 void startFirmware() {
-    std::string text;
+    string text;
     int starts = 0;
     const char* reason = "power-on";
     if (Files::read(Slots::STARTS_FILE, text)) {
@@ -41,9 +41,9 @@ void startFirmware() {
         reason = "a software restart";
     }
     starts++;
-    Files::write(Slots::STARTS_FILE, std::to_string(starts));
+    Files::write(Slots::STARTS_FILE, to_string(starts));
 
-    const std::string installed = ownRoot() + "/bin/nsclock";
+    const string installed = ownRoot() + "/bin/nsclock";
     setenv(Slots::INSTALLED_PATH_VARIABLE, installed.c_str(), 1);
     setenv(Slots::REASON_VARIABLE, reason, 1);
 
@@ -51,8 +51,8 @@ void startFirmware() {
     const char* option = starts <= STARTS_BEFORE_NETWORK_ONLY ? nullptr : "--network-only";
     Processes::closeInheritedFiles();
     for (const char candidate : {slot, Slots::INSTALLED}) {
-        const std::string path = Slots::path(candidate);
-        setenv(Slots::RUNNING_VARIABLE, std::string(1, candidate).c_str(), 1);
+        const string path = Slots::path(candidate);
+        setenv(Slots::RUNNING_VARIABLE, string(1, candidate).c_str(), 1);
         execl(path.c_str(), path.c_str(), option, static_cast<char*>(nullptr));
     }
     _exit(1);

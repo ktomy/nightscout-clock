@@ -10,6 +10,7 @@
 #include "managers/WifiManager.h"
 #include "platform/FirmwareSlots.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 #ifdef DEBUG
 #define FIRMWARE_KIND "debug"
@@ -82,7 +83,7 @@ void FirmwareUpdateManager_::findPreviousFirmware() {
     // Looks for "<prefix><version>:<kind>" and the zero that ends it.
     size_t matched = 0;
     bool inText = false;
-    std::string text;
+    string text;
     FirmwareSlots::readOther([&](const uint8_t* data, size_t size) {
         for (size_t i = 0; i < size; i++) {
             if (!inText) {
@@ -96,7 +97,7 @@ void FirmwareUpdateManager_::findPreviousFirmware() {
             }
             inText = false;
             const size_t colon = text.rfind(':');
-            const std::string kind = colon != std::string::npos ? text.substr(colon + 1) : "";
+            const string kind = colon != string::npos ? text.substr(colon + 1) : "";
             if (colon != 0 && (kind == "debug" || kind == "release")) {
                 previousVersion = text.substr(0, colon);
                 previousDebug = kind == "debug";
@@ -166,7 +167,7 @@ void FirmwareUpdateManager_::handleStart(WebRequest& request) {
     if (goingBack || !state.compare_exchange_strong(expected, State::STOPPING)) {
         request.send(
             409, "application/json",
-            std::string("{\"status\": \"error\", \"state\": \"") + stateName(expected) + "\"}");
+            string("{\"status\": \"error\", \"state\": \"") + stateName(expected) + "\"}");
         return;
     }
     // A firmware that receives an update works. If this one is new and still unconfirmed, a failed
@@ -180,7 +181,7 @@ void FirmwareUpdateManager_::handleStatusGet(WebRequest& request) {
         return;
     }
     const State current = state;
-    std::string body = std::string("{\"state\": \"") + stateName(current) + "\"";
+    string body = string("{\"state\": \"") + stateName(current) + "\"";
     if (current == State::FAILED) {
         body += ", \"error\": \"" + failureText() + "\"";
     }
@@ -192,9 +193,9 @@ void FirmwareUpdateManager_::handlePreviousGet(WebRequest& request) {
     if (!ServerManager.enforceAuthentication(request)) {
         return;
     }
-    std::string body = std::string("{\"available\": ") + (previousAvailable ? "true" : "false");
+    string body = string("{\"available\": ") + (previousAvailable ? "true" : "false");
     if (previousAvailable || previousFailed) {
-        body += std::string(", \"failed\": ") + (previousFailed ? "true" : "false");
+        body += string(", \"failed\": ") + (previousFailed ? "true" : "false");
         body += ", \"version\": \"" + previousVersion + "\", \"debug\": ";
         body += previousDebug ? "true" : "false";
     }
@@ -328,12 +329,12 @@ void FirmwareUpdateManager_::failIfStill(State current, const char* reason) {
     DEBUG_PRINTF("Firmware update failed: %s", reason);
 }
 
-std::string FirmwareUpdateManager_::failureText() const {
+string FirmwareUpdateManager_::failureText() const {
     const char* reason = failureReason;
     const char* detail = failureDetail;
-    std::string text = reason != nullptr ? reason : "unknown";
+    string text = reason != nullptr ? reason : "unknown";
     if (detail != nullptr && detail[0] != '\0') {
-        text += std::string(" (") + detail + ")";
+        text += string(" (") + detail + ")";
     }
     return text;
 }

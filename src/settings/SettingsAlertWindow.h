@@ -1,7 +1,7 @@
 #ifndef SettingsAlertWindow_h
 #define SettingsAlertWindow_h
 
-#include <vector>
+#include "utilities/Common.h"
 
 // Selected days are the days the window starts on, including windows that cross midnight.
 struct AlertWindow {
@@ -11,8 +11,7 @@ struct AlertWindow {
 };
 
 // Whether a time falls inside any of the windows. Weekday uses tm_wday numbering (0 is Sunday).
-inline bool isInsideAlertWindow(
-    const std::vector<AlertWindow>& alertWindows, int nowMinutes, int weekday) {
+inline bool isInsideAlertWindow(const vector<AlertWindow>& alertWindows, int nowMinutes, int weekday) {
     const int yesterday = (weekday + 6) % 7;
 
     for (const AlertWindow& window : alertWindows) {

@@ -8,7 +8,8 @@
 #include <chrono>
 #include <mutex>
 #include <thread>
-#include <vector>
+
+#include "utilities/Common.h"
 
 // A microcontroller beside the main processor looks after the battery. It answers requests over a serial
 // line. A message is FF 55, the command, the number of bytes that follow, these bytes, and the sum of
@@ -42,7 +43,7 @@ void take(uint8_t command, const uint8_t* payload, size_t size) {
 }
 
 // Takes the complete messages from what has arrived, and leaves the rest.
-void takeMessages(std::vector<uint8_t>& bytes) {
+void takeMessages(vector<uint8_t>& bytes) {
     size_t at = 0;
     while (bytes.size() - at >= HEADER_SIZE + 2) {
         if (bytes[at] != 0xFF || bytes[at + 1] != 0x55) {
@@ -65,7 +66,7 @@ void takeMessages(std::vector<uint8_t>& bytes) {
 }
 
 void watchBattery(int port) {
-    std::vector<uint8_t> received;
+    vector<uint8_t> received;
     while (true) {
         uint8_t request[HEADER_SIZE + 2] = {0xFF, 0x55, BATTERY, 0};
         const uint16_t check = sum(request, HEADER_SIZE);

@@ -8,6 +8,7 @@
 #include <new>
 
 #include "globals.h"
+#include "utilities/Common.h"
 
 namespace {
 class Esp32Request : public WebRequest {
@@ -28,11 +29,11 @@ public:
                 return HttpMethod::OTHER;
         }
     }
-    std::string header(const char* name) const override {
+    string header(const char* name) const override {
         const AsyncWebHeader* found = request->getHeader(name);
         return found != nullptr ? found->value().c_str() : "";
     }
-    std::string parameter(const char* name) const override {
+    string parameter(const char* name) const override {
         const AsyncWebParameter* found = request->getParam(name);
         return found != nullptr ? found->value().c_str() : "";
     }
@@ -49,11 +50,11 @@ public:
         } else {
             // Sent from the one copy there is, piece by piece: a body can be larger than what is left
             // of the memory.
-            const auto body = std::make_shared<std::string>(std::move(response.body));
+            const auto body = std::make_shared<string>(std::move(response.body));
             answer = request->beginResponse(
                 response.contentType.c_str(), body->size(),
                 [body](uint8_t* buffer, size_t space, size_t index) -> size_t {
-                    const size_t size = std::min(space, body->size() - index);
+                    const size_t size = min(space, body->size() - index);
                     memcpy(buffer, body->data() + index, size);
                     return size;
                 });

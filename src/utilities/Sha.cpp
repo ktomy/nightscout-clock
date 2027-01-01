@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+#include "utilities/Common.h"
+
 namespace {
 constexpr size_t BLOCK = 64;
 
@@ -11,7 +13,7 @@ uint32_t rotateRight(uint32_t value, int bits) { return (value >> bits) | (value
 // Splits the data into blocks, with the padding and the length that both digests end it with, and
 // hands each to `state.addBlock()` as sixteen big-endian words.
 template <typename State>
-void addAll(State& state, const std::string& data) {
+void addAll(State& state, const string& data) {
     const size_t blocks = (data.size() + 8) / BLOCK + 1;
     const uint64_t bits = static_cast<uint64_t>(data.size()) * 8;
     for (size_t block = 0; block < blocks; block++) {
@@ -117,13 +119,13 @@ struct Sha256State {
 };
 }  // namespace
 
-std::array<uint8_t, 20> sha1(const std::string& data) {
+std::array<uint8_t, 20> sha1(const string& data) {
     Sha1State state;
     addAll(state, data);
     return toBytes<20>(state.h);
 }
 
-std::array<uint8_t, 32> sha256(const std::string& data) {
+std::array<uint8_t, 32> sha256(const string& data) {
     Sha256State state;
     addAll(state, data);
     return toBytes<32>(state.h);

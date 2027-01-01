@@ -5,10 +5,11 @@
 #include "faces/52x16/BGDisplayFaceGraph.h"
 #include "faces/52x16/BGDisplayFaceText.h"
 #include "faces/52x16/BGDisplayFaceTime.h"
+#include "utilities/Common.h"
 
 static_assert(MATRIX_WIDTH == 52 && MATRIX_HEIGHT == 16, "These faces are drawn for 52x16 pixels.");
 
-std::vector<RegisteredClockFace> FaceSet::create() {
+vector<RegisteredClockFace> FaceSet::create() {
     return {
         {"simple", "Simple", new BGDisplayFaceSimple()},
         {"graph", "Full graph", new BGDisplayFaceGraph()},

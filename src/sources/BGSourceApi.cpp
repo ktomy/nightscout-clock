@@ -1,6 +1,7 @@
 #include "sources/BGSourceApi.h"
 
 #include "managers/ServerManager.h"
+#include "utilities/Common.h"
 
 void BGSourceApi::setup() {
 #ifdef DEBUG_BG_SOURCE
@@ -43,7 +44,7 @@ void BGSourceApi::HandleEntriesPost(WebRequest& request, JsonVariant json) {
         return;
     }
     auto&& data = json.as<JsonArray>();
-    std::list<GlucoseReading> readings;
+    list<GlucoseReading> readings;
     for (auto&& entry : data) {
         if (not entry.is<JsonObject>()) {
             request.send(400, "application/json", "{\"status\": \"json parsing error\"}");
@@ -55,7 +56,7 @@ void BGSourceApi::HandleEntriesPost(WebRequest& request, JsonVariant json) {
             return;
         }
         auto sgv = entryObj["sgv"].as<int>();
-        auto direction = entryObj["direction"].as<std::string>();
+        auto direction = entryObj["direction"].as<string>();
         auto trend = entryObj["trend"].as<int>();
         auto date = entryObj["date"].as<unsigned long long>();
         auto glucoseReading = GlucoseReading();
@@ -74,7 +75,7 @@ void BGSourceApi::HandleEntriesPost(WebRequest& request, JsonVariant json) {
     request.send(200, "application/json", "{\"status\": \"ok\"}");
 }
 
-void BGSourceApi::addReadings(const std::list<GlucoseReading>& readings) {
+void BGSourceApi::addReadings(const list<GlucoseReading>& readings) {
     std::lock_guard<std::mutex> lock(pendingMutex);
     pendingReadings.insert(pendingReadings.end(), readings.begin(), readings.end());
     // The main loop does not take them in setup mode.

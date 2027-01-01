@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr size_t IP_SIZE = 20;
@@ -51,7 +52,7 @@ uint16_t checksum(const uint8_t* data, size_t size, uint32_t sum = 0) {
     return static_cast<uint16_t>(~sum);
 }
 
-void addOption(std::vector<uint8_t>& packet, uint8_t option, const void* data, size_t size) {
+void addOption(vector<uint8_t>& packet, uint8_t option, const void* data, size_t size) {
     const uint8_t* bytes = static_cast<const uint8_t*>(data);
     packet.push_back(option);
     packet.push_back(static_cast<uint8_t>(size));
@@ -59,10 +60,10 @@ void addOption(std::vector<uint8_t>& packet, uint8_t option, const void* data, s
 }
 }  // namespace
 
-std::vector<uint8_t> Dhcp::buildPacket(
-    Message type, uint32_t number, const uint8_t (&mac)[6], const std::string& hostname,
-    const Lease& lease, bool renew) {
-    std::vector<uint8_t> packet(IP_SIZE + UDP_SIZE + BOOTP_SIZE);
+vector<uint8_t> Dhcp::buildPacket(
+    Message type, uint32_t number, const uint8_t (&mac)[6], const string& hostname, const Lease& lease,
+    bool renew) {
+    vector<uint8_t> packet(IP_SIZE + UDP_SIZE + BOOTP_SIZE);
     uint8_t* bootp = &packet[IP_SIZE + UDP_SIZE];
     bootp[0] = 1;  // From a client
     bootp[1] = 1;  // on Ethernet
@@ -84,12 +85,12 @@ std::vector<uint8_t> Dhcp::buildPacket(
         addOption(packet, SERVER_ID, &lease.server, 4);
     }
     if (!hostname.empty()) {
-        addOption(packet, HOSTNAME, hostname.data(), std::min<size_t>(hostname.size(), 63));
+        addOption(packet, HOSTNAME, hostname.data(), min<size_t>(hostname.size(), 63));
     }
     const uint8_t wanted[] = {NETMASK, ROUTER, NAME_SERVERS, LEASE_TIME};
     addOption(packet, WANTED, wanted, sizeof(wanted));
     packet.push_back(END);
-    packet.resize(std::max<size_t>(packet.size(), IP_SIZE + UDP_SIZE + 300));  // Some routers want this.
+    packet.resize(max<size_t>(packet.size(), IP_SIZE + UDP_SIZE + 300));  // Some routers want this.
 
     uint8_t* ip = packet.data();
     ip[0] = 0x45;
@@ -174,11 +175,11 @@ using Dhcp::Message;
 
 // Sends the request up to 4 times, and waits for an answer of this type or a refusal.
 Dhcp::Result exchange(
-    int connection, const sockaddr_ll& everybody, const uint8_t (&mac)[6], const std::string& hostname,
+    int connection, const sockaddr_ll& everybody, const uint8_t (&mac)[6], const string& hostname,
     Message type, Message wanted, bool renew, Lease& lease) {
     uint32_t number;
     System::fillRandom(reinterpret_cast<uint8_t*>(&number), sizeof(number));
-    const std::vector<uint8_t> packet = Dhcp::buildPacket(type, number, mac, hostname, lease, renew);
+    const vector<uint8_t> packet = Dhcp::buildPacket(type, number, mac, hostname, lease, renew);
     for (const int waitMs : {1000, 2000, 2000, 3000}) {
         sendto(
             connection, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*>(&everybody),
@@ -213,8 +214,7 @@ Dhcp::Result exchange(
 }
 }  // namespace
 
-Dhcp::Result Dhcp::request(
-    const std::string& interface, const std::string& hostname, bool renew, Lease& lease) {
+Dhcp::Result Dhcp::request(const string& interface, const string& hostname, bool renew, Lease& lease) {
     // Below the system's UDP, which takes no packets before the interface has an address.
     const int connection = socket(AF_PACKET, SOCK_DGRAM | SOCK_CLOEXEC, htons(ETH_P_IP));
     ifreq query = {};

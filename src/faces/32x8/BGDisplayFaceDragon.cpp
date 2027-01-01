@@ -5,6 +5,7 @@
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
+#include "utilities/Common.h"
 
 namespace {
 
@@ -88,7 +89,7 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
             int layer = cell == 't' ? 3 : ((cell - '0' - roll) % 3 + 3) % 3;
             const float flicker = std::sin(phase - col * 0.9f + row * 1.3f);
             if (flicker > 0.7f) {
-                layer = std::max(0, layer - 1);
+                layer = max(0, layer - 1);
             } else if (flicker < -0.7f) {
                 layer++;
             }
@@ -100,7 +101,7 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
             if (layer == 3) {
                 const float bob = std::sin(phase - col * 0.8f - row);
                 const int shift = bob > 0.5f ? -1 : bob < -0.5f ? 1 : 0;
-                drawRow = std::min(SPRITE_HEIGHT - 1, std::max(0, row + shift));
+                drawRow = min(SPRITE_HEIGHT - 1, max(0, row + shift));
             }
             // In range the fire is the first four in-range colors, magenta at the core out to violet.
             // Out of range the motion colors are counted back from the end of the flame, so they run out

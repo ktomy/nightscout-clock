@@ -2,6 +2,7 @@
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
+#include "utilities/Common.h"
 #include "utilities/Numbers.h"
 
 int getAverageValueForPeriod(
@@ -54,10 +55,10 @@ void BGDisplayFaceGraphBase::showGraph(
     const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
 
 #ifdef DEBUG_DISPLAY
-    std::string pixels = "Graph pixels (right to left): ";
+    string pixels = "Graph pixels (right to left): ";
     DEBUG_PRINTF("Pixel size: %d seconds\n", pixelSizeSeconds);
 
-    std::string readingsDebug = "Readings: ";
+    string readingsDebug = "Readings: ";
     for (const GlucoseReading& reading : readings) {
         readingsDebug += reading.toString() + " | ";
     }
@@ -113,7 +114,7 @@ void BGDisplayFaceGraphBase::showGraph(
         }
 
 #ifdef DEBUG_DISPLAY
-        pixels += std::to_string(y) + "(" + std::to_string(average) + ")" + " ";
+        pixels += to_string(y) + "(" + to_string(average) + ")" + " ";
 #endif
 
         DisplayManager.drawPixel(x_position + length - 1 - i, y, color);

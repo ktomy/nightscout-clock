@@ -15,6 +15,7 @@
 #include "globals.h"
 #include "platform/tc002/Multipart.h"
 #include "platform/tc002/Socket.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr int TIMEOUT_MS = 10000;
@@ -22,7 +23,7 @@ constexpr int MAX_CONNECTIONS = 24;
 constexpr size_t MAX_HEAD = 16 * 1024;
 constexpr size_t MAX_JSON = 16 * 1024;
 
-using Headers = std::vector<std::pair<std::string, std::string>>;
+using Headers = vector<std::pair<string, string>>;
 
 const char* reasonOf(int status) {
     switch (status) {
@@ -55,7 +56,7 @@ const char* reasonOf(int status) {
     }
 }
 
-HttpMethod methodOf(const std::string& name) {
+HttpMethod methodOf(const string& name) {
     return name == "GET"       ? HttpMethod::GET
            : name == "POST"    ? HttpMethod::POST
            : name == "DELETE"  ? HttpMethod::DELETE
@@ -63,8 +64,8 @@ HttpMethod methodOf(const std::string& name) {
                                : HttpMethod::OTHER;
 }
 
-std::string decode(const std::string& text) {
-    std::string decoded;
+string decode(const string& text) {
+    string decoded;
     for (size_t i = 0; i < text.size(); i++) {
         if (text[i] == '%' && i + 2 < text.size() && isxdigit(text[i + 1]) && isxdigit(text[i + 2])) {
             decoded += static_cast<char>(strtol(text.substr(i + 1, 2).c_str(), nullptr, 16));
@@ -86,39 +87,39 @@ public:
     // Reads the request up to its body.
     bool readHead() {
         size_t end;
-        while ((end = received.find("\r\n\r\n")) == std::string::npos) {
+        while ((end = received.find("\r\n\r\n")) == string::npos) {
             if (received.size() > MAX_HEAD || !receiveMore()) {
                 return false;
             }
         }
-        const std::string head = received.substr(0, end + 2);
+        const string head = received.substr(0, end + 2);
         received.erase(0, end + 4);
 
         size_t lineEnd = head.find("\r\n");
-        const std::string first = head.substr(0, lineEnd);
+        const string first = head.substr(0, lineEnd);
         const size_t space = first.find(' ');
         const size_t secondSpace = first.find(' ', space + 1);
-        if (space == std::string::npos || secondSpace == std::string::npos) {
+        if (space == string::npos || secondSpace == string::npos) {
             return false;
         }
         methodName = first.substr(0, space);
-        const std::string target = first.substr(space + 1, secondSpace - space - 1);
+        const string target = first.substr(space + 1, secondSpace - space - 1);
         const size_t mark = target.find('?');
         path = decode(target.substr(0, mark));
-        query = mark != std::string::npos ? target.substr(mark + 1) : "";
+        query = mark != string::npos ? target.substr(mark + 1) : "";
         for (size_t at = lineEnd + 2; at < head.size(); at = lineEnd + 2) {
             lineEnd = head.find("\r\n", at);
-            const std::string line = head.substr(at, lineEnd - at);
+            const string line = head.substr(at, lineEnd - at);
             const size_t colon = line.find(':');
-            if (colon != std::string::npos) {
+            if (colon != string::npos) {
                 const size_t value = line.find_first_not_of(" \t", colon + 1);
                 headers.emplace_back(
-                    line.substr(0, colon), value != std::string::npos ? line.substr(value) : "");
+                    line.substr(0, colon), value != string::npos ? line.substr(value) : "");
             }
         }
         bodyLeft = strtoul(header("Content-Length").c_str(), nullptr, 10);
         if (strcasecmp(header("Expect").c_str(), "100-continue") == 0) {
-            const std::string go = "HTTP/1.1 100 Continue\r\n\r\n";
+            const string go = "HTTP/1.1 100 Continue\r\n\r\n";
             Socket::sendAll(connection, go.data(), go.size(), TIMEOUT_MS);
         }
         return true;
@@ -126,22 +127,22 @@ public:
     size_t bodySize() const { return bodyLeft; }
 
     // The next bytes of the body; none at its end, or when the connection breaks.
-    std::string readBody() {
+    string readBody() {
         if (bodyLeft == 0 || (received.empty() && !receiveMore())) {
             return "";
         }
-        std::string piece = received.substr(0, bodyLeft);
+        string piece = received.substr(0, bodyLeft);
         received.erase(0, piece.size());
         bodyLeft -= piece.size();
         return piece;
     }
 
-    const std::string& name() const { return methodName; }
-    const std::string& pathOnly() const { return path; }
+    const string& name() const { return methodName; }
+    const string& pathOnly() const { return path; }
     bool isAnswered() const { return answered; }
 
     HttpMethod method() const override { return methodOf(methodName); }
-    std::string header(const char* wanted) const override {
+    string header(const char* wanted) const override {
         for (const auto& header : headers) {
             if (strcasecmp(header.first.c_str(), wanted) == 0) {
                 return header.second;
@@ -149,11 +150,11 @@ public:
         }
         return "";
     }
-    std::string parameter(const char* wanted) const override {
+    string parameter(const char* wanted) const override {
         for (size_t at = 0; at < query.size();) {
-            const size_t end = std::min(query.find('&', at), query.size());
-            const std::string pair = query.substr(at, end - at);
-            const size_t equals = std::min(pair.find('='), pair.size());
+            const size_t end = min(query.find('&', at), query.size());
+            const string pair = query.substr(at, end - at);
+            const size_t equals = min(pair.find('='), pair.size());
             if (decode(pair.substr(0, equals)) == wanted) {
                 return equals < pair.size() ? decode(pair.substr(equals + 1)) : "";
             }
@@ -175,13 +176,13 @@ public:
         const char* data =
             isFile ? reinterpret_cast<const char*>(response.file.data) : response.body.data();
         const size_t size = isFile ? response.file.size : response.body.size();
-        std::string head =
-            "HTTP/1.1 " + std::to_string(response.status) + " " + reasonOf(response.status) + "\r\n";
+        string head =
+            "HTTP/1.1 " + to_string(response.status) + " " + reasonOf(response.status) + "\r\n";
         if (!response.contentType.empty()) {
             head += "Content-Type: " + response.contentType + "\r\n";
         }
         if (response.status != 204 && response.status != 304) {
-            head += "Content-Length: " + std::to_string(size) + "\r\n";
+            head += "Content-Length: " + to_string(size) + "\r\n";
         }
         for (const Headers* all : {&defaultHeaders, static_cast<const Headers*>(&response.headers)}) {
             for (const auto& header : *all) {
@@ -210,10 +211,10 @@ private:
 
     const int connection;
     const Headers& defaultHeaders;
-    std::string received;
-    std::string methodName;
-    std::string path;
-    std::string query;
+    string received;
+    string methodName;
+    string path;
+    string query;
     Headers headers;
     size_t bodyLeft = 0;
     WebResponse response;
@@ -285,7 +286,7 @@ public:
 
 private:
     struct Route {
-        std::string path;
+        string path;
         RouteMatch match;
         HttpMethod method = HttpMethod::GET;
         Handler handler;
@@ -295,7 +296,7 @@ private:
         Route(const char* path, RouteMatch match) : path(path), match(match) {}
 
         bool takes(const Request& request) const {
-            const std::string& wanted = request.pathOnly();
+            const string& wanted = request.pathOnly();
             const bool below = match == RouteMatch::WITH_SUBPATHS &&
                                wanted.compare(0, path.size() + 1, path + "/") == 0;
             if (wanted != path && !below) {
@@ -386,8 +387,8 @@ private:
                 request.send(413);
                 return;
             }
-            std::string body;
-            std::string piece;
+            string body;
+            string piece;
             while (!(piece = request.readBody()).empty()) {
                 body += piece;
             }
@@ -406,7 +407,7 @@ private:
             run([&] { route.uploadHandler(request, index, data, size, final); });
             index += size;
         };
-        std::string piece;
+        string piece;
         while (!(piece = request.readBody()).empty()) {
             parts.add(piece, take);
         }
@@ -415,7 +416,7 @@ private:
 
     const uint16_t port;
     std::mutex mutex;  // Guards the routes and default headers.
-    std::vector<std::shared_ptr<Route>> routes;
+    vector<std::shared_ptr<Route>> routes;
     Headers defaultHeaders;
     Handler notFound;
     std::mutex handlerMutex;

@@ -13,6 +13,7 @@
 #include "platform/Sensors.h"
 #include "platform/System.h"
 #include "serial/improv_consume.h"
+#include "utilities/Common.h"
 #include "utilities/Numbers.h"
 
 // The getter for the instantiated singleton instance
@@ -77,9 +78,9 @@ void DisplayManager_::applySettings() {
 
 #ifdef DEBUG_BRIGHTNESS
     DEBUG_PRINTLN(
-        "Setting brightness to " + std::to_string(displayBrightness) +
+        "Setting brightness to " + to_string(displayBrightness) +
         " brightness mode: " + toString(SettingsManager.settings.brightness_mode) +
-        " and brightness level: " + std::to_string(SettingsManager.settings.brightness_level));
+        " and brightness level: " + to_string(SettingsManager.settings.brightness_level));
 #endif
 
     DisplayManager.setBrightness(displayBrightness);
@@ -92,7 +93,7 @@ void DisplayManager_::startBrightnessOverlay() {
     showBrightnessOverlay();
 }
 
-std::string DisplayManager_::brightnessOverlayText() const {
+string DisplayManager_::brightnessOverlayText() const {
     if (powerOffAfterBrightnessOverlay) {
         return "OFF";
     }
@@ -107,7 +108,7 @@ std::string DisplayManager_::brightnessOverlayText() const {
             break;
     }
     const int level = SettingsManager.settings.brightness_level;
-    return level == 0 ? std::string("MIN") : std::to_string(level * 10) + "%";
+    return level == 0 ? string("MIN") : to_string(level * 10) + "%";
 }
 
 void DisplayManager_::showBrightnessOverlay() {
@@ -307,7 +308,7 @@ void DisplayManager_::drawIndexedSprite(
     }
 }
 
-void DisplayManager_::scrollColorfulText(std::string message) {
+void DisplayManager_::scrollColorfulText(string message) {
     auto finalPosition = -1 * getTextWidth(message.c_str(), 1);
 
     float x = MATRIX_WIDTH;
@@ -344,7 +345,7 @@ void DisplayManager_::HSVtext(int16_t x, int16_t y, const char* text, bool clear
         pushFrame();
 }
 
-void DisplayManager_::drawMessage(const std::string& text, uint16_t color) {
+void DisplayManager_::drawMessage(const string& text, uint16_t color) {
     clearMatrix();
     // Faces may leave a font active that is too wide for a message.
     setFont(FONT_TYPE::SMALL);
@@ -352,12 +353,12 @@ void DisplayManager_::drawMessage(const std::string& text, uint16_t color) {
     printText(0, messageY(), text.c_str(), TEXT_ALIGNMENT::CENTER, 2);
 }
 
-void DisplayManager_::showMessage(const std::string& text, uint16_t color) {
+void DisplayManager_::showMessage(const string& text, uint16_t color) {
     drawMessage(text, color);
     update();
 }
 
-void DisplayManager_::showFatalError(std::string errorMessage, bool restart) {
+void DisplayManager_::showFatalError(string errorMessage, bool restart) {
     DEBUG_PRINTF("%s: %s\n", restart ? "Fatal error" : "Error", errorMessage.c_str());
     setFont(FONT_TYPE::SMALL);
     setTextColor(COLOR_WHITE);

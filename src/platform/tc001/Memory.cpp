@@ -6,6 +6,7 @@
 
 #include "TlsMemory.h"
 #include "globals.h"
+#include "utilities/Common.h"
 
 // All of these count only the memory malloc() can use: ESP.getFreeHeap() and MALLOC_CAP_INTERNAL also
 // count about 38 KB of IRAM that takes only 32-bit allocations, so the heap ran out while they showed
@@ -30,7 +31,7 @@ void Memory::restartIfExhausted() {
 
 // The largest block matters most: a TLS handshake fails when no single block is big enough for it. More
 // free blocks for the same free memory means a more fragmented heap.
-std::string Memory::report() {
+string Memory::report() {
     multi_heap_info_t heap;
     heap_caps_get_info(&heap, MALLOC_CAP_8BIT);
     char text[200];
@@ -40,7 +41,7 @@ std::string Memory::report() {
         "RSSI %d dBm",
         heap.total_free_bytes, heap.largest_free_block, heap.minimum_free_bytes, heap.free_blocks,
         uxTaskGetStackHighWaterMark(NULL), WiFi.isConnected() ? WiFi.RSSI() : 0);
-    std::string report = text;
+    string report = text;
 #ifdef DEBUG_MEMORY
     report += "; " + TlsMemory::stats();
 #endif

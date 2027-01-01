@@ -3,6 +3,7 @@
 #include "fonts/PixelFonts.h"
 #include "globals.h"
 #include "managers/ServerManager.h"
+#include "utilities/Common.h"
 
 namespace {
 bool showsAmPm() { return SettingsManager.settings.time_format == TIME_FORMAT::HOURS_12; }
@@ -13,7 +14,7 @@ int shownHour(const tm& time) {
 
 // Two digits, each in a place of its own width, so that a 1 does not move the others.
 struct Digits {
-    std::string text[2];
+    string text[2];
     int x[2];
     int end;
 };
@@ -23,7 +24,7 @@ Digits place(int number, bool leadingZero, int x, const TextStyle& style) {
     for (int i = 0; i < 2; i++) {
         const int digit = i == 0 ? number / 10 : number % 10;
         const char character = static_cast<char>('0' + digit);
-        digits.text[i] = i == 0 && digit == 0 && !leadingZero ? "" : std::string(1, character);
+        digits.text[i] = i == 0 && digit == 0 && !leadingZero ? "" : string(1, character);
         digits.x[i] = x + i * cell + (cell - style.font->widthOf(character) + 1) / 2;
     }
     digits.end = x + 2 * cell;
@@ -36,7 +37,7 @@ const TextStyle TIME_STYLE = {&largeFont, -1};
 
 void BGDisplayFaceTimeOnly::drawTime(bool rainbow) const {
     const tm time = ServerManager.getTimezonedTime();
-    const auto draw = [&](const std::string& text, int x, int y, const TextStyle& style) {
+    const auto draw = [&](const string& text, int x, int y, const TextStyle& style) {
         if (rainbow) {
             drawRainbowText(text, x, y, style);
         } else {
@@ -127,7 +128,7 @@ void BGDisplayFaceClock::drawClock() const {
 
 void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
+    const string text = textOf(reading);
     drawClock();
     const int arrowY = MATRIX_HEIGHT - trendArrows7.capitalHeight;
     drawArrow(reading, 0, arrowY, trendArrows7, dataIsOld);
@@ -147,7 +148,7 @@ RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& /*ctx*
 void BGDisplayFaceClock::showNoData() const {
     DisplayManager.clearMatrix();
     drawClock();
-    const std::string text = SettingsManager.settings.bg_units == BG_UNIT::MMOLL ? "-.-" : "---";
+    const string text = SettingsManager.settings.bg_units == BG_UNIT::MMOLL ? "-.-" : "---";
     const int from = clockWidth() + 2;
     const TextStyle style = fitting(text, MATRIX_WIDTH - from, FROM_LARGE);
     drawText(

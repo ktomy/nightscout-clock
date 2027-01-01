@@ -3,8 +3,9 @@
 #include "globals.h"
 #include "settings/SettingsMigration.h"
 #include "settings/SettingsTime.h"
+#include "utilities/Common.h"
 
-std::string readFaceId(JsonVariantConst value) {
+string readFaceId(JsonVariantConst value) {
     if (value.is<int>()) {
         const char* id = numberedFaceId(value.as<int>());
         if (id != nullptr) {
@@ -12,11 +13,11 @@ std::string readFaceId(JsonVariantConst value) {
         }
     }
     // Any other value is kept, and an unknown one is ignored like any unknown face.
-    return value.as<std::string>();
+    return value.as<string>();
 }
 
-std::vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
-    std::vector<FaceScheduleEntry> entries;
+vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
+    vector<FaceScheduleEntry> entries;
     if (!configured.is<JsonArrayConst>()) {
         return entries;
     }
@@ -30,7 +31,7 @@ std::vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
         }
 
         FaceScheduleEntry entry;
-        entry.startMinutes = parseTimeOfDayMinutes(item["time"].as<std::string>());
+        entry.startMinutes = parseTimeOfDayMinutes(item["time"].as<string>());
         entry.face = readFaceId(item["face"]);
         entry.brightness = item["brightness"] | 0;
 
@@ -47,8 +48,7 @@ std::vector<FaceScheduleEntry> readFaceSchedule(JsonVariantConst configured) {
     return entries;
 }
 
-void writeFaceSchedule(
-    JsonDocument& doc, const char* key, const std::vector<FaceScheduleEntry>& entries) {
+void writeFaceSchedule(JsonDocument& doc, const char* key, const vector<FaceScheduleEntry>& entries) {
     doc.remove(key);
 
     JsonArray configured = doc[key].to<JsonArray>();

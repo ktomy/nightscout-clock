@@ -8,13 +8,14 @@
 #include "managers/ServerManager.h"
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr unsigned long RAINBOW_STEP_MS = 60;
 
 bool showsMmol() { return SettingsManager.settings.bg_units != BG_UNIT::MGDL; }
 
-void drawCharacters(const std::string& text, int x, int y, const TextStyle& style) {
+void drawCharacters(const string& text, int x, int y, const TextStyle& style) {
     DisplayManager.setFont(*style.font);
     for (const char character : text) {
         const char one[] = {character, '\0'};
@@ -26,12 +27,12 @@ void drawCharacters(const std::string& text, int x, int y, const TextStyle& styl
 
 // Only the fonts with two columns between their characters are drawn closer, so that they still keep
 // one.
-const std::vector<TextStyle> BGDisplayFaceText::FROM_HUGE = {
-    {&hugeFont}, {&hugeFont, -1}, {&largeFont}, {&largeFont, -1}, {&mediumFont}, {&textFont}};
-const std::vector<TextStyle> BGDisplayFaceText::FROM_LARGE = {
+const vector<TextStyle> BGDisplayFaceText::FROM_HUGE = {{&hugeFont},      {&hugeFont, -1}, {&largeFont},
+                                                        {&largeFont, -1}, {&mediumFont},   {&textFont}};
+const vector<TextStyle> BGDisplayFaceText::FROM_LARGE = {
     {&largeFont}, {&largeFont, -1}, {&mediumFont}, {&textFont}};
 
-std::string BGDisplayFaceText::textOf(const GlucoseReading& reading) {
+string BGDisplayFaceText::textOf(const GlucoseReading& reading) {
     return formatShownReading(reading.sgv, showsMmol(), false);
 }
 
@@ -43,7 +44,7 @@ uint16_t BGDisplayFaceText::colorOf(const GlucoseReading& reading, bool dataIsOl
     return dataIsOld ? getDataOldColor() : colorOf(reading);
 }
 
-int BGDisplayFaceText::widthOf(const std::string& text, const TextStyle& style) {
+int BGDisplayFaceText::widthOf(const string& text, const TextStyle& style) {
     if (text.empty()) {
         return 0;
     }
@@ -56,12 +57,12 @@ int BGDisplayFaceText::widthOf(const std::string& text, const TextStyle& style) 
 }
 
 void BGDisplayFaceText::drawText(
-    const std::string& text, int x, int y, const TextStyle& style, uint16_t color) {
+    const string& text, int x, int y, const TextStyle& style, uint16_t color) {
     DisplayManager.setTextColor(color);
     drawCharacters(text, x, y, style);
 }
 
-void BGDisplayFaceText::drawRainbowText(const std::string& text, int x, int y, const TextStyle& style) {
+void BGDisplayFaceText::drawRainbowText(const string& text, int x, int y, const TextStyle& style) {
     const int moved = static_cast<int>(System::millis() / 20 % 256);
     DisplayManager.setTextColors([moved](int column) {
         return getRainbowColor(static_cast<uint8_t>(moved + column * 255 / MATRIX_WIDTH));
@@ -70,8 +71,7 @@ void BGDisplayFaceText::drawRainbowText(const std::string& text, int x, int y, c
     DisplayManager.setTextColor(COLOR_WHITE);
 }
 
-TextStyle BGDisplayFaceText::fitting(
-    const std::string& text, int width, const std::vector<TextStyle>& styles) {
+TextStyle BGDisplayFaceText::fitting(const string& text, int width, const vector<TextStyle>& styles) {
     for (const TextStyle& style : styles) {
         if (widthOf(text, style) <= width) {
             return style;
@@ -91,7 +91,7 @@ void BGDisplayFaceText::drawArrow(
     const GlucoseReading& reading, int x, int y, const ClockFont& arrows, bool dataIsOld,
     uint16_t freshColor) const {
     const char trend = dataIsOld ? 'X' : static_cast<char>('0' + static_cast<int>(reading.trend));
-    drawText(std::string(1, trend), x, y, arrows, dataIsOld ? getDataOldColor() : freshColor);
+    drawText(string(1, trend), x, y, arrows, dataIsOld ? getDataOldColor() : freshColor);
 }
 
 void BGDisplayFaceText::drawAgeBar(const GlucoseReading& reading, int from, int to) const {
@@ -99,7 +99,7 @@ void BGDisplayFaceText::drawAgeBar(const GlucoseReading& reading, int from, int 
 }
 
 BGDisplayFaceText::ValueWithArrow BGDisplayFaceText::placeWithArrow(
-    const std::string& text, int from, int to, const std::vector<TextStyle>& styles) {
+    const string& text, int from, int to, const vector<TextStyle>& styles) {
     ValueWithArrow place{};
     int width = 0;
     for (const TextStyle& style : styles) {
@@ -225,7 +225,7 @@ unsigned long BGDisplayFaceBigTextRainbow::getAnimationStepMillis() const { retu
 void BGDisplayFaceBigTextRainbow::showAnimationFrame(
     const GlucoseReadings& readings, unsigned long /*frame*/) const {
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
+    const string text = textOf(reading);
     const ValueWithArrow place = placeWithArrow(text, 0, MATRIX_WIDTH, FROM_HUGE);
     DisplayManager.clearMatrix();
     drawRainbowText(text, place.x, place.y, place.style);
@@ -236,9 +236,9 @@ void BGDisplayFaceBigTextRainbow::showAnimationFrame(
 // under the reading, as wide as the room it has.
 void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
-    const std::string diff = formatDiff(readings, showsMmol(), ServerManager.getUtcEpoch());
-    const int sideWidth = std::max<int>(widthOf(diff, textFont), trendArrows7.capitalHeight);
+    const string text = textOf(reading);
+    const string diff = formatDiff(readings, showsMmol(), ServerManager.getUtcEpoch());
+    const int sideWidth = max<int>(widthOf(diff, textFont), trendArrows7.capitalHeight);
     const int sideX = MATRIX_WIDTH - sideWidth;
     const TextStyle style = fitting(text, sideX - ARROW_GAP, FROM_LARGE);
     const int height = style.font->capitalHeight;

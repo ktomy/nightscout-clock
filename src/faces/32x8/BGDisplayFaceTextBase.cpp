@@ -5,6 +5,7 @@
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "readings/BGDisplayValueText.h"
+#include "utilities/Common.h"
 
 void BGDisplayFaceTextBase::showReading(
     const GlucoseReading reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment, FONT_TYPE font,
@@ -16,7 +17,7 @@ void BGDisplayFaceTextBase::showReading(
 void BGDisplayFaceTextBase::printReading(
     const GlucoseReading& reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
     FONT_TYPE font) const {
-    std::string readingToDisplay = getPrintableReading(reading.sgv, font);
+    string readingToDisplay = getPrintableReading(reading.sgv, font);
     DisplayManager.setFont(font);
 
     // A centered reading is already in the middle of the screen.
@@ -49,9 +50,9 @@ uint16_t BGDisplayFaceTextBase::getColorByBGValue(const GlucoseReading& reading)
     return getBandColor(bgLevel);
 }
 
-std::string BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) const {
+string BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) const {
     const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
-    return std::string(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
+    return string(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
 }
 
 #pragma region Show arrow

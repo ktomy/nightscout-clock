@@ -4,7 +4,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <string>
+
+#include "utilities/Common.h"
 
 // What a data source knows about the sensor, the pump and the active insulin and carbs, besides the
 // readings: only the latest of each, and any of them can be missing. Only Nightscout fills them.
@@ -60,7 +61,7 @@ inline const DeviceAge& pumpAge(const DeviceValues& values) {
 
 // Whole hours below a day, days and hours below ten days, then whole days: 14h, 4d1h, 14d. A change
 // logged by a phone whose clock is ahead of this one is 0h old.
-inline std::string ageText(const DeviceAge& age, unsigned long long nowEpoch) {
+inline string ageText(const DeviceAge& age, unsigned long long nowEpoch) {
     if (!age.known) {
         return MISSING_VALUE_TEXT;
     }
@@ -78,13 +79,13 @@ inline std::string ageText(const DeviceAge& age, unsigned long long nowEpoch) {
 }
 
 // Units with one decimal, or none from 10 units up, which leaves room for three-digit carbs.
-inline std::string iobText(float iob) {
+inline string iobText(float iob) {
     if (std::isnan(iob)) {
         return MISSING_VALUE_TEXT;
     }
     const long tenths = std::lround(iob * 10);
     if (tenths >= 100 || tenths <= -100) {
-        return std::to_string(std::lround(iob));
+        return to_string(std::lround(iob));
     }
     char text[8];
     const long size = tenths < 0 ? -tenths : tenths;
@@ -93,8 +94,8 @@ inline std::string iobText(float iob) {
 }
 
 // Whole grams.
-inline std::string cobText(float cob) {
-    return std::isnan(cob) ? MISSING_VALUE_TEXT : std::to_string(std::lround(cob));
+inline string cobText(float cob) {
+    return std::isnan(cob) ? MISSING_VALUE_TEXT : to_string(std::lround(cob));
 }
 
 // How many of `width` pixels of the battery bar are lit: none without a battery, and at least one with

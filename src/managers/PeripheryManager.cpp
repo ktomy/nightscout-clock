@@ -14,6 +14,7 @@
 #include "platform/Sensors.h"
 #include "platform/Speaker.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 #include "utilities/Rtttl.h"
 
 namespace {
@@ -60,7 +61,7 @@ int dimmedBrightness(float lux) {
         t = powf(u, 1.6f) * 0.45f;  // tops at ~45% of the range by indoor
     } else {
         // Above indoor, go logarithmic so it gets obviously brighter in bright rooms
-        const float v = std::min(lux, LUX_MAX_REF);
+        const float v = min(lux, LUX_MAX_REF);
         const float w = log10f(v / LUX_KNEE_ROOM + 1.0f) / log10f(LUX_MAX_REF / LUX_KNEE_ROOM + 1.0f);
         t = 0.45f + w * 0.55f;  // fill the remaining 55% up to MAX
     }
@@ -196,7 +197,7 @@ void PeripheryManager_::tick() {
     }
 }
 
-void PeripheryManager_::playRTTTLString(const std::string& rtttl) {
+void PeripheryManager_::playRTTTLString(const string& rtttl) {
     const Melody melody = parseRtttl(rtttl);
     if (!melody.empty()) {
         Speaker::play(melody);

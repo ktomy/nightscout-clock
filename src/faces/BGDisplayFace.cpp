@@ -4,6 +4,7 @@
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
+#include "utilities/Common.h"
 
 const uint16_t BGDisplayFace::IN_RANGE_COLORS[6] = {0xF81F, 0xE01F, 0xB19F, 0x781F, 0x401F, 0x1C9F};
 
@@ -51,7 +52,7 @@ int BGDisplayFace::getWarningQuarter(int sgv, BG_LEVEL level) {
     const int distance = low ? bands.shown(bands.low) - value : value - bands.shown(bands.high);
     const int width = low ? bands.shown(bands.low) - bands.shown(bands.urgentLow)
                           : bands.shown(bands.urgentHigh) - bands.shown(bands.high);
-    return width > 0 ? std::min(3, std::max(0, 4 * distance / width)) : 1;
+    return width > 0 ? min(3, max(0, 4 * distance / width)) : 1;
 }
 
 bool BGDisplayFace::isUrgent(BG_LEVEL level) {

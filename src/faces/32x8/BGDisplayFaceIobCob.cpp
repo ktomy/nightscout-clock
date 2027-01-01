@@ -1,6 +1,7 @@
 #include "faces/32x8/BGDisplayFaceIobCob.h"
 
 #include "globals.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr int SMALL_ICON_WIDTH = 3;
@@ -34,7 +35,7 @@ void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) const
     DisplayManager.printText(
         SMALL_ICON_WIDTH + 1, 6, iobText(values.iob).c_str(), TEXT_ALIGNMENT::LEFT, 2);
 
-    const std::string carbs = cobText(values.cob);
+    const string carbs = cobText(values.cob);
     const int carbsIconX = RIGHT_EDGE - static_cast<int>(DisplayManager.getTextWidth(carbs.c_str(), 2)) -
                            SMALL_ICON_WIDTH - 1;
     DisplayManager.drawIndexedSprite(

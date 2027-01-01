@@ -7,23 +7,25 @@
 #include <cerrno>
 #include <cstdio>
 
-bool Files::exists(const std::string& path) { return access(path.c_str(), F_OK) == 0; }
+#include "utilities/Common.h"
 
-bool Files::makeDirectory(const std::string& path) {
+bool Files::exists(const string& path) { return access(path.c_str(), F_OK) == 0; }
+
+bool Files::makeDirectory(const string& path) {
     const size_t slash = path.rfind('/');
     if (mkdir(path.c_str(), 0700) == 0 || errno == EEXIST) {
         return true;
     }
-    return errno == ENOENT && slash != std::string::npos && slash > 0 &&
+    return errno == ENOENT && slash != string::npos && slash > 0 &&
            makeDirectory(path.substr(0, slash)) && mkdir(path.c_str(), 0700) == 0;
 }
 
-bool Files::read(const std::string& path, std::string& contents) {
+bool Files::read(const string& path, string& contents) {
     const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (file < 0) {
         return false;
     }
-    std::string all;
+    string all;
     char piece[4096];
     ssize_t got;
     while ((got = ::read(file, piece, sizeof(piece))) > 0) {
@@ -39,7 +41,7 @@ bool Files::read(const std::string& path, std::string& contents) {
     return true;
 }
 
-void Files::syncDirectory(const std::string& path) {
+void Files::syncDirectory(const string& path) {
     const int directory = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (directory >= 0) {
         fsync(directory);
@@ -47,9 +49,9 @@ void Files::syncDirectory(const std::string& path) {
     }
 }
 
-bool Files::write(const std::string& path, const std::string& contents) {
-    const std::string directory = path.substr(0, path.rfind('/'));
-    const std::string temporary = path + ".new";
+bool Files::write(const string& path, const string& contents) {
+    const string directory = path.substr(0, path.rfind('/'));
+    const string temporary = path + ".new";
     if (!makeDirectory(directory)) {
         return false;
     }
@@ -75,7 +77,7 @@ bool Files::write(const std::string& path, const std::string& contents) {
     return true;
 }
 
-bool Files::tell(const std::string& path, const std::string& text) {
+bool Files::tell(const string& path, const string& text) {
     const int file = open(path.c_str(), O_WRONLY | O_CLOEXEC);
     if (file < 0) {
         return false;

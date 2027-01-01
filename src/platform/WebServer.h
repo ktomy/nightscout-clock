@@ -7,25 +7,22 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <string>
 #include <utility>
-#include <vector>
 
 #include "EmbeddedFiles.h"
+#include "utilities/Common.h"
 
 enum class HttpMethod { GET, POST, DELETE, OPTIONS, OTHER };
 
 struct WebResponse {
     int status = 200;
-    std::string contentType;
-    std::string body;
+    string contentType;
+    string body;
     // Sent in place of `body` when it has data. It has to stay where it is, as embedded files do.
     EmbeddedFile file{nullptr, 0};
-    std::vector<std::pair<std::string, std::string>> headers;
+    vector<std::pair<string, string>> headers;
 
-    void addHeader(const std::string& name, const std::string& value) {
-        headers.emplace_back(name, value);
-    }
+    void addHeader(const string& name, const string& value) { headers.emplace_back(name, value); }
 };
 
 // A request to answer. Each is answered exactly once, in its handler.
@@ -34,13 +31,13 @@ public:
     virtual ~WebRequest() = default;
     virtual HttpMethod method() const = 0;
     // Empty when the request has no such header or query parameter.
-    virtual std::string header(const char* name) const = 0;
-    virtual std::string parameter(const char* name) const = 0;
+    virtual string header(const char* name) const = 0;
+    virtual string parameter(const char* name) const = 0;
     // The same for every piece of one upload and its end.
     virtual const void* id() const = 0;
 
     virtual void send(WebResponse response) = 0;
-    void send(int status, const char* contentType = "", std::string body = "") {
+    void send(int status, const char* contentType = "", string body = "") {
         WebResponse response;
         response.status = status;
         response.contentType = contentType;

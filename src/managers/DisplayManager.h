@@ -3,11 +3,11 @@
 
 #include <atomic>
 #include <functional>
-#include <string>
 
 #include "enums.h"
 #include "managers/BrightnessValue.h"
 #include "utilities/Canvas.h"
+#include "utilities/Common.h"
 
 class DisplayManager_ {
 private:
@@ -44,12 +44,12 @@ public:
         int16_t x, int16_t y, const uint8_t sprite[], int16_t w, int16_t h, const uint16_t palette[]);
     // A word or two in the middle of the display, in place of what was there. showMessage() also sends
     // them to the LEDs.
-    void drawMessage(const std::string& text, uint16_t color);
-    void showMessage(const std::string& text, uint16_t color);
+    void drawMessage(const string& text, uint16_t color);
+    void showMessage(const string& text, uint16_t color);
     // Scrolls the message in white, readable at any brightness, until the clock restarts itself
     // after 160 s; with `restart` false, scrolls it once and returns.
-    void showFatalError(std::string errorMessage, bool restart = true);
-    void scrollColorfulText(std::string message);
+    void showFatalError(string errorMessage, bool restart = true);
+    void scrollColorfulText(string message);
     void drawPixel(uint8_t x, uint8_t y, uint16_t color, bool updateMatrix = false);
     // See Canvas::blendPixel().
     void blendPixel(int x, int y, uint16_t color, int coverage);
@@ -83,7 +83,7 @@ public:
 private:
     void startBrightnessOverlay();
     void showBrightnessOverlay();
-    std::string brightnessOverlayText() const;
+    string brightnessOverlayText() const;
     void applyBrightnessValue(const BrightnessValue& value);
     void selectButtonPrevious();
     void startPowerOff();

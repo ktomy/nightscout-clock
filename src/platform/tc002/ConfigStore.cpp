@@ -11,13 +11,14 @@
 #include "platform/tc002/Files.h"
 #include "platform/tc002/SystemNetwork.h"
 #include "settings/SettingsOverlay.h"
+#include "utilities/Common.h"
 
 EMBED_FILE(configInitial, "config_initial.json")
 EMBED_FILE(configTc002, "config_tc002.json")
 
 namespace {
-const std::string SETTINGS_FILE = DATA_DIRECTORY "/settings.json";
-const std::string SECRETS_DIRECTORY = DATA_DIRECTORY "/secrets";
+const string SETTINGS_FILE = DATA_DIRECTORY "/settings.json";
+const string SECRETS_DIRECTORY = DATA_DIRECTORY "/secrets";
 
 void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
     const DeserializationError error =
@@ -30,7 +31,7 @@ void deserializeEmbedded(JsonDocument& doc, EmbeddedFile file) {
 
 void ConfigStore::setup() { Files::makeDirectory(SECRETS_DIRECTORY); }
 
-ConfigStore::ReadResult ConfigStore::read(std::string& json) {
+ConfigStore::ReadResult ConfigStore::read(string& json) {
     if (Files::read(SETTINGS_FILE, json)) {
         return json.empty() ? ReadResult::NOTHING_SAVED : ReadResult::OK;
     }
@@ -41,16 +42,16 @@ ConfigStore::ReadResult ConfigStore::read(std::string& json) {
     return ReadResult::FAILED;
 }
 
-bool ConfigStore::write(const std::string& json) { return Files::write(SETTINGS_FILE, json); }
+bool ConfigStore::write(const string& json) { return Files::write(SETTINGS_FILE, json); }
 
-std::string ConfigStore::readSecret(const char* key) {
-    std::string value;
+string ConfigStore::readSecret(const char* key) {
+    string value;
     Files::read(SECRETS_DIRECTORY + "/" + key, value);
     return value;
 }
 
-bool ConfigStore::writeSecret(const char* key, const std::string& value) {
-    const std::string path = SECRETS_DIRECTORY + "/" + key;
+bool ConfigStore::writeSecret(const char* key, const string& value) {
+    const string path = SECRETS_DIRECTORY + "/" + key;
     if (value.empty()) {
         return unlink(path.c_str()) == 0 || errno == ENOENT;
     }
@@ -76,8 +77,8 @@ void ConfigStore::loadFactorySettings(JsonDocument& doc) {
 
     // When the clock first starts after the installation, it stays in the network that Ulanzi's firmware
     // was in. A factory reset, which has settings to replace, forgets it.
-    std::string ssid;
-    std::string password;
+    string ssid;
+    string password;
     if (!Files::exists(SETTINGS_FILE) && SystemNetwork::read(ssid, password)) {
         doc["ssid"] = ssid;
         doc["password"] = password;

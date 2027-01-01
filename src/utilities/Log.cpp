@@ -8,14 +8,15 @@
 
 #include "platform/Console.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 #include "utilities/LogBuffer.h"
 
-void Log::line(const char* function, const std::string& message) {
+void Log::line(const char* function, const string& message) {
     char prefix[80];
     snprintf(
         prefix, sizeof(prefix), "[%lu] [%s]: ", static_cast<unsigned long>(System::millis()), function);
     try {
-        std::string text = prefix + message;
+        string text = prefix + message;
         while (!text.empty() && text.back() == '\n') {
             text.pop_back();
         }

@@ -4,9 +4,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <string>
 
 #include "readings/GlucoseUnits.h"
+#include "utilities/Common.h"
 
 // Values and deltas are calculated the way Nightscout's main view does it, described in
 // docs/NIGHTSCOUT_MMOL_AND_DELTA.md. Rounding is floor(x + 0.5), JavaScript's Math.round: std::round
@@ -25,16 +25,16 @@ inline int toDisplayTenths(int sgv, bool mmol) {
 }
 
 // The on-screen text of a toDisplayTenths() value.
-inline std::string formatDisplayTenths(int tenths, bool mmol) {
+inline string formatDisplayTenths(int tenths, bool mmol) {
     if (!mmol) {
-        return std::to_string(tenths);
+        return to_string(tenths);
     }
     char buffer[16];
     snprintf(buffer, sizeof(buffer), "%d.%d", tenths / 10, tenths % 10);
     return buffer;
 }
 
-inline std::string formatReading(int sgv, bool mmol) {
+inline string formatReading(int sgv, bool mmol) {
     return formatDisplayTenths(toDisplayTenths(sgv, mmol), mmol);
 }
 
@@ -53,7 +53,7 @@ inline const char* limitText(int sgv, bool largeFont) {
 }
 
 // The on-screen text of a reading: LOW or HIGH at the sensor's limits, its value otherwise.
-inline std::string formatShownReading(int sgv, bool mmol, bool largeFont) {
+inline string formatShownReading(int sgv, bool mmol, bool largeFont) {
     const char* limit = limitText(sgv, largeFont);
     return limit != nullptr ? limit : formatReading(sgv, mmol);
 }
@@ -149,16 +149,16 @@ DeltaResult calculateDelta(const Readings& readings, int64_t nowEpoch) {
 }
 
 // A rounded delta with its sign: +5 and -12 in mg/dL, +0.2 and -1.0 in mmol/L. Zero is never -0.
-inline std::string formatDelta(double delta, bool mmol) {
+inline string formatDelta(double delta, bool mmol) {
     char value[16];
     snprintf(value, sizeof(value), mmol ? "%.1f" : "%.0f", std::fabs(delta));
-    return std::string(delta < 0 ? "-" : "+") + value;
+    return string(delta < 0 ? "-" : "+") + value;
 }
 
 // The delta text for readings at epoch seconds: "?" when Nightscout would show no delta, or when the
 // delta needs three digits and does not fit on the screen, from 100 mg/dL or 10.0 mmol/L.
 template <typename Readings>
-std::string formatDiff(const Readings& readings, bool mmol, int64_t nowEpoch) {
+string formatDiff(const Readings& readings, bool mmol, int64_t nowEpoch) {
     const DeltaResult delta = calculateDelta(readings, nowEpoch);
     if (!delta.valid) {
         return "?";

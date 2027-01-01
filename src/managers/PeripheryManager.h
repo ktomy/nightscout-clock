@@ -1,14 +1,14 @@
 #ifndef PeripheryManager_h
 #define PeripheryManager_h
 
-#include <string>
+#include "utilities/Common.h"
 
 class PeripheryManager_ {
 public:
     static PeripheryManager_& getInstance();
     void setup();
     void tick();
-    void playRTTTLString(const std::string& rtttl);
+    void playRTTTLString(const string& rtttl);
     // Whether the middle button is down, and was when the clock started, which asks for a factory reset.
     // A short press during a restart does not.
     bool isSelectHeldSinceStart() const;

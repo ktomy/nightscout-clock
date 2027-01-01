@@ -3,12 +3,13 @@
 #include "fonts/AwtrixFont.h"
 #include "fonts/MuFont.h"
 #include "managers/DisplayManager.h"
+#include "utilities/Common.h"
 
 const ClockFont& DisplayStyle::font(FONT_TYPE type) {
     return type == FONT_TYPE::LARGE ? muHeavy8ptBold : AwtrixFont;
 }
 
-void DisplayStyle::drawBrightness(const std::string& text, int /*level*/, uint16_t color) {
+void DisplayStyle::drawBrightness(const string& text, int /*level*/, uint16_t color) {
     const uint8_t brightnessIcon[7][7] = {
         {0, 0, 0, 1, 0, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 1, 1, 1, 0, 0}, {1, 1, 1, 1, 1, 1, 1},
         {0, 0, 1, 1, 1, 0, 0}, {0, 1, 0, 1, 0, 1, 0}, {0, 0, 0, 1, 0, 0, 0},

@@ -10,6 +10,7 @@
 #include "managers/ServerManager.h"
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr int GRAPH_MINUTES = 180;
@@ -119,7 +120,7 @@ void BGDisplayFaceGraph::drawGraph(
                 DisplayManager.drawPixel(x + column - 1, y + fill, color);
             }
         }
-        for (int fill = std::min(from, row); fill <= std::max(from, row); fill++) {
+        for (int fill = min(from, row); fill <= max(from, row); fill++) {
             DisplayManager.drawPixel(x + column, y + fill, color);
         }
         previous = row;
@@ -139,8 +140,8 @@ RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) c
 void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     constexpr int ROW = MATRIX_HEIGHT / 2;
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
-    const std::string diff = formatDiff(
+    const string text = textOf(reading);
+    const string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
     drawGraph(0, ROW, MATRIX_WIDTH, MATRIX_HEIGHT - ROW, GRAPH_MINUTES, readings);
     const int textWidth = widthOf(text, textFont);

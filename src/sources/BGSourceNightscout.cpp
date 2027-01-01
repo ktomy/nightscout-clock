@@ -7,8 +7,11 @@
 #include "managers/SettingsManager.h"
 #include "managers/WifiManager.h"
 #include "sources/NightscoutProperties.h"
+#include "utilities/Common.h"
 #include "utilities/Sha.h"
 #include "utilities/Text.h"
+
+static bool isEarlier(GlucoseReading a, GlucoseReading b) { return a.epoch < b.epoch; }
 
 void BGSourceNightscout::tick() {
     if (deviceValuesSchedule.takeDue(bgDisplayManager.usesDeviceValues(), ServerManager.getUtcEpoch())) {
@@ -19,8 +22,8 @@ void BGSourceNightscout::tick() {
 }
 
 void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
-    auto baseUrl = SettingsManager.settings.nightscout_url;
-    auto apiKey = SettingsManager.settings.nightscout_api_key;
+    string baseUrl = SettingsManager.settings.nightscout_url;
+    string apiKey = SettingsManager.settings.nightscout_api_key;
     bool simplifiedApi = SettingsManager.settings.nightscout_simplified_api;
 
     updateReadings(baseUrl, apiKey, simplifiedApi, readings);
@@ -30,15 +33,14 @@ void BGSourceNightscout::updateReadings(GlucoseReadings& readings) {
 }
 
 void BGSourceNightscout::updateDeviceValues() {
-    const auto& settings = SettingsManager.settings;
     Url url;
-    if (!Url::parse(settings.nightscout_url + NIGHTSCOUT_PROPERTIES_PATH, url)) {
+    if (!Url::parse(SettingsManager.settings.nightscout_url + NIGHTSCOUT_PROPERTIES_PATH, url)) {
         return;
     }
     // Read as it arrives, because a looping app's status can be large. HTTP/1.0, so the body is never
     // chunked.
     client->useHttp10(true);
-    const int responseCode = initiateCall(url, settings.nightscout_api_key);
+    int responseCode = initiateCall(url, SettingsManager.settings.nightscout_api_key);
     if (responseCode != HttpStatus::OK) {
         DEBUG_PRINTF("Nightscout properties: request failed with %d", responseCode);
     } else if (!readNightscoutProperties(client->stream(), ServerManager.getUtcEpoch(), deviceValues)) {
@@ -49,8 +51,7 @@ void BGSourceNightscout::updateDeviceValues() {
 }
 
 void BGSourceNightscout::updateReadings(
-    const std::string& baseUrl, const std::string& apiKey, bool simplifiedApi,
-    GlucoseReadings& readings) {
+    string baseUrl, string apiKey, bool simplifiedApi, GlucoseReadings& readings) {
     unsigned long long currentEpoch = ServerManager.getUtcEpoch();
     // set last epoch to now - 3 hours (we don't want to get too many readings)
     unsigned long long lastReadingEpoch = currentEpoch - BG_BACKFILL_SECONDS;
@@ -60,8 +61,8 @@ void BGSourceNightscout::updateReadings(
     }
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN(
-        "Updating NS values since epoch: " + std::to_string(lastReadingEpoch) + " (-" +
-        std::to_string((currentEpoch - lastReadingEpoch) / 60) + "m)");
+        "Updating NS values since epoch: " + to_string(lastReadingEpoch) + " (-" +
+        to_string((currentEpoch - lastReadingEpoch) / 60) + "m)");
 #endif
     // retrieve new readings until there are no new readings or until we reach
     // the point of now - 5 minutes (as we don't want readings from the future)
@@ -74,7 +75,7 @@ void BGSourceNightscout::updateReadings(
 
         // retrieve readings starting from the last reading plus one second (to not include the existing
         // reading)
-        std::list<GlucoseReading> retrievedReadings =
+        list<GlucoseReading> retrievedReadings =
             retrieveReadings(baseUrl, apiKey, simplifiedApi, lastReadingEpoch + 1, readToEpoch, 30);
 
         // if we didn't get any readings and the last reading is older than now, try to get the last
@@ -91,11 +92,11 @@ void BGSourceNightscout::updateReadings(
             DEBUG_PRINTLN("Retrieved no readings");
         } else {
             DEBUG_PRINTLN(
-                "Retrieved readings: " + std::to_string(retrievedReadings.size()) +
-                ", last reading epoch: " + std::to_string(retrievedReadings.back().epoch) + " (-" +
-                std::to_string((currentEpoch - retrievedReadings.back().epoch) / 60) + "m)" +
+                "Retrieved readings: " + to_string(retrievedReadings.size()) +
+                ", last reading epoch: " + to_string(retrievedReadings.back().epoch) + " (-" +
+                to_string((currentEpoch - retrievedReadings.back().epoch) / 60) + "m)" +
                 " Difference between first reading and last reading in minutes: " +
-                std::to_string((retrievedReadings.back().epoch - retrievedReadings.front().epoch) / 60));
+                to_string((retrievedReadings.back().epoch - retrievedReadings.front().epoch) / 60));
         }
 #endif
 
@@ -109,29 +110,28 @@ void BGSourceNightscout::updateReadings(
 
 #ifdef DEBUG_BG_SOURCE
         DEBUG_PRINTLN(
-            "Existing readings: " + std::to_string(readings.size()) +
-            ", last reading epoch: " + std::to_string(lastReadingEpoch) + " Difference to now is: " +
-            std::to_string((currentEpoch - lastReadingEpoch) / 60) + " minutes");
+            "Existing readings: " + to_string(readings.size()) +
+            ", last reading epoch: " + to_string(lastReadingEpoch) +
+            " Difference to now is: " + to_string((currentEpoch - lastReadingEpoch) / 60) + " minutes");
 #endif
 
     } while (lastReadingEpoch < currentEpoch - 5 * 60);
 }
 
-std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
-    const std::string& baseUrl, const std::string& apiKey, bool simplifiedApi,
-    unsigned long long readingSinceEpoch, unsigned long long readingToEpoch, int numberOfvalues) {
-    std::list<GlucoseReading> lastReadings;
+list<GlucoseReading> BGSourceNightscout::retrieveReadings(
+    string baseUrl, string apiKey, bool simplifiedApi, unsigned long long readingSinceEpoch,
+    unsigned long long readingToEpoch, int numberOfvalues) {
+    list<GlucoseReading> lastReadings;
 
-    const Url url =
-        prepareUrl(baseUrl, readingSinceEpoch, readingToEpoch, numberOfvalues, simplifiedApi);
+    Url url = prepareUrl(baseUrl, readingSinceEpoch, readingToEpoch, numberOfvalues, simplifiedApi);
 
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN(url.https ? "SSL Active" : "No SSL");
 #endif
 
-    auto responseCode = initiateCall(url, apiKey);
+    int responseCode = initiateCall(url, apiKey);
     requestFailed = responseCode != HttpStatus::OK;
-    std::string responseContent = client->body();
+    string responseContent = client->body();
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN("Response: " + responseContent);
 #endif
@@ -154,8 +154,7 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
                 responseContent.c_str());
             if (!firstConnectionSuccess) {
                 status = "deserialization_error";
-                DisplayManager.showFatalError(
-                    std::string("Invalid Nightscout response: ") + error.c_str());
+                DisplayManager.showFatalError(string("Invalid Nightscout response: ") + error.c_str());
             }
 
             return lastReadings;
@@ -170,8 +169,8 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
                 // sensor.epoch = v["mills"].as<unsigned long>();
                 if (v["trend"].is<int>()) {
                     reading.trend = (BG_TREND)(v["trend"].as<int>());
-                } else if (v["direction"].is<std::string>()) {
-                    reading.trend = parseDirection(v["direction"].as<std::string>());
+                } else if (v["direction"].is<string>()) {
+                    reading.trend = parseDirection(v["direction"].as<string>());
                 } else {
                     reading.trend = BG_TREND::NONE;
                 }
@@ -183,18 +182,16 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
             status = "connected";
 
             // Sort readings by epoch (no idea if they come sorted from the API)
-            lastReadings.sort([](const GlucoseReading& a, const GlucoseReading& b) -> bool {
-                return a.epoch < b.epoch;
-            });
+            lastReadings.sort(isEarlier);
 
 #ifdef DEBUG_BG_SOURCE
             if (lastReadings.size() == 0) {
                 DEBUG_PRINTLN("No readings received");
             } else {
-                std::string debugLog = "Received readings: ";
-                for (auto& reading : lastReadings) {
-                    debugLog += " " + std::to_string(reading.sgv) + " -" +
-                                std::to_string(reading.getSecondsAgo() / 60) + "m " +
+                string debugLog = "Received readings: ";
+                for (GlucoseReading reading : lastReadings) {
+                    debugLog += " " + to_string(reading.sgv) + " -" +
+                                to_string(reading.getSecondsAgo() / 60) + "m " +
                                 toString(reading.trend) + ", ";
                 }
 
@@ -208,7 +205,7 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
         DEBUG_PRINTF("Error getting readings %d\n", responseCode);
         if (!firstConnectionSuccess) {
             status = "connection_error";
-            std::string reason = std::to_string(responseCode);
+            string reason = to_string(responseCode);
             if (responseCode == HttpStatus::UNAUTHORIZED) {
                 reason = "Missing API secret";
             } else if (responseCode == HttpStatus::FORBIDDEN) {
@@ -225,16 +222,16 @@ std::list<GlucoseReading> BGSourceNightscout::retrieveReadings(
 }
 
 Url BGSourceNightscout::prepareUrl(
-    const std::string& baseUrl, unsigned long long readingSinceEpoch, unsigned long long readingToEpoch,
+    string baseUrl, unsigned long long readingSinceEpoch, unsigned long long readingToEpoch,
     int numberOfvalues, bool simplifiedApi) {
     unsigned long long currentEpoch = ServerManager.getUtcEpoch();
 
 #ifdef DEBUG_BG_SOURCE
     DEBUG_PRINTLN(
-        "Getting NS values. Reading since epoch: " + std::to_string(readingSinceEpoch) + " (-" +
-        std::to_string((currentEpoch - readingSinceEpoch) / 60) + "m)" + ", number of values: " +
-        std::to_string(numberOfvalues) + ", reading to epoch: " + std::to_string(readingToEpoch) +
-        " (-" + std::to_string((currentEpoch - readingToEpoch) / 60) + "m)");
+        "Getting NS values. Reading since epoch: " + to_string(readingSinceEpoch) + " (-" +
+        to_string((currentEpoch - readingSinceEpoch) / 60) + "m)" + ", number of values: " +
+        to_string(numberOfvalues) + ", reading to epoch: " + to_string(readingToEpoch) + " (-" +
+        to_string((currentEpoch - readingToEpoch) / 60) + "m)");
 #endif
 
     if (baseUrl == "") {
@@ -245,21 +242,21 @@ Url BGSourceNightscout::prepareUrl(
     }
 
     Url url;
-    std::string urlString;
+    string urlString;
 
     if (simplifiedApi) {
         // simplified API does not use from/to, just count of last readings.
         // We'll calculate the count based on readingSinceEpoch
         unsigned long long secondsDiff = currentEpoch - readingSinceEpoch;
         int count = secondsDiff / 5 / 60 + 1;  // assuming reading every 5 minutes
-        urlString = baseUrl + "sgv.json?brief_mode=Y&count=" + std::to_string(count);
+        urlString = baseUrl + "sgv.json?brief_mode=Y&count=" + to_string(count);
     } else {
         // Full-blown Nightscout API, supporting from/to parameters
-        std::string sinceEpoch = std::to_string(readingSinceEpoch * 1000);
-        std::string toEpoch = std::to_string(readingToEpoch * 1000);
+        string sinceEpoch = to_string(readingSinceEpoch * 1000);
+        string toEpoch = to_string(readingToEpoch * 1000);
 
         urlString = baseUrl + "api/v1/entries?find[date][$gt]=" + sinceEpoch +
-                    "&find[date][$lte]=" + toEpoch + "&count=" + std::to_string(numberOfvalues);
+                    "&find[date][$lte]=" + toEpoch + "&count=" + to_string(numberOfvalues);
     }
 
 #ifdef DEBUG_BG_SOURCE
@@ -273,15 +270,15 @@ Url BGSourceNightscout::prepareUrl(
     return url;
 }
 
-int BGSourceNightscout::initiateCall(const Url& url, const std::string& apiKey) {
+int BGSourceNightscout::initiateCall(const Url& url, string apiKey) {
     client->begin(url.toString());
 
     client->followRedirects();
     client->addHeader("Accept", "application/json");
 
     if (apiKey != "") {
-        const auto digest = sha1(apiKey);
-        const std::string hashedApiKey = Text::toHex(digest.data(), digest.size());
+        std::array<uint8_t, 20> digest = sha1(apiKey);
+        string hashedApiKey = Text::toHex(digest.data(), digest.size());
         client->addHeader("api-secret", hashedApiKey);
 #ifdef DEBUG_BG_SOURCE
         DEBUG_PRINTLN("API Key: " + apiKey);
@@ -290,7 +287,7 @@ int BGSourceNightscout::initiateCall(const Url& url, const std::string& apiKey) 
     }
 
     logNetworkAndMemoryStats("before", "Nightscout");
-    auto responseCode = client->get();
+    int responseCode = client->get();
     logNetworkAndMemoryStats("after", "Nightscout");
     return responseCode;
 }

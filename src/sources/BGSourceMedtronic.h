@@ -3,10 +3,10 @@
 
 #include <ArduinoJson.h>
 
-#include <list>
 #include <mutex>
 
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 // Medtronic CareLink, the way the CareLink Connect app (care partners) reads it.
 //
@@ -35,44 +35,44 @@ private:
         const char* cloudBase;
     };
     struct Patient {
-        std::string username;
-        std::string name;
+        string username;
+        string name;
     };
     static const Region regions[];
     const Region& region() const;
 
     // The sign-in, shared with the web server task.
     std::mutex signInMutex;
-    std::string pendingVerifier;
-    std::string pendingState;
+    string pendingVerifier;
+    string pendingState;
     unsigned long long pendingSince = 0;
-    std::string pendingCode;
+    string pendingCode;
     bool signOutRequested = false;
-    std::string signInError;
-    std::string accountJson = "null";
+    string signInError;
+    string accountJson = "null";
 
     // Kept by the main loop.
-    std::string refreshToken;
-    std::string accessToken;
+    string refreshToken;
+    string accessToken;
     unsigned long long accessTokenExpires = 0;
-    std::string username;
-    std::string role;
-    std::list<Patient> patients;
-    std::string patientUsername;
+    string username;
+    string role;
+    list<Patient> patients;
+    string patientUsername;
 
-    std::string startSignIn();
-    bool acceptRedirect(const std::string& code, const std::string& state, std::string& error);
+    string startSignIn();
+    bool acceptRedirect(const string& code, const string& state, string& error);
     void handleSignInRequests();
     // A care partner who follows several patients and has chosen none.
     bool waitingForPatient() const;
-    void setSignInError(const std::string& error);
-    void forgetSignIn(const std::string& reason);
-    bool exchangeCode(const std::string& code, const std::string& verifier);
+    void setSignInError(const string& error);
+    void forgetSignIn(const string& reason);
+    bool exchangeCode(const string& code, const string& verifier);
     bool refreshAccessToken();
-    bool requestToken(const std::string& body, bool isRefresh);
+    bool requestToken(const string& body, bool isRefresh);
     bool loadAccount();
     void updateAccountJson();
-    bool getJson(const std::string& url, JsonDocument& doc, const char* what);
+    bool getJson(const string& url, JsonDocument& doc, const char* what);
     bool getDisplayMessage(JsonDocument& doc);
     BG_TREND parseTrend(const char* trend) const;
 };

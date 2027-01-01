@@ -2,6 +2,7 @@
 
 #include "globals.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr int BATTERY_INDICATOR_X = 11;
@@ -39,8 +40,8 @@ void BGDisplayFaceBatteryUptime::showSystemInfo() const {
     // The previous face may have left LARGE selected, which is too wide for this layout.
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
 
-    std::string batteryText = std::to_string(BATTERY_PERCENT) + "%";
-    std::string uptimeText = formatUptime();
+    string batteryText = to_string(BATTERY_PERCENT) + "%";
+    string uptimeText = formatUptime();
 
     showBatteryIndicator();
 
@@ -60,18 +61,18 @@ void BGDisplayFaceBatteryUptime::showBatteryIndicator() const {
     }
 }
 
-std::string BGDisplayFaceBatteryUptime::formatUptime() const {
+string BGDisplayFaceBatteryUptime::formatUptime() const {
     const uint64_t uptimeMinutes = System::uptimeSeconds() / 60;
 
     if (uptimeMinutes < 100) {
-        return std::to_string(uptimeMinutes) + "M";
+        return to_string(uptimeMinutes) + "M";
     }
 
     uint64_t uptimeHours = uptimeMinutes / 60;
     if (uptimeHours < 100) {
-        return std::to_string(uptimeHours) + "H";
+        return to_string(uptimeHours) + "H";
     }
 
     uint64_t uptimeDays = uptimeHours / 24;
-    return std::to_string(uptimeDays) + "D";
+    return to_string(uptimeDays) + "D";
 }

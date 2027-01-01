@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <utility>
-#include <vector>
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
@@ -23,6 +22,7 @@
 #include "utilities/Text.h"
 
 #ifdef DEBUG
+#include "utilities/Common.h"
 #include "utilities/LogBuffer.h"
 #endif
 
@@ -48,13 +48,13 @@ const char* JSON = "application/json";
 const char* STATUS_OK = "{\"status\": \"ok\"}";
 const char* JSON_PARSING_ERROR = "{\"status\": \"json parsing error\"}";
 
-std::string getCookieValue(const std::string& cookieHeader, const std::string& name) {
+string getCookieValue(const string& cookieHeader, const string& name) {
     size_t pos = 0;
     while (pos < cookieHeader.length()) {
-        const size_t end = std::min(cookieHeader.find(';', pos), cookieHeader.length());
-        const std::string pair = Text::trim(cookieHeader.substr(pos, end - pos));
+        const size_t end = min(cookieHeader.find(';', pos), cookieHeader.length());
+        const string pair = Text::trim(cookieHeader.substr(pos, end - pos));
         const size_t eq = pair.find('=');
-        if (eq != std::string::npos && eq > 0 && Text::trim(pair.substr(0, eq)) == name) {
+        if (eq != string::npos && eq > 0 && Text::trim(pair.substr(0, eq)) == name) {
             return pair.substr(eq + 1);
         }
         pos = end + 1;
@@ -62,12 +62,12 @@ std::string getCookieValue(const std::string& cookieHeader, const std::string& n
     return "";
 }
 
-std::string buildAuthCookie(const std::string& token, int maxAgeSeconds) {
-    return std::string(WEB_AUTH_COOKIE_NAME) + "=" + token +
-           "; Max-Age=" + std::to_string(maxAgeSeconds) + "; Path=/; SameSite=Strict; HttpOnly";
+string buildAuthCookie(const string& token, int maxAgeSeconds) {
+    return string(WEB_AUTH_COOKIE_NAME) + "=" + token + "; Max-Age=" + to_string(maxAgeSeconds) +
+           "; Path=/; SameSite=Strict; HttpOnly";
 }
 
-void sendWithCookie(WebRequest& request, const std::string& cookie) {
+void sendWithCookie(WebRequest& request, const string& cookie) {
     WebResponse response;
     response.contentType = JSON;
     response.body = STATUS_OK;
@@ -95,7 +95,7 @@ bool ServerManager_::isRequestAuthenticated(const WebRequest& request) const {
     return getCookieValue(request.header("Cookie"), WEB_AUTH_COOKIE_NAME) == webAuthToken;
 }
 
-std::string ServerManager_::generateAuthToken() {
+string ServerManager_::generateAuthToken() {
     uint8_t random[16];
     System::fillRandom(random, sizeof(random));
     return Text::toHex(random, sizeof(random));
@@ -116,14 +116,14 @@ void ServerManager_::handleFacesGet(WebRequest& request) {
 
     JsonDocument doc;
     JsonArray faces = doc.to<JsonArray>();
-    const std::vector<RegisteredClockFace>& allFaces = bgDisplayManager.getFaces();
+    const vector<RegisteredClockFace>& allFaces = bgDisplayManager.getFaces();
     for (size_t index = 0; index < allFaces.size(); index++) {
         JsonObject item = faces.add<JsonObject>();
         item["id"] = allFaces[index].id;
         item["name"] = allFaces[index].name;
         item["active"] = bgDisplayManager.isFaceActive(static_cast<int>(index));
     }
-    std::string body;
+    string body;
     serializeJson(doc, body);
     request.send(200, JSON, body);
 }
@@ -149,7 +149,7 @@ void ServerManager_::handleFacePost(WebRequest& request, JsonVariant json) {
         return;
     }
 
-    const std::string id = json["face"].as<std::string>();
+    const string id = json["face"].as<string>();
     if (!bgDisplayManager.requestFace(id)) {
         request.send(400, JSON, "{\"status\": \"error\", \"error\": \"unknown face id\"}");
         return;
@@ -197,7 +197,7 @@ void ServerManager_::handleLogin(WebRequest& request, JsonVariant json) {
         request.send(200, JSON, "{\"status\": \"disabled\"}");
         return;
     }
-    if (json["password"].as<std::string>() != SettingsManager.settings.web_auth_password) {
+    if (json["password"].as<string>() != SettingsManager.settings.web_auth_password) {
         request.send(401, JSON, "{\"status\": \"invalid\"}");
         return;
     }
@@ -225,7 +225,7 @@ void ServerManager_::addAuthRoutes() {
         [this](WebRequest& request) {
             request.send(
                 200, JSON,
-                std::string("{\"enabled\": ") + boolText(isWebAuthEnabled()) + ", \"authenticated\": " +
+                string("{\"enabled\": ") + boolText(isWebAuthEnabled()) + ", \"authenticated\": " +
                     boolText(isRequestAuthenticated(request)) + ", \"hasPassword\": " +
                     boolText(SettingsManager.settings.web_auth_password.length() > 0) + "}");
         },
@@ -251,8 +251,8 @@ void ServerManager_::handleAlarmPost(WebRequest& request, JsonVariant json) {
         return;
     }
 
-    const std::string melody = Text::trim(json["rtttl"].as<std::string>());
-    if (melody.find(':') == std::string::npos) {
+    const string melody = Text::trim(json["rtttl"].as<string>());
+    if (melody.find(':') == string::npos) {
         request.send(400, JSON, "{\"status\": \"invalid melody\"}");
         return;
     }
@@ -282,7 +282,7 @@ void ServerManager_::addSettingsRoutes() {
             if (!enforceAuthentication(request)) {
                 return;
             }
-            std::string json;
+            string json;
             if (!SettingsManager.readConfigJson(json)) {
                 request.send(500, JSON, "{\"status\": \"error\", \"error\": \"settings unreadable\"}");
                 return;
@@ -329,7 +329,7 @@ void ServerManager_::handleDisplayPowerPost(WebRequest& request, JsonVariant jso
         request.send(400, JSON, "{\"status\": \"power key not found\"}");
         return;
     }
-    const std::string power = json["power"].as<std::string>();
+    const string power = json["power"].as<string>();
     if (power != "on" && power != "off") {
         request.send(400, JSON, "{\"status\": \"Invalid power state\"}");
         return;
@@ -381,19 +381,19 @@ void ServerManager_::addDisplayRoutes() {
 // Whether the clock is connected, the internet is reachable, the setup network is open, and the state
 // of the data source.
 void ServerManager_::handleStatusGet(WebRequest& request) {
-    std::string status = std::string("{\"isConnected\": ") + boolText(WifiManager.isConnected);
-    status += std::string(", \"hasInternet\": ") + boolText(Wifi::hasInternet());
-    status += std::string(", \"isInAPMode\": ") + boolText(WifiManager.isInAPMode);
+    string status = string("{\"isConnected\": ") + boolText(WifiManager.isConnected);
+    status += string(", \"hasInternet\": ") + boolText(Wifi::hasInternet());
+    status += string(", \"isInAPMode\": ") + boolText(WifiManager.isInAPMode);
     // Signal strength of the home network in dBm; 0 when the clock is not connected to one.
     status += ", \"rssi\": " +
-              std::to_string(WifiManager.isConnected && !WifiManager.isInAPMode ? Wifi::rssi() : 0);
+              to_string(WifiManager.isConnected && !WifiManager.isInAPMode ? Wifi::rssi() : 0);
     status += ", \"bgSource\": \"" + toString(bgSourceManager.getCurrentSourceType());
     status += "\", \"bgSourceStatus\": \"" + bgSourceManager.getSourceStatus();
     // This runs in the web server task, so it reads the main loop's snapshot, not the list.
     const GlucoseReading latest = bgSourceManager.getLatestReading();
-    status += "\", \"sgv\": " + std::to_string(latest.sgv);
+    status += "\", \"sgv\": " + to_string(latest.sgv);
     status +=
-        std::string(", \"hasRecentData\": ") +
+        string(", \"hasRecentData\": ") +
         boolText(
             !latest.isEmpty() &&
             latest.getSecondsAgo() <= 60 * SettingsManager.settings.bg_data_too_old_threshold_minutes);
@@ -414,7 +414,7 @@ void ServerManager_::handleWifiScanGet(WebRequest& request) {
     if (!enforceAuthentication(request)) {
         return;
     }
-    std::vector<Wifi::Network> around;
+    vector<Wifi::Network> around;
     const WifiManager_::ScanAnswer answer = WifiManager.scanForNetworks(around);
     if (answer != WifiManager_::ScanAnswer::DONE) {
         const bool failed = answer == WifiManager_::ScanAnswer::FAILED;
@@ -436,7 +436,7 @@ void ServerManager_::handleWifiScanGet(WebRequest& request) {
         network["rssi"] = found.rssi;
         network["open"] = found.open;
     }
-    std::string body;
+    string body;
     serializeJson(doc, body);
     request.send(200, JSON, std::move(body));
 }
@@ -504,7 +504,7 @@ static void addEmbeddedFileRoute(
     snprintf(etag, sizeof(etag), "\"%lx\"", static_cast<unsigned long>(crc32(0, file.data, file.size)));
     web.on(
         path, HttpMethod::GET,
-        [file, contentType, gzipped, etag = std::string(etag)](WebRequest& request) {
+        [file, contentType, gzipped, etag = string(etag)](WebRequest& request) {
             WebResponse response;
             if (request.header("If-None-Match") == etag) {
                 response.status = 304;

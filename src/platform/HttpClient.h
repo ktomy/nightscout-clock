@@ -4,7 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
+
+#include "utilities/Common.h"
 
 namespace HttpStatus {
 constexpr int OK = 200;
@@ -39,8 +40,8 @@ public:
     virtual ~HttpClient() = default;
 
     // Closes the previous request if end() was not called.
-    virtual bool begin(const std::string& url) = 0;
-    virtual void addHeader(const std::string& name, const std::string& value) = 0;
+    virtual bool begin(const string& url) = 0;
+    virtual void addHeader(const string& name, const string& value) = 0;
     // Keeps this header of the answer for header().
     virtual void collectHeader(const char* name) = 0;
     virtual void followRedirects() = 0;
@@ -53,13 +54,13 @@ public:
 
     // The HTTP status, or a negative number when there was no answer.
     virtual int get() = 0;
-    virtual int post(const std::string& body) = 0;
+    virtual int post(const string& body) = 0;
 
-    virtual std::string header(const char* name) = 0;
+    virtual string header(const char* name) = 0;
     // -1 when the server does not say.
     virtual int size() = 0;
     // The whole body; cut short, or empty, when the connection breaks or memory runs out.
-    virtual std::string body() = 0;
+    virtual string body() = 0;
     virtual ByteStream& stream() = 0;
 
     virtual void end() = 0;

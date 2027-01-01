@@ -2,7 +2,8 @@
 #define BrightnessValue_h
 
 #include <cstring>
-#include <string>
+
+#include "utilities/Common.h"
 
 // A brightness the middle button can select, by the name the HTTP API uses for it: "off", "red",
 // "min", "10" to "100" in steps of 10, "auto_linear" or "auto_dimmed".
@@ -41,7 +42,7 @@ inline bool parseBrightnessValue(const char* text, BrightnessValue& value) {
         return true;
     }
     for (int level = 1; level <= 10; level++) {
-        if (std::to_string(level * 10) == text) {
+        if (to_string(level * 10) == text) {
             value = {BrightnessValue::MANUAL, level};
             return true;
         }
@@ -49,7 +50,7 @@ inline bool parseBrightnessValue(const char* text, BrightnessValue& value) {
     return false;
 }
 
-inline std::string brightnessValueName(const BrightnessValue& value) {
+inline string brightnessValueName(const BrightnessValue& value) {
     switch (value.kind) {
         case BrightnessValue::OFF:
             return "off";
@@ -62,7 +63,7 @@ inline std::string brightnessValueName(const BrightnessValue& value) {
         case BrightnessValue::MANUAL:
             break;
     }
-    return value.level <= 0 ? "min" : std::to_string(value.level * 10);
+    return value.level <= 0 ? "min" : to_string(value.level * 10);
 }
 
 #endif

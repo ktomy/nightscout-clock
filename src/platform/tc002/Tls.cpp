@@ -10,6 +10,7 @@
 #include "globals.h"
 #include "platform/System.h"
 #include "platform/tc002/Socket.h"
+#include "utilities/Common.h"
 
 namespace {
 int sendBytes(void* connection, const unsigned char* data, size_t size) {
@@ -69,7 +70,7 @@ bool Tls::waitFor(int result, int timeoutMs) const {
     return result == MBEDTLS_ERR_SSL_WANT_WRITE && Socket::waitToWrite(connection, timeoutMs);
 }
 
-bool Tls::connect(int socket, const std::string& host, int timeoutMs) {
+bool Tls::connect(int socket, const string& host, int timeoutMs) {
     close();
     connection = socket;
     session = std::make_unique<Session>();

@@ -5,6 +5,7 @@
 
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
+#include "utilities/Common.h"
 
 namespace {
 
@@ -77,9 +78,9 @@ int runDash(int band, int col, unsigned long frame) {
 
 // The darkest shade of a color whose lit channels still light at the lowest brightness.
 uint16_t dim(uint16_t color) {
-    const uint16_t r = std::min<uint16_t>((color >> 11) & 0x1F, 24);
-    const uint16_t g = std::min<uint16_t>((color >> 5) & 0x3F, 46);
-    const uint16_t b = std::min<uint16_t>(color & 0x1F, 24);
+    const uint16_t r = min<uint16_t>((color >> 11) & 0x1F, 24);
+    const uint16_t g = min<uint16_t>((color >> 5) & 0x3F, 46);
+    const uint16_t b = min<uint16_t>(color & 0x1F, 24);
     return (r << 11) | (g << 5) | b;
 }
 
@@ -223,8 +224,7 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
                 if (UNICORN_ART[row][col] < 'a') {
                     continue;
                 }
-                for (int near = std::max(0, row - 1); near <= std::min(SPRITE_HEIGHT - 1, row + 1);
-                     near++) {
+                for (int near = max(0, row - 1); near <= min(SPRITE_HEIGHT - 1, row + 1); near++) {
                     if (UNICORN_ART[near][col] == '.') {
                         DisplayManager.drawPixel(col, near, 0);
                     }
@@ -259,10 +259,10 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
                 } else if (inRange && !mixes) {
                     // The bands hold their colors while single cells twinkle at random: a flash of the
                     // next band's color, then a darker shade.
-                    const uint16_t held = IN_RANGE_COLORS[std::min(4, band)];
+                    const uint16_t held = IN_RANGE_COLORS[min(4, band)];
                     const int age = twinkleAge(cellId, frame);
                     color = age < 0   ? held
-                            : age < 2 ? IN_RANGE_COLORS[(std::min(4, band) + 1) % MANE_BANDS]
+                            : age < 2 ? IN_RANGE_COLORS[(min(4, band) + 1) % MANE_BANDS]
                                       : shade(held, 0.55f);
                 } else if (urgent) {
                     // Past an urgent limit the lights are steady dark stripes.
@@ -275,12 +275,12 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
                     const int dash = runDash(band, col, frame);
                     // Every third band holds the neighbouring band's color when the reading is near it.
                     const uint16_t held = mixes && index % 3 == 0 ? neighbour
-                                          : inRange               ? IN_RANGE_COLORS[std::min(4, band)]
+                                          : inRange               ? IN_RANGE_COLORS[min(4, band)]
                                                                   : getMotionColor(level, 1, index, 0);
                     // A shadow trails the light, so it reads as a comet rather than a blink.
                     // The light is the next band's color in range, so the mane never shows white.
                     const uint16_t light = inRange && !(mixes && index % 3 == 0)
-                                               ? IN_RANGE_COLORS[(std::min(4, band) + 1) % MANE_BANDS]
+                                               ? IN_RANGE_COLORS[(min(4, band) + 1) % MANE_BANDS]
                                                : held;
                     color = dash < 2 ? light : dash < 6 ? shade(held, 0.62f) : held;
                 }
@@ -293,7 +293,7 @@ void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsign
                         : inRange                        ? IN_RANGE_COLORS[(index + step) % MANE_BANDS]
                                                          : getMotionColor(level, 1, index, step);
             } else if (inRange) {
-                color = IN_RANGE_COLORS[std::min(4, band)];
+                color = IN_RANGE_COLORS[min(4, band)];
             } else {
                 // One color would merge the bands into a block, so odd bands are darker.
                 color = band % 2 == 1 ? shade(getBandColor(level), 0.62f) : getBandColor(level);

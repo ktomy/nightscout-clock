@@ -9,6 +9,8 @@
 
 #include <cerrno>
 
+#include "utilities/Common.h"
+
 static bool waitFor(int connection, short event, int timeoutMs) {
     pollfd wait = {connection, event, 0};
     int result;
@@ -22,12 +24,12 @@ bool Socket::waitToWrite(int connection, int timeoutMs) {
     return waitFor(connection, POLLOUT, timeoutMs);
 }
 
-int Socket::connect(const std::string& host, uint16_t port, int timeoutMs) {
+int Socket::connect(const string& host, uint16_t port, int timeoutMs) {
     addrinfo hints = {};
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     addrinfo* addresses = nullptr;
-    if (getaddrinfo(host.c_str(), std::to_string(port).c_str(), &hints, &addresses) != 0) {
+    if (getaddrinfo(host.c_str(), to_string(port).c_str(), &hints, &addresses) != 0) {
         errno = EADDRNOTAVAIL;
         return -1;
     }

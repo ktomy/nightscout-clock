@@ -3,12 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
+
+#include "utilities/Common.h"
 
 // Connections that do not wait longer than they are told to.
 namespace Socket {
 // The connection, or -1 with the reason in errno. It never blocks; the functions below wait.
-int connect(const std::string& host, uint16_t port, int timeoutMs);
+int connect(const string& host, uint16_t port, int timeoutMs);
 bool waitToRead(int connection, int timeoutMs);
 bool waitToWrite(int connection, int timeoutMs);
 // The timeout is for each pause.

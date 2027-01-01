@@ -1,7 +1,5 @@
 #include "App.h"
 
-#include <string>
-
 #include "globals.h"
 #include "managers/BGAlarmManager.h"
 #include "managers/BGDisplayManager.h"
@@ -18,6 +16,7 @@
 
 #ifdef WOKWI
 #include "serial/WokwiConsole.h"
+#include "utilities/Common.h"
 #endif
 
 namespace {
@@ -26,8 +25,8 @@ float apModeHintPosition = MATRIX_WIDTH;  // Start the scrolling right after the
 void showJoinAP() {
     SettingsManager.settings.brightness_mode = BRIGHTNES_MODE::MANUAL;
     DisplayManager.setBrightness(70);
-    const std::string hint = "Join " + SettingsManager.settings.hostname +
-                             " Wi-fi network and go to http://" + WifiManager.myIP + "/";
+    const string hint = "Join " + SettingsManager.settings.hostname +
+                        " Wi-fi network and go to http://" + WifiManager.myIP + "/";
 
     if (apModeHintPosition < -240) {
         apModeHintPosition = MATRIX_WIDTH;

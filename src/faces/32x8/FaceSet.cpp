@@ -20,10 +20,11 @@
 #include "faces/32x8/BGDisplayFaceTimeOnly.h"
 #include "faces/32x8/BGDisplayFaceUnicorn.h"
 #include "faces/32x8/BGDisplayFaceValueAndDiff.h"
+#include "utilities/Common.h"
 
 static_assert(MATRIX_WIDTH == 32 && MATRIX_HEIGHT == 8, "These faces are drawn for 32x8 pixels.");
 
-std::vector<RegisteredClockFace> FaceSet::create() {
+vector<RegisteredClockFace> FaceSet::create() {
     return {
         {"simple", "Simple", new BGDisplayFaceSimple()},
         {"graph", "Full graph", new BGDisplayFaceGraph()},

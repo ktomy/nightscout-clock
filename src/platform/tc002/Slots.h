@@ -1,9 +1,8 @@
 #ifndef TC002_SLOTS_H
 #define TC002_SLOTS_H
 
-#include <string>
-
 #include "platform/tc002/Files.h"
+#include "utilities/Common.h"
 
 // The places firmware can be in, which the launcher and the firmware share. 'f' is the firmware that
 // was installed with the launcher in the "res" partition; updates go to the files 'a' and 'b' on the
@@ -43,7 +42,7 @@ struct State {
 
 State read();
 bool write(const State& state);
-std::string path(char slot);
+string path(char slot);
 
 // What the launcher does: ends a trial that did not work, records one that begins, and returns the
 // firmware to start.

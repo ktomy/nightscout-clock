@@ -77,6 +77,15 @@ For releases, follow the canonical procedure in `CONTRIBUTING.md`.
 
 Follow `.clang-format` for C++ changes: 4-space indentation, no tabs, attached braces, left-aligned pointers, sorted includes, and a line limit of 105 columns. Run `scripts/check_format.sh` after changing C++ files in `src/` or `test/`, and `scripts/check_format.sh --fix` to format them; CI runs the same check on every pull request and push to `main` with clang-format 21.1.8, whose output other versions can differ from in a few lines. Keep layout by hand inside `// clang-format off` / `// clang-format on` only where it carries meaning, such as the one-row-per-line pixel bitmaps in `src/faces/32x8/BGDisplayFaceTextBase.cpp`. Match the existing style before submitting firmware changes.
 
+Write C++ that a developer who does not work in C++ every day can read, as plainly as the firmware was when it was Arduino code:
+
+- Text is `string`, with `to_string`, and lists are `vector` or `list`, as `src/utilities/Common.h` names them, with `min` and `max`. Write `std::` only for what that file does not name.
+- Pass values, not references or pointers: strings and small structs by value. Use `&` and `*` only where they are needed: for an object that others keep and use (a font, the data source, a platform object such as the HTTP client), for one too large to copy (the readings, the settings, a JSON document), for one a function fills in or changes, and for C and system functions.
+- `const` only on tables and named constants, which keeps them in the TC001's flash instead of its memory, on text as `const char*`, and on a reference that stays. Not on local variables, on parameters passed by value, or after member functions.
+- Named functions instead of lambdas. A lambda only where an interface takes a callback that needs values from around it, as a web route or a thread does. No templates of our own. `auto` is fine.
+- `static` for a function or constant that only its file uses, not an unnamed namespace.
+- Plain loops and `if`s, not tables walked with pointers, chained conditional expressions or other compact forms.
+
 Change only the lines a change needs: do not reformat, reindent, rewrap or re-save lines that are otherwise unchanged, in any file type. Every text file has LF line endings, no trailing whitespace, and one newline at the end. Run `scripts/check_whitespace.py` before committing; CI runs it on every pull request and push to `main`, and it fails on any hunk that changes only whitespace or line breaks. A deliberate formatting-only commit, such as applying a formatter, passes only when `.git-blame-ignore-revs` lists it, which a later commit of the same push or pull request can add.
 
 Use the repository's current naming patterns instead of introducing a new scheme:

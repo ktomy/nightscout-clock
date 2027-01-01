@@ -8,11 +8,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
-#include <vector>
 
 #include "globals.h"
 #include "platform/tc002/Socket.h"
 #include "platform/tc002/Tls.h"
+#include "utilities/Common.h"
 #include "utilities/Url.h"
 
 namespace {
@@ -26,11 +26,9 @@ constexpr size_t MAX_LINE = 16 * 1024;
 constexpr int NOT_CONNECTED = -1;
 constexpr int NO_ANSWER = -11;
 
-using Header = std::pair<std::string, std::string>;
+using Header = std::pair<string, string>;
 
-bool isSameName(const std::string& a, const std::string& b) {
-    return strcasecmp(a.c_str(), b.c_str()) == 0;
-}
+bool isSameName(const string& a, const string& b) { return strcasecmp(a.c_str(), b.c_str()) == 0; }
 
 // An open connection, encrypted or not, with what has arrived on it and was not read yet.
 class Connection {
@@ -59,7 +57,7 @@ public:
     bool isOpen() {
         return socket >= 0 && (start < end || !(encrypted ? tls.isClosed() : Socket::isClosed(socket)));
     }
-    bool send(const std::string& data, int timeoutMs) {
+    bool send(const string& data, int timeoutMs) {
         return socket >= 0 && (encrypted ? tls.sendAll(data.data(), data.size(), timeoutMs)
                                          : Socket::sendAll(socket, data.data(), data.size(), timeoutMs));
     }
@@ -71,13 +69,13 @@ public:
                   : encrypted ? tls.receive(buffer, sizeof(buffer), timeoutMs)
                               : Socket::receive(socket, buffer, sizeof(buffer), timeoutMs);
         }
-        size = std::min(size, end - start);
+        size = min(size, end - start);
         memcpy(target, buffer + start, size);
         start += size;
         return size;
     }
     // Without the line end.
-    bool readLine(std::string& line, int timeoutMs) {
+    bool readLine(string& line, int timeoutMs) {
         line.clear();
         char c;
         while (line.size() < MAX_LINE && read(&c, 1, timeoutMs) == 1) {
@@ -103,7 +101,7 @@ private:
 
 class LinuxHttpClient : public HttpClient, private ByteStream {
 public:
-    bool begin(const std::string& address) override {
+    bool begin(const string& address) override {
         end();
         Url parsed;
         if (!Url::parse(address, parsed)) {
@@ -115,7 +113,7 @@ public:
         redirects = false;
         return true;
     }
-    void addHeader(const std::string& name, const std::string& value) override {
+    void addHeader(const string& name, const string& value) override {
         headers.emplace_back(name, value);
     }
     void collectHeader(const char* name) override { collected.emplace_back(name, ""); }
@@ -126,9 +124,9 @@ public:
     void useHttp10(bool newHttp10) override { http10 = newHttp10; }
 
     int get() override { return request("GET", ""); }
-    int post(const std::string& body) override { return request("POST", body); }
+    int post(const string& body) override { return request("POST", body); }
 
-    std::string header(const char* name) override {
+    string header(const char* name) override {
         for (const Header& header : collected) {
             if (isSameName(header.first, name)) {
                 return header.second;
@@ -137,8 +135,8 @@ public:
         return "";
     }
     int size() override { return contentLength; }
-    std::string body() override {
-        std::string text;
+    string body() override {
+        string text;
         char piece[4096];
         size_t size;
         while ((size = readBody(piece, sizeof(piece))) > 0) {
@@ -162,9 +160,9 @@ public:
     bool isConnected() override { return connection.isOpen(); }
 
 private:
-    int request(const char* method, const std::string& body) {
-        std::string verb = method;
-        std::string content = body;
+    int request(const char* method, const string& body) {
+        string verb = method;
+        string content = body;
         for (int i = 0; i <= MAX_REDIRECTS; i++) {
             const int status = exchange(verb, content);
             if (!redirects || status < 301 || status > 308 || location.empty()) {
@@ -189,10 +187,10 @@ private:
     }
 
     // Sends the request and reads the answer up to its body.
-    int exchange(const std::string& method, const std::string& content) {
+    int exchange(const string& method, const string& content) {
         Url server = url;
         server.target.clear();
-        const std::string origin = server.toString();
+        const string origin = server.toString();
         if (origin != currentOrigin) {
             connection.close();
         }
@@ -204,7 +202,7 @@ private:
                 return NOT_CONNECTED;
             }
             currentOrigin = origin;
-            std::string line;
+            string line;
             if (connection.send(requestText(method, content), timeoutMs) &&
                 connection.readLine(line, timeoutMs)) {
                 return readAnswer(line);
@@ -214,11 +212,11 @@ private:
         return NO_ANSWER;
     }
 
-    std::string requestText(const std::string& method, const std::string& content) const {
+    string requestText(const string& method, const string& content) const {
         const bool usualPort = url.port == (url.https ? 443 : 80);
-        std::string text = method + " " + url.target + (http10 ? " HTTP/1.0" : " HTTP/1.1") +
-                           "\r\nHost: " + url.host + (usualPort ? "" : ":" + std::to_string(url.port)) +
-                           "\r\nConnection: " + (reuse && !http10 ? "keep-alive" : "close") + "\r\n";
+        string text = method + " " + url.target + (http10 ? " HTTP/1.0" : " HTTP/1.1") +
+                      "\r\nHost: " + url.host + (usualPort ? "" : ":" + to_string(url.port)) +
+                      "\r\nConnection: " + (reuse && !http10 ? "keep-alive" : "close") + "\r\n";
         bool hasUserAgent = false;
         for (const Header& header : headers) {
             text += header.first + ": " + header.second + "\r\n";
@@ -228,16 +226,16 @@ private:
             text += "User-Agent: nightscout-clock\r\n";
         }
         if (method != "GET") {
-            text += "Content-Length: " + std::to_string(content.size()) + "\r\n";
+            text += "Content-Length: " + to_string(content.size()) + "\r\n";
         }
         return text + "\r\n" + content;
     }
 
-    int readAnswer(std::string line) {
+    int readAnswer(string line) {
         answered = true;
         while (true) {
             const size_t space = line.find(' ');
-            const int status = space != std::string::npos ? atoi(line.c_str() + space) : 0;
+            const int status = space != string::npos ? atoi(line.c_str() + space) : 0;
             if (line.compare(0, 5, "HTTP/") != 0 || status < 100) {
                 connection.close();
                 return NO_ANSWER;
@@ -269,18 +267,18 @@ private:
         for (Header& header : collected) {
             header.second.clear();
         }
-        std::string line;
+        string line;
         while (connection.readLine(line, timeoutMs)) {
             if (line.empty()) {
                 return true;
             }
             const size_t colon = line.find(':');
-            if (colon == std::string::npos) {
+            if (colon == string::npos) {
                 continue;
             }
-            const std::string name = line.substr(0, colon);
+            const string name = line.substr(0, colon);
             const size_t at = line.find_first_not_of(" \t", colon + 1);
-            const std::string value = at != std::string::npos ? line.substr(at) : "";
+            const string value = at != string::npos ? line.substr(at) : "";
             if (isSameName(name, "Content-Length")) {
                 contentLength = atoi(value.c_str());
             } else if (isSameName(name, "Transfer-Encoding")) {
@@ -305,7 +303,7 @@ private:
             return 0;
         }
         if (chunked && left == 0) {
-            std::string line;
+            string line;
             if (!connection.readLine(line, BODY_TIMEOUT_MS)) {
                 return 0;
             }
@@ -318,8 +316,7 @@ private:
             }
         }
         const bool toTheEnd = !chunked && contentLength < 0;
-        const size_t got =
-            connection.read(target, toTheEnd ? size : std::min(size, left), BODY_TIMEOUT_MS);
+        const size_t got = connection.read(target, toTheEnd ? size : min(size, left), BODY_TIMEOUT_MS);
         if (got == 0) {
             connection.close();  // It ended, or it broke.
             bodyDone = true;
@@ -328,7 +325,7 @@ private:
         if (!toTheEnd) {
             left -= got;
             if (left == 0) {
-                std::string line;
+                string line;
                 bodyDone = !chunked;
                 if (chunked) {
                     connection.readLine(line, BODY_TIMEOUT_MS);
@@ -351,10 +348,10 @@ private:
     }
 
     Connection connection;
-    std::string currentOrigin;
+    string currentOrigin;
     Url url;
-    std::vector<Header> headers;
-    std::vector<Header> collected;
+    vector<Header> headers;
+    vector<Header> collected;
     bool redirects = false;
     bool reuse = true;
     bool http10 = false;
@@ -367,7 +364,7 @@ private:
     bool bodyDone = false;
     int contentLength = -1;
     size_t left = 0;  // of the body, or of the chunk
-    std::string location;
+    string location;
 };
 }  // namespace
 

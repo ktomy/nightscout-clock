@@ -2,6 +2,7 @@
 
 #include "fonts/PixelFonts.h"
 #include "managers/DisplayManager.h"
+#include "utilities/Common.h"
 
 const ClockFont& DisplayStyle::font(FONT_TYPE type) {
     switch (type) {
@@ -15,7 +16,7 @@ const ClockFont& DisplayStyle::font(FONT_TYPE type) {
 }
 
 // A sun and the text, over a bar of ten steps.
-void DisplayStyle::drawBrightness(const std::string& text, int level, uint16_t color) {
+void DisplayStyle::drawBrightness(const string& text, int level, uint16_t color) {
     constexpr int SUN = 9;
     constexpr int GAP = 3;
     static const char* const ICON[SUN] = {

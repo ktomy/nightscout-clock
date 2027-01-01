@@ -11,6 +11,7 @@
 #include "sources/BGSourceMedtrum.h"
 #include "sources/BGSourceNightscout.h"
 #include "sources/BGSourceNone.h"
+#include "utilities/Common.h"
 
 class BGSourceManager_ {
 public:
@@ -31,7 +32,7 @@ public:
     GlucoseReading getLatestReading() const { return latestReading; }
     BG_SOURCE getCurrentSourceType() const { return currentSourceType; }
     BGSource* getSource() const { return bgSource; }
-    std::string getSourceStatus() const { return (bgSource) ? bgSource->getStatus() : "unknown"; }
+    string getSourceStatus() const { return (bgSource) ? bgSource->getStatus() : "unknown"; }
 
 private:
     BGSourceManager_();

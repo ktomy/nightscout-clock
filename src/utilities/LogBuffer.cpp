@@ -1,5 +1,7 @@
 #include "utilities/LogBuffer.h"
 
+#include "utilities/Common.h"
+
 #ifdef DEBUG
 
 char LogBuffer::buffer[LogBuffer::CAPACITY];
@@ -7,7 +9,7 @@ size_t LogBuffer::writePos = 0;
 size_t LogBuffer::used = 0;
 std::mutex LogBuffer::mutex;
 
-void LogBuffer::append(const std::string& message) {
+void LogBuffer::append(const string& message) {
     std::lock_guard<std::mutex> lock(mutex);
     for (const char c : message) {
         buffer[writePos] = c;
@@ -18,9 +20,9 @@ void LogBuffer::append(const std::string& message) {
     }
 }
 
-std::string LogBuffer::get(const std::string& heading) {
+string LogBuffer::get(const string& heading) {
     std::lock_guard<std::mutex> lock(mutex);
-    std::string result;
+    string result;
     result.reserve(heading.size() + used);
     result = heading;
     // When the buffer wrapped, the oldest byte is at writePos; otherwise at 0.

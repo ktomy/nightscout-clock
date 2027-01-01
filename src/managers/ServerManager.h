@@ -4,9 +4,9 @@
 #include <time.h>
 
 #include <memory>
-#include <string>
 
 #include "platform/WebServer.h"
+#include "utilities/Common.h"
 
 class ServerManager_ {
 private:
@@ -25,8 +25,8 @@ private:
     void setTimezone();
     bool isWebAuthEnabled() const;
     bool isRequestAuthenticated(const WebRequest& request) const;
-    std::string generateAuthToken();
-    std::string webAuthToken;
+    string generateAuthToken();
+    string webAuthToken;
     uint32_t webAuthTokenIssuedMs = 0;
 
     void handleLogin(WebRequest& request, JsonVariant json);

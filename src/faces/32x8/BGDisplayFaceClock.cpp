@@ -2,6 +2,7 @@
 
 #include "globals.h"
 #include "managers/ServerManager.h"
+#include "utilities/Common.h"
 
 void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     showClock();
@@ -97,7 +98,7 @@ void BGDisplayFaceClock::showNoData() const {
     DisplayManager.clearMatrix();
     showClock();
 
-    std::string noData = "---";
+    string noData = "---";
     if (SettingsManager.settings.bg_units == BG_UNIT::MMOLL) {
         noData = "--.-";
     }

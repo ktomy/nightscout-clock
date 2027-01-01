@@ -10,6 +10,7 @@
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 // The getter for the instantiated singleton instance
 BGDisplayManager_& BGDisplayManager_::getInstance() {
@@ -54,7 +55,7 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = false;
     faceCycleTimerStarted = false;
 
-    const std::vector<std::string>& activeIds = SettingsManager.settings.active_faces;
+    const vector<string>& activeIds = SettingsManager.settings.active_faces;
     for (int index = 0; static_cast<size_t>(index) < faces.size(); index++) {
         if (std::find(activeIds.begin(), activeIds.end(), faces[index].id) != activeIds.end()) {
             activeFaces.push_back(index);
@@ -75,15 +76,15 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = true;
 }
 
-const std::vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
+const vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
 
 bool BGDisplayManager_::isFaceActive(int index) const {
     return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
 }
 
-std::string BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
+string BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
 
-int BGDisplayManager_::findFaceIndex(const std::string& id) const {
+int BGDisplayManager_::findFaceIndex(const string& id) const {
     for (size_t index = 0; index < faces.size(); index++) {
         if (faces[index].id == id) {
             return static_cast<int>(index);
@@ -103,10 +104,10 @@ bool BGDisplayManager_::usesDeviceValues() const {
 
 const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
 
-void BGDisplayManager_::setFace(const std::string& id) { setFaceByIndex(findFaceIndex(id)); }
+void BGDisplayManager_::setFace(const string& id) { setFaceByIndex(findFaceIndex(id)); }
 
 // Safe to call from the web server task: it only records the face, and tick() switches to it.
-bool BGDisplayManager_::requestFace(const std::string& id) {
+bool BGDisplayManager_::requestFace(const string& id) {
     const int index = findFaceIndex(id);
     if (index < 0) {
         return false;

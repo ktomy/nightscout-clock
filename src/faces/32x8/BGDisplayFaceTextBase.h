@@ -3,6 +3,7 @@
 
 #include "faces/BGDisplayFace.h"
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 class BGDisplayFaceTextBase : virtual public BGDisplayFace {
 public:
@@ -22,7 +23,7 @@ protected:
         const GlucoseReading& reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
         FONT_TYPE font) const;
     uint16_t getColorByBGValue(const GlucoseReading& reading) const;
-    std::string getPrintableReading(const int sgv, FONT_TYPE font) const;
+    string getPrintableReading(const int sgv, FONT_TYPE font) const;
     // How far HI or LOW in the large font moves in from where the widest value starts, so it sits in
     // that value's middle; 0 for any other reading.
     int16_t getLimitShift(int sgv, FONT_TYPE font) const;

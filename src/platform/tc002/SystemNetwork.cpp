@@ -4,17 +4,18 @@
 #include <sstream>
 
 #include "platform/tc002/Files.h"
+#include "utilities/Common.h"
 
 namespace {
 // "text" in quotes, or the bytes as hexadecimal digits.
-std::string valueOf(const std::string& written, bool keepDigits) {
+string valueOf(const string& written, bool keepDigits) {
     if (written.size() >= 2 && written.front() == '"' && written.back() == '"') {
         return written.substr(1, written.size() - 2);
     }
     if (keepDigits) {
         return written;
     }
-    std::string bytes;
+    string bytes;
     for (size_t i = 0; i + 1 < written.size(); i += 2) {
         bytes += static_cast<char>(strtol(written.substr(i, 2).c_str(), nullptr, 16));
     }
@@ -22,16 +23,16 @@ std::string valueOf(const std::string& written, bool keepDigits) {
 }
 }  // namespace
 
-bool SystemNetwork::parse(const std::string& config, std::string& ssid, std::string& password) {
+bool SystemNetwork::parse(const string& config, string& ssid, string& password) {
     std::istringstream lines(config);
-    std::string line;
-    std::string foundSsid;
-    std::string foundPassword;
+    string line;
+    string foundSsid;
+    string foundPassword;
     bool inNetwork = false;
     while (std::getline(lines, line)) {
         const size_t start = line.find_first_not_of(" \t");
         const size_t end = line.find_last_not_of(" \t\r");
-        if (start == std::string::npos) {
+        if (start == string::npos) {
             continue;
         }
         line = line.substr(start, end - start + 1);
@@ -46,9 +47,9 @@ bool SystemNetwork::parse(const std::string& config, std::string& ssid, std::str
             }
             inNetwork = false;
             foundPassword.clear();
-        } else if (inNetwork && equals != std::string::npos) {
-            const std::string name = line.substr(0, equals);
-            const std::string value = line.substr(equals + 1);
+        } else if (inNetwork && equals != string::npos) {
+            const string name = line.substr(0, equals);
+            const string value = line.substr(equals + 1);
             if (name == "ssid") {
                 foundSsid = valueOf(value, false);
             } else if (name == "psk") {
@@ -60,7 +61,7 @@ bool SystemNetwork::parse(const std::string& config, std::string& ssid, std::str
     return !foundSsid.empty();
 }
 
-bool SystemNetwork::read(std::string& ssid, std::string& password) {
-    std::string config;
+bool SystemNetwork::read(string& ssid, string& password) {
+    string config;
     return Files::read(CONFIG, config) && parse(config, ssid, password);
 }

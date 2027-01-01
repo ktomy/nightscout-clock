@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "globals.h"
+#include "utilities/Common.h"
 
 // The WiFi driver copies every frame it receives into a buffer of about 2.3 KB, whatever the
 // frame's size, and holds it until the network stack has taken the frame. Frames often come in
@@ -36,8 +37,8 @@ extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
 namespace {
 DNSServer dnsServer;
 
-std::vector<Wifi::Network> readScanResults(int count) {
-    std::vector<Wifi::Network> networks;
+vector<Wifi::Network> readScanResults(int count) {
+    vector<Wifi::Network> networks;
     for (int i = 0; i < count; i++) {
         Wifi::Network network;
         network.ssid = WiFi.SSID(i).c_str();
@@ -52,7 +53,7 @@ std::vector<Wifi::Network> readScanResults(int count) {
 
 bool Wifi::isManagedBySystem() { return false; }
 
-void Wifi::setHostname(const std::string& hostname) { WiFi.setHostname(hostname.c_str()); }
+void Wifi::setHostname(const string& hostname) { WiFi.setHostname(hostname.c_str()); }
 
 void Wifi::startStation() {
     WiFi.mode(WIFI_STA);
@@ -66,7 +67,7 @@ bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
     return esp_wifi_set_mac(WIFI_IF_STA, mac) == ESP_OK;
 }
 
-void Wifi::join(const std::string& ssid, const std::string& password) {
+void Wifi::join(const string& ssid, const string& password) {
     if (password.empty()) {
         WiFi.begin(ssid.c_str());
     } else {
@@ -74,8 +75,7 @@ void Wifi::join(const std::string& ssid, const std::string& password) {
     }
 }
 
-void Wifi::joinEnterprise(
-    const std::string& ssid, const std::string& username, const std::string& password) {
+void Wifi::joinEnterprise(const string& ssid, const string& username, const string& password) {
     WiFi.begin(ssid.c_str(), WPA2_AUTH_PEAP, username.c_str(), username.c_str(), password.c_str());
 }
 
@@ -92,17 +92,16 @@ void Wifi::disconnect() { WiFi.disconnect(); }
 
 bool Wifi::isConnected() { return WiFi.status() == WL_CONNECTED; }
 
-std::string Wifi::localAddress() { return WiFi.localIP().toString().c_str(); }
+string Wifi::localAddress() { return WiFi.localIP().toString().c_str(); }
 
 int Wifi::rssi() { return WiFi.RSSI(); }
 
-std::string Wifi::ssid() { return WiFi.SSID().c_str(); }
+string Wifi::ssid() { return WiFi.SSID().c_str(); }
 
 void Wifi::bssid(uint8_t (&bssid)[6]) { memcpy(bssid, WiFi.BSSID(), sizeof(bssid)); }
 
 void Wifi::startSetupNetwork(
-    const std::string& ssid, const std::string& password, const std::string& address,
-    const std::string& netmask) {
+    const string& ssid, const string& password, const string& address, const string& netmask) {
     IPAddress ip, mask;
     ip.fromString(address.c_str());
     mask.fromString(netmask.c_str());
@@ -129,16 +128,16 @@ Wifi::ScanState Wifi::scanState() {
     return count < 0 ? ScanState::NONE : ScanState::DONE;
 }
 
-std::vector<Wifi::Network> Wifi::scanResults() { return readScanResults(WiFi.scanComplete()); }
+vector<Wifi::Network> Wifi::scanResults() { return readScanResults(WiFi.scanComplete()); }
 
 void Wifi::clearScanResults() { WiFi.scanDelete(); }
 
-std::vector<Wifi::Network> Wifi::scanNow() {
+vector<Wifi::Network> Wifi::scanNow() {
     // Scanning needs the station interface; keep the setup access point up if it is running.
     const wifi_mode_t previousMode = WiFi.getMode();
     WiFi.mode(previousMode == WIFI_AP || previousMode == WIFI_AP_STA ? WIFI_AP_STA : WIFI_STA);
     WiFi.disconnect();
-    const std::vector<Network> networks = readScanResults(WiFi.scanNetworks());
+    const vector<Network> networks = readScanResults(WiFi.scanNetworks());
     WiFi.mode(previousMode);
     return networks;
 }

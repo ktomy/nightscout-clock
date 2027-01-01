@@ -3,12 +3,10 @@
 
 #include <ArduinoJson.h>
 
-#include <vector>
-
 #include "settings/SettingsAlertWindow.h"
+#include "utilities/Common.h"
 
-std::vector<AlertWindow> readAlertWindows(JsonVariantConst configured);
-void writeAlertWindows(
-    JsonDocument& doc, const char* windowsKey, const std::vector<AlertWindow>& windows);
+vector<AlertWindow> readAlertWindows(JsonVariantConst configured);
+void writeAlertWindows(JsonDocument& doc, const char* windowsKey, const vector<AlertWindow>& windows);
 
 #endif

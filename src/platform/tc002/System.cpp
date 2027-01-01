@@ -13,7 +13,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
-#include <string>
 #include <thread>
 
 #include "globals.h"
@@ -21,6 +20,7 @@
 #include "platform/tc002/Processes.h"
 #include "platform/tc002/Restart.h"
 #include "platform/tc002/Slots.h"
+#include "utilities/Common.h"
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -35,7 +35,7 @@ constexpr int RETRY_INTERVAL_S = 10;
 
 std::mutex timeMutex;
 std::condition_variable timeServerChanged;
-std::string timeServer;
+string timeServer;
 
 uint32_t readBigEndian(const uint8_t* bytes) {
     return static_cast<uint32_t>(bytes[0]) << 24 | static_cast<uint32_t>(bytes[1]) << 16 |
@@ -44,7 +44,7 @@ uint32_t readBigEndian(const uint8_t* bytes) {
 
 // Asks the server for the time once (RFC 4330) and sets the system's clock, which the TC002 loses with
 // its power.
-bool syncTime(const std::string& server) {
+bool syncTime(const string& server) {
     addrinfo hints = {};
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;
@@ -85,7 +85,7 @@ bool syncTime(const std::string& server) {
 
 void keepTime() {
     while (true) {
-        std::string server;
+        string server;
         {
             std::lock_guard<std::mutex> lock(timeMutex);
             server = timeServer;

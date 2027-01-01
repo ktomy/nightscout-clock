@@ -2,6 +2,7 @@
 #define BGDISPLAYFACEBATTERYUPTIME_H
 
 #include "faces/BGDisplayFace.h"
+#include "utilities/Common.h"
 
 // Battery indicator, battery percentage, and uptime. Disabled by default;
 // enable it in the web UI when needed.
@@ -15,7 +16,7 @@ private:
     uint16_t getBatteryColor() const;
     void showSystemInfo() const;
     void showBatteryIndicator() const;
-    std::string formatUptime() const;
+    string formatUptime() const;
 };
 
 #endif  // BGDISPLAYFACEBATTERYUPTIME_H

@@ -35,6 +35,16 @@ struct ClockFont {
         return code < first || code > last ? nullptr : &glyphs[code - first];
     }
 
+    // The size of a character's pixels; 0 for one the font does not have.
+    int glyphWidth(char character) const {
+        const FontGlyph* glyph = glyphOf(character);
+        return glyph != nullptr ? glyph->width : 0;
+    }
+    int glyphHeight(char character) const {
+        const FontGlyph* glyph = glyphOf(character);
+        return glyph != nullptr ? glyph->height : 0;
+    }
+
     int widthOf(char character) const {
         if (widthCount == 0) {
             const FontGlyph* glyph = glyphOf(character);

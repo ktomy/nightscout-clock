@@ -2,14 +2,14 @@
 #define PLATFORM_WIFI_H
 
 #include <cstdint>
-#include <string>
-#include <vector>
+
+#include "utilities/Common.h"
 
 // The WiFi adapter. When to connect, retry, or move to another access point is decided in
 // WifiManager.
 namespace Wifi {
 struct Network {
-    std::string ssid;  // empty for a hidden network
+    string ssid;  // empty for a hidden network
     uint8_t bssid[6] = {};
     int rssi = 0;  // dBm
     bool open = false;
@@ -20,7 +20,7 @@ struct Network {
 // another access point, or opens the setup network.
 bool isManagedBySystem();
 
-void setHostname(const std::string& hostname);
+void setHostname(const string& hostname);
 // Prepares for joining networks, and leaves setup mode. A network can have several access points with
 // the same name: joining picks the strongest one, not the first one found.
 void startStation();
@@ -28,8 +28,8 @@ void startStation();
 bool setMacAddress(const uint8_t (&mac)[6]);
 // Start joining a network and return at once; isConnected() tells when it has worked. Without a
 // password the network is an open one.
-void join(const std::string& ssid, const std::string& password);
-void joinEnterprise(const std::string& ssid, const std::string& username, const std::string& password);
+void join(const string& ssid, const string& password);
+void joinEnterprise(const string& ssid, const string& username, const string& password);
 // Once joined: reconnect by itself after a disconnect it can recover from.
 void keepConnected();
 // Keeps trying to join the last network in the background.
@@ -38,16 +38,15 @@ void reconnect();
 void disconnect();
 
 bool isConnected();
-std::string localAddress();
+string localAddress();
 int rssi();
-std::string ssid();
+string ssid();
 void bssid(uint8_t (&bssid)[6]);
 
 // Opens the clock's own network for the setup, at `address`, with every host name leading to the
 // clock. The station can keep trying to join its network meanwhile.
 void startSetupNetwork(
-    const std::string& ssid, const std::string& password, const std::string& address,
-    const std::string& netmask);
+    const string& ssid, const string& password, const string& address, const string& netmask);
 void stopSetupNetwork();
 // Answers the setup network's host name lookups; call from the main loop while it is open.
 void serveSetupNetwork();
@@ -57,11 +56,11 @@ enum class ScanState { NONE, RUNNING, DONE };
 bool startScan();
 // DONE until the results are cleared, NONE also after a scan that failed.
 ScanState scanState();
-std::vector<Network> scanResults();
+vector<Network> scanResults();
 void clearScanResults();
 // Looks for networks and waits for the result. Leaves the network the clock is in, or tries to join;
 // the setup network stays open.
-std::vector<Network> scanNow();
+vector<Network> scanNow();
 
 // Whether the internet can be reached, as last found out. Asking starts a new check in the background
 // when the last one is more than a minute old. False until startInternetCheck() makes the first one.

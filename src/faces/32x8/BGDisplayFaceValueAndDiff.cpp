@@ -2,6 +2,7 @@
 
 #include "globals.h"
 #include "readings/BGDisplayValueText.h"
+#include "utilities/Common.h"
 
 void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     auto lastReading = readings.back();
@@ -20,7 +21,7 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
 
     showTrendArrow(lastReading, 13, 1, dataIsOld);
 
-    std::string diff = getDiff(readings);
+    string diff = getDiff(readings);
 
     if (dataIsOld) {
         DisplayManager.setTextColor(getDataOldColor());
@@ -34,13 +35,13 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
     drawTimerBlocks(lastReading, MATRIX_WIDTH, 0, 7);
 }
 
-std::string BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const {
-    const std::string diff = formatDiff(
+string BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const {
+    const string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
 
 #ifdef DEBUG_DISPLAY
     DEBUG_PRINTF("SGV Diff: %s", diff.c_str());
 #endif
 
-    return std::string(diff.c_str());
+    return string(diff.c_str());
 }

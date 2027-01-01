@@ -8,7 +8,8 @@
 
 #include <cstdint>
 #include <cstring>
-#include <string>
+
+#include "utilities/Common.h"
 
 // The buttons and the knob are two of the system's input devices. The codes are the ones their driver
 // happens to use.
@@ -21,7 +22,7 @@ int openInput(const char* wanted) {
     DIR* directory = opendir("/dev/input");
     int found = -1;
     while (const dirent* entry = directory != nullptr ? readdir(directory) : nullptr) {
-        const std::string path = std::string("/dev/input/") + entry->d_name;
+        const string path = string("/dev/input/") + entry->d_name;
         const int device =
             entry->d_name[0] == '.' ? -1 : open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         char name[64] = {};

@@ -3,20 +3,20 @@
 #include "serial/WokwiConsole.h"
 
 #include <cstdio>
-#include <string>
 
 #include "managers/BGSourceManager.h"
 #include "managers/DisplayManager.h"
 #include "managers/ServerManager.h"
 #include "platform/Console.h"
+#include "utilities/Common.h"
 #include "utilities/Text.h"
 
 namespace {
 
-std::string inputLine;
+string inputLine;
 
-void answer(const std::string& line) {
-    const std::string text = line + "\n";
+void answer(const string& line) {
+    const string text = line + "\n";
     Console::write(text.data(), text.size());
 }
 
@@ -27,7 +27,7 @@ BGSourceApi* apiSource() {
     return static_cast<BGSourceApi*>(bgSourceManager.getSource());
 }
 
-void addReading(const std::string& arguments) {
+void addReading(const string& arguments) {
     int sgv = 0;
     int trend = static_cast<int>(BG_TREND::FLAT);
     int minutesAgo = 0;
@@ -53,8 +53,8 @@ void addReading(const std::string& arguments) {
     reading.epoch = now - minutesAgo * 60;
     source->addReadings({reading});
     answer(
-        "WOKWI_OK bg " + std::to_string(sgv) + " trend " + std::to_string(trend) + " epoch " +
-        std::to_string(reading.epoch));
+        "WOKWI_OK bg " + to_string(sgv) + " trend " + to_string(trend) + " epoch " +
+        to_string(reading.epoch));
 }
 
 void clearReadings() {
@@ -68,7 +68,7 @@ void clearReadings() {
 }
 
 void printScreen() {
-    std::string line = "WOKWI_SCREEN ";
+    string line = "WOKWI_SCREEN ";
     char hex[7];
     for (const Rgb& pixel : DisplayManager.getFrame()) {
         snprintf(hex, sizeof(hex), "%02x%02x%02x", pixel.r, pixel.g, pixel.b);
@@ -78,14 +78,14 @@ void printScreen() {
     answer("WOKWI_OK screen");
 }
 
-void runCommand(const std::string& input) {
-    const std::string line = Text::trim(input);
+void runCommand(const string& input) {
+    const string line = Text::trim(input);
     if (line.empty()) {
         return;
     }
     const size_t space = line.find(' ');
-    const std::string command = line.substr(0, space);
-    const std::string arguments = space == std::string::npos ? "" : line.substr(space + 1);
+    const string command = line.substr(0, space);
+    const string arguments = space == string::npos ? "" : line.substr(space + 1);
 
     if (command == "bg") {
         addReading(arguments);

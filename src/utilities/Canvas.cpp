@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <iterator>
 
+#include "utilities/Common.h"
+
 namespace {
 // The gamma correction of the Adafruit NeoMatrix library, for 5-bit and 6-bit channels.
 const uint8_t GAMMA_5[32] = {0x00, 0x01, 0x02, 0x03, 0x05, 0x07, 0x09, 0x0b, 0x0e, 0x11, 0x14,
@@ -102,7 +104,7 @@ void Canvas::print(const char* text) {
 
 void Canvas::turnRed() {
     for (Rgb& pixel : frame) {
-        pixel = {std::max(pixel.r, std::max(pixel.g, pixel.b)), 0, 0};
+        pixel = {max(pixel.r, max(pixel.g, pixel.b)), 0, 0};
     }
 }
 

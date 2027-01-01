@@ -3,6 +3,7 @@
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 namespace {
 // The reading is centered between the smiley and the trend arrow.
@@ -70,7 +71,7 @@ void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading
 
     DisplayManager.drawBitmap(0, 0, faceBmp, 8, 8, faceColor);
 
-    std::string readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
+    string readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
     uint8_t hueOffset = (System::millis() / 25) % 256;
     uint8_t textLen = readingToDisplay.length();
     DisplayManager.setFont(FONT_TYPE::MEDIUM);

@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "utilities/Common.h"
+
 namespace {
 bool control(unsigned long request, void* argument) {
     const int connection = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
@@ -26,7 +28,7 @@ bool control(unsigned long request, void* argument) {
     return ok;
 }
 
-ifreq requestFor(const std::string& interface) {
+ifreq requestFor(const string& interface) {
     ifreq request = {};
     strncpy(request.ifr_name, interface.c_str(), IFNAMSIZ - 1);
     return request;
@@ -39,18 +41,16 @@ void put(sockaddr& target, in_addr address) {
     memcpy(&target, &value, sizeof(value));
 }
 
-bool setOne(const std::string& interface, unsigned long request, in_addr address) {
+bool setOne(const string& interface, unsigned long request, in_addr address) {
     ifreq change = requestFor(interface);
     put(change.ifr_addr, address);
     return control(request, &change);
 }
 }  // namespace
 
-bool Interfaces::hasInterface(const std::string& interface) {
-    return if_nametoindex(interface.c_str()) != 0;
-}
+bool Interfaces::hasInterface(const string& interface) { return if_nametoindex(interface.c_str()) != 0; }
 
-bool Interfaces::setUp(const std::string& interface, bool up) {
+bool Interfaces::setUp(const string& interface, bool up) {
     ifreq change = requestFor(interface);
     if (!control(SIOCGIFFLAGS, &change)) {
         return false;
@@ -59,7 +59,7 @@ bool Interfaces::setUp(const std::string& interface, bool up) {
     return control(SIOCSIFFLAGS, &change);
 }
 
-bool Interfaces::setAddress(const std::string& interface, in_addr address, in_addr netmask) {
+bool Interfaces::setAddress(const string& interface, in_addr address, in_addr netmask) {
     if (!setOne(interface, SIOCSIFADDR, address)) {
         return false;
     }
@@ -70,7 +70,7 @@ bool Interfaces::setAddress(const std::string& interface, in_addr address, in_ad
     return setOne(interface, SIOCSIFNETMASK, netmask) && setOne(interface, SIOCSIFBRDADDR, everybody);
 }
 
-in_addr Interfaces::address(const std::string& interface) {
+in_addr Interfaces::address(const string& interface) {
     ifreq request = requestFor(interface);
     sockaddr_in found = {};
     if (control(SIOCGIFADDR, &request)) {
@@ -79,7 +79,7 @@ in_addr Interfaces::address(const std::string& interface) {
     return found.sin_addr;
 }
 
-bool Interfaces::setMac(const std::string& interface, const uint8_t (&mac)[6]) {
+bool Interfaces::setMac(const string& interface, const uint8_t (&mac)[6]) {
     ifreq change = requestFor(interface);
     change.ifr_hwaddr.sa_family = ARPHRD_ETHER;
     memcpy(change.ifr_hwaddr.sa_data, mac, sizeof(mac));
@@ -88,9 +88,9 @@ bool Interfaces::setMac(const std::string& interface, const uint8_t (&mac)[6]) {
     return setUp(interface, true) && ok;
 }
 
-bool Interfaces::setRouter(const std::string& interface, in_addr router) {
+bool Interfaces::setRouter(const string& interface, in_addr router) {
     rtentry route = {};
-    std::string device = interface;
+    string device = interface;
     put(route.rt_dst, in_addr{});
     put(route.rt_genmask, in_addr{});
     put(route.rt_gateway, router);
@@ -107,7 +107,7 @@ bool Interfaces::setRouter(const std::string& interface, in_addr router) {
 }
 
 // The system's own list is in a partition that cannot be written, so this one is laid over it.
-void Interfaces::setNameServers(const std::vector<in_addr>& servers) {
+void Interfaces::setNameServers(const vector<in_addr>& servers) {
     constexpr const char* SYSTEM_FILE = "/etc/resolv.conf";
     constexpr const char* OWN_FILE = "/tmp/resolv.conf";
     FILE* file = fopen(OWN_FILE, "we");

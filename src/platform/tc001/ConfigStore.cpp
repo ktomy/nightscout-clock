@@ -9,6 +9,7 @@
 #include "EmbeddedFile.h"
 #include "globals.h"
 #include "settings/SettingsOverlay.h"
+#include "utilities/Common.h"
 
 DECLARE_EMBEDDED_FILE(configInitial, data_config_initial_json)
 #ifdef WOKWI
@@ -45,7 +46,7 @@ void ConfigStore::setup() {
     }
 }
 
-ConfigStore::ReadResult ConfigStore::read(std::string& json) {
+ConfigStore::ReadResult ConfigStore::read(string& json) {
     // The NVS calls themselves, not Preferences, which reports any error as "not there": only a
     // namespace or key that does not exist means nothing is saved yet.
     nvs_handle_t handle;
@@ -63,7 +64,7 @@ ConfigStore::ReadResult ConfigStore::read(std::string& json) {
         nvs_close(handle);
         return ReadResult::NOTHING_SAVED;
     }
-    std::string saved;
+    string saved;
     if (err == ESP_OK) {
         try {
             saved.resize(size);
@@ -81,7 +82,7 @@ ConfigStore::ReadResult ConfigStore::read(std::string& json) {
     return ReadResult::OK;
 }
 
-bool ConfigStore::write(const std::string& json) {
+bool ConfigStore::write(const string& json) {
     Preferences prefs;
     if (!prefs.begin(NAMESPACE, false, PARTITION)) {
         return false;
@@ -91,17 +92,17 @@ bool ConfigStore::write(const std::string& json) {
     return written == json.length();
 }
 
-std::string ConfigStore::readSecret(const char* key) {
+string ConfigStore::readSecret(const char* key) {
     Preferences prefs;
     if (!prefs.begin(SECRETS_NAMESPACE, true, PARTITION)) {
         return "";
     }
-    const std::string value = prefs.isKey(key) ? prefs.getString(key, "").c_str() : "";
+    const string value = prefs.isKey(key) ? prefs.getString(key, "").c_str() : "";
     prefs.end();
     return value;
 }
 
-bool ConfigStore::writeSecret(const char* key, const std::string& value) {
+bool ConfigStore::writeSecret(const char* key, const string& value) {
     Preferences prefs;
     if (!prefs.begin(SECRETS_NAMESPACE, false, PARTITION)) {
         return false;

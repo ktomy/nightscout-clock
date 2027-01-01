@@ -13,6 +13,7 @@
 #include "platform/tc002/Files.h"
 #include "platform/tc002/Restart.h"
 #include "platform/tc002/Slots.h"
+#include "utilities/Common.h"
 #include "utilities/Sha.h"
 
 namespace {
@@ -36,10 +37,10 @@ char otherSlot() {
     return running() != Slots::INSTALLED && !Files::exists(Slots::path(slot)) ? Slots::INSTALLED : slot;
 }
 
-std::string updatePath() { return Slots::path(updateSlot()) + ".part"; }
+string updatePath() { return Slots::path(updateSlot()) + ".part"; }
 
-bool isComplete(const std::string& path) {
-    std::string firmware;
+bool isComplete(const string& path) {
+    string firmware;
     if (!Files::read(path, firmware) || firmware.size() <= Slots::TRAILER_SIZE ||
         firmware.compare(
             0, 4,
@@ -47,7 +48,7 @@ bool isComplete(const std::string& path) {
             "ELF") != 0) {
         return false;
     }
-    const std::string trailer = firmware.substr(firmware.size() - Slots::TRAILER_SIZE);
+    const string trailer = firmware.substr(firmware.size() - Slots::TRAILER_SIZE);
     firmware.resize(firmware.size() - Slots::TRAILER_SIZE);
     const auto digest = sha256(firmware);
     return trailer.compare(0, Slots::MARK_SIZE, Slots::MARK) == 0 &&
@@ -132,7 +133,7 @@ bool FirmwareSlots::endUpdate() {
     const bool written = updateMissing == 0 && fsync(updateFile) == 0;
     close(updateFile);
     updateFile = -1;
-    const std::string path = Slots::path(updateSlot());
+    const string path = Slots::path(updateSlot());
     if (!written || !isComplete(updatePath())) {
         updateError = "the file is damaged";
     } else if (rename(updatePath().c_str(), path.c_str()) != 0) {

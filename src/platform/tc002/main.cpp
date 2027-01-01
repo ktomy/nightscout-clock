@@ -7,12 +7,13 @@
 #include "platform/Wifi.h"
 #include "platform/tc002/Installation.h"
 #include "platform/tc002/SystemNetwork.h"
+#include "utilities/Common.h"
 
 // What the launcher starts when the firmware keeps failing: it stays in the network and does nothing
 // else, so that the clock can be installed again.
 static void keepNetworkOnly() {
-    std::string ssid;
-    std::string password;
+    string ssid;
+    string password;
     Wifi::startStation();
     if (SystemNetwork::read(ssid, password)) {
         Wifi::join(ssid, password);

@@ -17,6 +17,7 @@
 #include "platform/tc002/Files.h"
 #include "platform/tc002/Processes.h"
 #include "platform/tc002/Slots.h"
+#include "utilities/Common.h"
 #include "utilities/Sha.h"
 
 namespace {
@@ -26,8 +27,8 @@ constexpr size_t KEPT_AT = PARTITION_SIZE / 2;
 constexpr size_t NOTE_AT = KEPT_AT - ERASE_SIZE;
 constexpr const char* MAGIC = "NSCLOCK KEPT 1\n";
 
-std::string hexDigest(const std::string& data) {
-    std::string text;
+string hexDigest(const string& data) {
+    string text;
     for (const uint8_t byte : sha256(data)) {
         char digits[3];
         snprintf(digits, sizeof(digits), "%02x", byte);
@@ -57,12 +58,12 @@ public:
 
     // Finds the partition by its name, and makes sure that it is the one this firmware knows.
     bool open() {
-        std::string table;
+        string table;
         Files::read("/proc/mtd", table);
         std::istringstream lines(table);
-        std::string line;
+        string line;
         while (std::getline(lines, line)) {
-            if (line.find("\"res\"") != std::string::npos) {
+            if (line.find("\"res\"") != string::npos) {
                 file = ::open(
                     ("/dev/mtd/" + line.substr(0, line.find(':'))).c_str(), O_RDWR | O_SYNC | O_CLOEXEC);
             }
@@ -71,8 +72,8 @@ public:
         return file >= 0 && ioctl(file, MEMGETINFO, &info) == 0 && info.size == PARTITION_SIZE &&
                info.erasesize == ERASE_SIZE;
     }
-    std::string read(size_t at, size_t size) const {
-        std::string data(size, '\0');
+    string read(size_t at, size_t size) const {
+        string data(size, '\0');
         size_t done = 0;
         while (done < size) {
             const ssize_t got = pread(file, &data[done], size - done, static_cast<off_t>(at + done));
@@ -84,9 +85,9 @@ public:
         return data;
     }
     // Block by block, each read back, and again when that does not match.
-    bool write(size_t at, const std::string& data) const {
+    bool write(size_t at, const string& data) const {
         for (size_t done = 0; done < data.size(); done += ERASE_SIZE) {
-            std::string block = data.substr(done, ERASE_SIZE);
+            string block = data.substr(done, ERASE_SIZE);
             block.resize(ERASE_SIZE, '\xFF');
             bool ok = false;
             for (int attempt = 0; attempt < 3 && !ok; attempt++) {
@@ -100,7 +101,7 @@ public:
     }
 
 private:
-    bool writeBlock(size_t at, const std::string& block) const {
+    bool writeBlock(size_t at, const string& block) const {
         erase_info_user area = {static_cast<uint32_t>(at), ERASE_SIZE};
         return ioctl(file, MEMERASE, &area) == 0 &&
                pwrite(file, block.data(), block.size(), static_cast<off_t>(at)) ==
@@ -112,29 +113,29 @@ private:
 };
 
 // The size that a squashfs file system gives in its first block; 0 when it is none.
-size_t squashfsSize(const std::string& start) {
+size_t squashfsSize(const string& start) {
     uint64_t size = 0;
     if (start.compare(0, 4, "hsqs") == 0 && start.size() >= 48) {
         memcpy(&size, start.data() + 40, sizeof(size));
     }
-    return static_cast<size_t>(std::min<uint64_t>(size, PARTITION_SIZE + 1));
+    return static_cast<size_t>(min<uint64_t>(size, PARTITION_SIZE + 1));
 }
 
 // The file system that was there before NSClock, or an empty text.
-std::string readKept(const Partition& partition) {
-    const std::string note = partition.read(NOTE_AT, ERASE_SIZE);
+string readKept(const Partition& partition) {
+    const string note = partition.read(NOTE_AT, ERASE_SIZE);
     if (note.compare(0, strlen(MAGIC), MAGIC) != 0) {
         return "";
     }
-    const std::string digest = note.substr(strlen(MAGIC), 64);
+    const string digest = note.substr(strlen(MAGIC), 64);
     const size_t size = squashfsSize(partition.read(KEPT_AT, ERASE_SIZE));
-    const std::string kept = size > 0 && size <= KEPT_AT ? partition.read(KEPT_AT, size) : "";
+    const string kept = size > 0 && size <= KEPT_AT ? partition.read(KEPT_AT, size) : "";
     return !kept.empty() && hexDigest(kept) == digest ? kept : "";
 }
 
 bool keepCurrent(const Partition& partition) {
     const size_t size = squashfsSize(partition.read(0, ERASE_SIZE));
-    const std::string current = size > 0 && size <= KEPT_AT ? partition.read(0, size) : "";
+    const string current = size > 0 && size <= KEPT_AT ? partition.read(0, size) : "";
     // The note comes last, when the copy is complete.
     return !current.empty() && partition.write(KEPT_AT, current) &&
            partition.write(NOTE_AT, MAGIC + hexDigest(current) + "\n");
@@ -153,8 +154,8 @@ bool releasePartition() {
         if (umount("/res") == 0 || umount2("/res", MNT_DETACH) == 0) {
             return true;
         }
-        std::string mounts;
-        if (Files::read("/proc/mounts", mounts) && mounts.find(" /res ") == std::string::npos) {
+        string mounts;
+        if (Files::read("/proc/mounts", mounts) && mounts.find(" /res ") == string::npos) {
             return true;
         }
         System::delay(100);
@@ -162,7 +163,7 @@ bool releasePartition() {
     return false;
 }
 
-int replace(const Partition& partition, const std::string& image) {
+int replace(const Partition& partition, const string& image) {
     report("Writing...");
     if (!partition.write(0, image)) {
         return fail("writing the flash failed; do not switch the clock off, and try again");
@@ -176,9 +177,9 @@ int replace(const Partition& partition, const std::string& image) {
 }
 }  // namespace
 
-int Installation::install(const std::string& image, const std::string& digest) {
+int Installation::install(const string& image, const string& digest) {
     detach();
-    std::string data;
+    string data;
     Partition partition;
     if (!Files::read(image, data) || hexDigest(data) != digest) {
         return fail("the file system did not arrive as it was sent");
@@ -216,7 +217,7 @@ int Installation::restore() {
     if (!partition.open()) {
         return fail("this is not a TC002 as this version of NSClock knows it");
     }
-    const std::string kept = readKept(partition);
+    const string kept = readKept(partition);
     if (kept.empty()) {
         return fail("the clock has no copy of an earlier firmware");
     }

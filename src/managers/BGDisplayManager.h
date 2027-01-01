@@ -2,16 +2,16 @@
 #define BGDisplayManager_h
 
 #include <atomic>
-#include <vector>
 
 #include "faces/FaceSet.h"
 #include "settings/SettingsSchedule.h"
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 class BGDisplayManager_ {
 private:
     GlucoseReadings displayedReadings;
-    std::vector<RegisteredClockFace> faces;
+    vector<RegisteredClockFace> faces;
     BGDisplayFace* currentFace;
     int currentFaceIndex;
     GlucoseBands glucoseBands;
@@ -19,10 +19,10 @@ private:
     bool faceCycleActive = false;
     bool faceCycleTimerStarted = false;
     uint32_t lastFaceCycleMillis = 0;
-    std::vector<int> activeFaces;
+    vector<int> activeFaces;
     unsigned long lastAnimationFrame = 0;
     uint32_t lastFrequentRefreshMillis = 0;
-    std::vector<FaceScheduleEntry> faceSchedule;  // sorted by start time
+    vector<FaceScheduleEntry> faceSchedule;  // sorted by start time
     bool faceScheduleActive = false;
     int appliedScheduleEntry = -1;
     int lastScheduleMinuteOfDay = -1;
@@ -36,7 +36,7 @@ private:
     std::atomic<int> pendingFaceSteps{0};
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
-    int findFaceIndex(const std::string& id) const;
+    int findFaceIndex(const string& id) const;
     void setFaceByIndex(int index);
     void configureActiveFaces();
     void updateFaceCycle();
@@ -57,16 +57,16 @@ public:
     const GlucoseReading* getLastDisplayedGlucoseReading();
     const GlucoseBands& getGlucoseBands() const;
 
-    const std::vector<RegisteredClockFace>& getFaces() const;
+    const vector<RegisteredClockFace>& getFaces() const;
     // Whether the buttons and cycling include the face at this index of getFaces().
     bool isFaceActive(int index) const;
-    std::string getCurrentFaceId() const;
+    string getCurrentFaceId() const;
     bool suppressesNewAlarms() const;
     // Whether an active face, or the one on the display, shows the data source's DeviceValues.
     bool usesDeviceValues() const;
 
-    void setFace(const std::string& id);
-    bool requestFace(const std::string& id);
+    void setFace(const string& id);
+    bool requestFace(const string& id);
     void requestNextFace();
     void requestPreviousFace();
     void showNextFace();

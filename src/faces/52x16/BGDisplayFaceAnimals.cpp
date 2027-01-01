@@ -8,6 +8,7 @@
 #include "globals.h"
 #include "managers/BGDisplayManager.h"
 #include "platform/System.h"
+#include "utilities/Common.h"
 
 namespace {
 constexpr float PI = 3.14159265f;
@@ -47,7 +48,7 @@ const uint16_t PINK = 0xFB56;
 
 void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
     const GlucoseReading& reading = readings.back();
-    const std::string text = textOf(reading);
+    const string text = textOf(reading);
     // A fresh picture is drawn at its current step by the display manager right after this.
     drawPicture(reading, dataIsOld, 0);
     constexpr int X = PICTURE_WIDTH + 1;
@@ -184,7 +185,7 @@ void BGDisplayFaceDragon::drawFlame(const GlucoseReading& reading, unsigned long
         // It opens from the mouth, and its end licks up and down.
         const float axis = AXIS + std::sin(phase - along * 4) * 1.3f * along;
         const float length = 1 - along * (0.86f + 0.14f * std::sin(phase * 2 + 1));
-        const float half = (0.7f + 4.6f * along) * std::min(1.0f, 2.2f * length);
+        const float half = (0.7f + 4.6f * along) * min(1.0f, 2.2f * length);
         for (int row = 0; row < MATRIX_HEIGHT; row++) {
             const float off = std::fabs(static_cast<float>(row) + 0.5f - axis);
             // A pixel is lit when the fire covers most of it.
@@ -194,7 +195,7 @@ void BGDisplayFaceDragon::drawFlame(const GlucoseReading& reading, unsigned long
             const float flicker = 0.5f * std::sin(phase - column * 0.9f + row * 1.3f);
             // 0 is the hot core, and 3 the edge and the end.
             const float heat =
-                std::clamp(2.4f * off / std::max(half, 0.5f) + 1.6f * along + flicker, 0.0f, 3.0f);
+                std::clamp(2.4f * off / max(half, 0.5f) + 1.6f * along + flicker, 0.0f, 3.0f);
             const uint16_t color =
                 inRange ? colorAlong(IN_RANGE_COLORS, 6, heat)
                         : getMotionColor(level, quarter, (PICTURE_WIDTH - column) / 2, frame);
@@ -301,9 +302,9 @@ void BGDisplayFaceRainbowMood::drawMood(const GlucoseReading& reading, bool data
     if (System::millis() / 400 % 2 == 1) {
         mood = static_cast<char>(mood - 'A' + 'a');
     }
-    drawText(std::string(1, mood), 0, 0, smileys, colorOf(reading, dataIsOld));
+    drawText(string(1, mood), 0, 0, smileys, colorOf(reading, dataIsOld));
 
-    const std::string text = textOf(reading);
+    const string text = textOf(reading);
     const ValueWithArrow place = placeWithArrow(text, SMILEY_WIDTH + 1, MATRIX_WIDTH, FROM_LARGE);
     if (dataIsOld) {
         drawText(text, place.x, place.y, place.style, getDataOldColor());
@@ -341,19 +342,19 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
     constexpr int PAUSE_MS = 3500;
     constexpr int WIDTH = 17;
     constexpr int RAINBOW_LENGTH = 9;
-    const std::string text = textOf(readings.back());
+    const string text = textOf(readings.back());
     const TextStyle style = {&largeFont};
     const int textWidth = widthOf(text, style);
     const int pauseX = (MATRIX_WIDTH + textWidth + 2 + RAINBOW_LENGTH - WIDTH) / 2;
     const int elapsed = static_cast<int>(System::millis() - nyanStartedMs);
     const int pauseAt = (pauseX + WIDTH) * STEP_MS;
-    const int moving = elapsed < pauseAt ? elapsed : std::max(pauseAt, elapsed - PAUSE_MS);
+    const int moving = elapsed < pauseAt ? elapsed : max(pauseAt, elapsed - PAUSE_MS);
     const int x = moving / STEP_MS - WIDTH;
     const int trot = elapsed / 110;
 
     const uint16_t RAINBOW[] = {0xF806, 0xFC60, 0xFF40, 0x07E7, 0x05FF, 0xA15F};
     const int rainbowX = x - RAINBOW_LENGTH + 4;
-    for (int column = std::max(0, rainbowX); column < std::min(MATRIX_WIDTH, x + 4); column++) {
+    for (int column = max(0, rainbowX); column < min(MATRIX_WIDTH, x + 4); column++) {
         // The whole rainbow waves.
         const float top = 2.0f + 0.9f * std::sin((column + trot * 2) * 0.8f);
         for (int row = 0; row < MATRIX_HEIGHT; row++) {

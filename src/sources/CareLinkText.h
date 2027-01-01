@@ -3,9 +3,9 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <string>
 
 #include "sources/LibreLinkUpTimestamp.h"
+#include "utilities/Common.h"
 
 // Text the Medtronic CareLink source reads and writes: the pump's timestamps, the PKCE values of
 // the sign-in, and the redirect address a sign-in ends at.
@@ -47,9 +47,9 @@ inline bool utcOffsetSeconds(const char* wallClockText, long long serverMillis, 
 }
 
 // Base64url without padding (RFC 4648 section 5), as PKCE and the state of a sign-in use it.
-inline std::string base64Url(const uint8_t* data, size_t length) {
+inline string base64Url(const uint8_t* data, size_t length) {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    std::string out;
+    string out;
     out.reserve((length * 4 + 2) / 3);
     size_t i = 0;
     for (; i + 2 < length; i += 3) {
@@ -73,9 +73,9 @@ inline std::string base64Url(const uint8_t* data, size_t length) {
 }
 
 // Percent-encodes everything but the unreserved characters, for a query string.
-inline std::string urlEncode(const std::string& text) {
+inline string urlEncode(const string& text) {
     static const char hex[] = "0123456789ABCDEF";
-    std::string out;
+    string out;
     for (unsigned char c : text) {
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ||
             c == '_' || c == '.' || c == '~') {
@@ -92,18 +92,18 @@ inline std::string urlEncode(const std::string& text) {
 // The value of one parameter in the query of an address such as
 // "com.medtronic.carepartner:/sso?code=...&state=...", percent-decoded. A bare query without the
 // address before it works too. Returns an empty string when the parameter is not there.
-inline std::string queryParameter(const std::string& address, const std::string& name) {
+inline string queryParameter(const string& address, const string& name) {
     size_t start = address.find('?');
-    start = start == std::string::npos ? 0 : start + 1;
+    start = start == string::npos ? 0 : start + 1;
     while (start < address.size()) {
         size_t end = address.find_first_of("&#", start);
-        if (end == std::string::npos) {
+        if (end == string::npos) {
             end = address.size();
         }
         size_t equals = address.find('=', start);
-        if (equals != std::string::npos && equals < end &&
+        if (equals != string::npos && equals < end &&
             address.compare(start, equals - start, name) == 0 && equals - start == name.size()) {
-            std::string value;
+            string value;
             for (size_t i = equals + 1; i < end; i++) {
                 char c = address[i];
                 if (c == '%' && i + 2 < end) {

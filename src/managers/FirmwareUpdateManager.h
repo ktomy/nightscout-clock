@@ -4,9 +4,9 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <string>
 
 #include "platform/WebServer.h"
+#include "utilities/Common.h"
 
 // Installs firmware uploaded from the settings page into the slot that is not running, and boots the
 // other slot when asked to go back. See /api/update* in addRoutes().
@@ -50,7 +50,7 @@ private:
     void fail(const char* reason, const char* detail = nullptr);
     // For the main loop's timeouts: fails only if the state is still `current`.
     void failIfStill(State current, const char* reason);
-    std::string failureText() const;
+    string failureText() const;
     void showMessage(const char* text);
     static const char* stateName(State state);
 
@@ -72,7 +72,7 @@ private:
     // available.
     bool previousAvailable = false;
     bool previousFailed = false;
-    std::string previousVersion;
+    string previousVersion;
     bool previousDebug = false;
 };
 

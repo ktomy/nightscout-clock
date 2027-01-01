@@ -10,10 +10,12 @@
 #include <cstring>
 #include <sstream>
 
+#include "utilities/Common.h"
+
 // The answers come here.
 static constexpr const char* OWN_PATH = "/tmp/nsclock-wpa";
 
-bool Supplicant::connect(const std::string& socketPath) {
+bool Supplicant::connect(const string& socketPath) {
     disconnect();
     connection = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     sockaddr_un own = {};
@@ -39,7 +41,7 @@ void Supplicant::disconnect() {
     connection = -1;
 }
 
-std::string Supplicant::ask(const std::string& command) {
+string Supplicant::ask(const string& command) {
     char answer[8192];
     // What is left of an answer that came too late.
     while (connection >= 0 && recv(connection, answer, sizeof(answer), MSG_DONTWAIT) > 0) {
@@ -49,12 +51,12 @@ std::string Supplicant::ask(const std::string& command) {
     }
     pollfd wait = {connection, POLLIN, 0};
     const ssize_t size = poll(&wait, 1, 5000) > 0 ? recv(connection, answer, sizeof(answer), 0) : 0;
-    return size > 0 ? std::string(answer, static_cast<size_t>(size)) : "";
+    return size > 0 ? string(answer, static_cast<size_t>(size)) : "";
 }
 
-std::string Supplicant::field(const std::string& answer, const std::string& name) {
+string Supplicant::field(const string& answer, const string& name) {
     std::istringstream lines(answer);
-    std::string line;
+    string line;
     while (std::getline(lines, line)) {
         if (line.compare(0, name.size(), name) == 0 && line[name.size()] == '=') {
             return line.substr(name.size() + 1);
@@ -63,8 +65,8 @@ std::string Supplicant::field(const std::string& answer, const std::string& name
     return "";
 }
 
-std::string Supplicant::hex(const std::string& bytes) {
-    std::string text;
+string Supplicant::hex(const string& bytes) {
+    string text;
     for (const char byte : bytes) {
         char digits[3];
         snprintf(digits, sizeof(digits), "%02x", static_cast<unsigned char>(byte));
@@ -73,7 +75,7 @@ std::string Supplicant::hex(const std::string& bytes) {
     return text;
 }
 
-bool Supplicant::parseMac(const std::string& text, uint8_t (&mac)[6]) {
+bool Supplicant::parseMac(const string& text, uint8_t (&mac)[6]) {
     unsigned int bytes[6];
     if (sscanf(
             text.c_str(), "%x:%x:%x:%x:%x:%x", &bytes[0], &bytes[1], &bytes[2], &bytes[3], &bytes[4],
@@ -88,8 +90,8 @@ bool Supplicant::parseMac(const std::string& text, uint8_t (&mac)[6]) {
 
 // The names come with \xNN for the bytes that are not ASCII, and a backslash before a quote or another
 // backslash.
-static std::string unescape(const std::string& text) {
-    std::string bytes;
+static string unescape(const string& text) {
+    string bytes;
     for (size_t i = 0; i < text.size(); i++) {
         if (text[i] != '\\' || i + 1 == text.size()) {
             bytes += text[i];
@@ -105,13 +107,13 @@ static std::string unescape(const std::string& text) {
 }
 
 // bssid / frequency / signal level / flags / ssid
-std::vector<Wifi::Network> Supplicant::parseScanResults(const std::string& answer) {
-    std::vector<Wifi::Network> networks;
+vector<Wifi::Network> Supplicant::parseScanResults(const string& answer) {
+    vector<Wifi::Network> networks;
     std::istringstream lines(answer);
-    std::string line;
+    string line;
     while (std::getline(lines, line)) {
         std::istringstream columns(line);
-        std::string bssid, frequency, signal, flags, ssid;
+        string bssid, frequency, signal, flags, ssid;
         std::getline(columns, bssid, '\t');
         std::getline(columns, frequency, '\t');
         std::getline(columns, signal, '\t');
@@ -122,11 +124,11 @@ std::vector<Wifi::Network> Supplicant::parseScanResults(const std::string& answe
             continue;  // The heading.
         }
         network.ssid = unescape(ssid);
-        if (network.ssid.find_first_not_of('\0') == std::string::npos) {
+        if (network.ssid.find_first_not_of('\0') == string::npos) {
             network.ssid.clear();
         }
         network.rssi = atoi(signal.c_str());
-        network.open = flags.find("WPA") == std::string::npos && flags.find("WEP") == std::string::npos;
+        network.open = flags.find("WPA") == string::npos && flags.find("WEP") == string::npos;
         networks.push_back(network);
     }
     return networks;

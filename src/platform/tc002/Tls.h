@@ -3,7 +3,8 @@
 
 #include <cstddef>
 #include <memory>
-#include <string>
+
+#include "utilities/Common.h"
 
 // An encrypted connection over a socket that does not block, with Mbed TLS. The OpenSSL in the clock's
 // system was built without what today's servers ask for. Certificates are not checked (HttpClient.h).
@@ -13,7 +14,7 @@ public:
     ~Tls();
 
     // The socket stays the caller's.
-    bool connect(int socket, const std::string& host, int timeoutMs);
+    bool connect(int socket, const string& host, int timeoutMs);
     bool sendAll(const char* data, size_t size, int timeoutMs);
     // As Socket::receive().
     size_t receive(char* buffer, size_t size, int timeoutMs);

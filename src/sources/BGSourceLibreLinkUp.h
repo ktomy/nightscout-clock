@@ -3,10 +3,10 @@
 
 #include <map>
 #include <mutex>
-#include <string>
 
 #include "managers/SettingsManager.h"
 #include "sources/BGSource.h"
+#include "utilities/Common.h"
 
 #define LIBRE_LINK_UP_VERSION "4.16.0"
 #define LIBRE_LINK_UP_PRODUCT "llu.ios"
@@ -23,15 +23,13 @@
 class AuthTicket {
 public:
     AuthTicket() = default;
-    AuthTicket(
-        std::string token, unsigned long long expires, unsigned long long duration,
-        std::string accountId)
+    AuthTicket(string token, unsigned long long expires, unsigned long long duration, string accountId)
         : token(token), expires(expires), duration(duration), accountId(accountId) {}
-    std::string token;
+    string token;
     unsigned long long expires = 0;
     unsigned long long duration = 0;
-    std::string accountId;
-    std::string patientId;
+    string accountId;
+    string patientId;
 };
 
 class BGSourceLibreLinkUp : public BGSource {
@@ -49,29 +47,29 @@ private:
     int historyFailures = 0;
     void closeConnection();
     void handlePatientsGet(WebRequest& request);
-    int requestConnections(const std::string& url);
-    void handleFailedRequest(const std::string& message, int responseCode);
+    int requestConnections(const string& url);
+    void handleFailedRequest(const string& message, int responseCode);
     bool hasValidAuthentication();
     void deleteAuthTicket();
     AuthTicket login();
     AuthTicket authTicket;
-    std::list<GlucoseReading> getReadings(unsigned long long lastReadingEpoch);
+    list<GlucoseReading> getReadings(unsigned long long lastReadingEpoch);
     GlucoseReading getLibreLinkUpConnection();
-    std::string encodeSHA256(const std::string& toEncode);
-    std::map<std::string, std::string> standardHeaders = {
+    string encodeSHA256(const string& toEncode);
+    std::map<string, string> standardHeaders = {
         {"User-Agent", USER_AGENT},
         // {"Accept", "application/json"},
         {"Content-Type", "application/json;charset=UTF-8"},
         {"version", LIBRE_LINK_UP_VERSION},
         {"product", LIBRE_LINK_UP_PRODUCT}};
-    std::map<std::string, std::string> libreEndpoints = {
+    std::map<string, string> libreEndpoints = {
         {"AE", "api-ae.libreview.io"},   {"AP", "api-ap.libreview.io"}, {"AU", "api-au.libreview.io"},
         {"CA", "api-ca.libreview.io"},   {"DE", "api-de.libreview.io"}, {"EU", "api-eu.libreview.io"},
         {"EU2", "api-eu2.libreview.io"}, {"FR", "api-fr.libreview.io"}, {"JP", "api-jp.libreview.io"},
         {"US", "api-us.libreview.io"},   {"LA", "api-la.libreview.io"}, {"RU", "api.libreview.ru"}};
     // The answer of /api/llu/patients, which the web server task reads while the main loop sets it.
     std::mutex patientsMutex;
-    std::string patientsJson = "[]";
+    string patientsJson = "[]";
 };
 
 #endif  // BGSOURCELIBRELINKUP_H

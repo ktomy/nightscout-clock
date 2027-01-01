@@ -9,6 +9,7 @@
 #include "managers/SettingsManager.h"
 #include "platform/System.h"
 #include "readings/BGDisplayValueText.h"
+#include "utilities/Common.h"
 
 // The getter for the instantiated singleton instance
 BGAlarmManager_& BGAlarmManager_::getInstance() {
@@ -90,7 +91,7 @@ int BGAlarmManager_::glucoseAlarmFor(int value) const {
 
 // True when this alarm is allowed to sound now: no windows means at any time,
 // otherwise only while one of them is open.
-static bool isInsideAlertWindow(const std::vector<AlertWindow>& alertWindows) {
+static bool isInsideAlertWindow(const vector<AlertWindow>& alertWindows) {
     if (alertWindows.empty()) {
         return true;
     }
