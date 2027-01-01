@@ -9,15 +9,15 @@
 // default; enable it in the web UI when needed.
 class BGDisplayFaceBatteryUptime : public BGDisplayFaceText {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    void showNoData() const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    void showNoData() override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
 };
 
 // Base of the faces that show the age of one device beside its picture, over its battery.
 class BGDisplayFaceDevice : public BGDisplayFaceDeviceBase {
 protected:
-    void drawDevice(DeviceAge age, DeviceBattery battery, bool old) const;
+    void drawDevice(DeviceAge age, DeviceBattery battery, bool old);
     // A part of the device's picture, from the font deviceIcons.
     static void drawIcon(char part, uint16_t color, int x = 0, int y = 0);
 };
@@ -25,24 +25,24 @@ protected:
 // The sensor's age and the battery of the phone or other uploader.
 class BGDisplayFaceSensor : public BGDisplayFaceDevice {
 protected:
-    void showValues(const DeviceValues& values, bool old) const override;
+    void showValues(const DeviceValues& values, bool old) override;
 };
 
 // The cannula's age, or the insulin's, and the pump's battery.
 class BGDisplayFacePump : public BGDisplayFaceDevice {
 protected:
-    void showValues(const DeviceValues& values, bool old) const override;
+    void showValues(const DeviceValues& values, bool old) override;
 };
 
 // Active insulin in units and active carbs in grams.
 class BGDisplayFaceIobCob : public BGDisplayFaceDevice {
 protected:
-    void showValues(const DeviceValues& values, bool old) const override;
+    void showValues(const DeviceValues& values, bool old) override;
 
 private:
     // The icon at x, and the amount after it, in the digits of the layout.
     void drawIconAndAmount(
-        char icon, uint16_t color, string text, bool missing, int x, int layout, bool old) const;
+        char icon, uint16_t color, string text, bool missing, int x, int layout, bool old);
 };
 
 #endif

@@ -8,10 +8,10 @@
 
 class BGDisplayFaceValueAndDiff : public BGDisplayFaceTextBase, public BGDisplayFaceWithAge {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
 
 private:
-    string getDiff(const GlucoseReadings& readings) const;
+    string getDiff(const GlucoseReadings& readings);
 };
 
 #endif

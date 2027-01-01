@@ -30,9 +30,9 @@ struct GlucoseBands {
     bool mmol = false;
 
     // A mg/dL value as it is compared: whole mg/dL, or tenths of a mmol/L.
-    int shown(int mgdl) const { return toDisplayTenths(mgdl, mmol); }
+    int shown(int mgdl) { return toDisplayTenths(mgdl, mmol); }
 
-    BG_LEVEL level(int sgv) const {
+    BG_LEVEL level(int sgv) {
         if (sgv < 1) {
             return BG_LEVEL::INVALID;
         }

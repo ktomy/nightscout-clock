@@ -48,11 +48,11 @@ uint16_t dragonColor(char cell) {
 
 }  // namespace
 
-unsigned long BGDisplayFaceDragon::getAnimationStepMillis() const {
+unsigned long BGDisplayFaceDragon::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_dragon.speed);
 }
 
-void BGDisplayFaceDragon::drawDragon(bool dataIsOld) const {
+void BGDisplayFaceDragon::drawDragon(bool dataIsOld) {
     const uint16_t staleColor = getDataOldColor();
     for (int row = 0; row < SPRITE_HEIGHT; row++) {
         for (int col = 0; col < SPRITE_WIDTH; col++) {
@@ -70,7 +70,7 @@ void BGDisplayFaceDragon::drawDragon(bool dataIsOld) const {
     }
 }
 
-void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
+void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) {
     const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
     const int quarter = getWarningQuarter(sgv, level);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
@@ -113,15 +113,14 @@ void BGDisplayFaceDragon::drawFlame(int sgv, unsigned long frame) const {
     }
 }
 
-void BGDisplayFaceDragon::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
+void BGDisplayFaceDragon::showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) {
     DisplayManager.clearMatrixPart(0, 0, SPRITE_WIDTH, SPRITE_HEIGHT);
     drawFlame(readings.back().sgv, frame);
     drawDragon(false);
 }
 
-void BGDisplayFaceDragon::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
-    const GlucoseReading& lastReading = readings.back();
+void BGDisplayFaceDragon::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
+    GlucoseReading lastReading = readings.back();
 
     drawDragon(dataIsOld);
 

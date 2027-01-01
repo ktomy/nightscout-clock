@@ -24,7 +24,7 @@ private:
     Url prepareUrl(
         string baseUrl, unsigned long long readingSinceEpoch, unsigned long long readingToEpoch,
         int numberOfvalues, bool simplifiedApi);
-    int initiateCall(const Url& url, string apiKey);
+    int initiateCall(Url url, string apiKey);
 };
 
 #endif  // BGSOURCENIGHTSCOUT_H

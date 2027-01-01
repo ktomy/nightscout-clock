@@ -13,7 +13,7 @@ int getAverageValueForPeriod(
 
     long sum = 0;
     int count = 0;
-    for (const GlucoseReading& reading : readings) {
+    for (GlucoseReading reading : readings) {
         if (reading.epoch >= toEpoch && reading.epoch < fromEpoch) {
             sum += reading.sgv;
             count++;
@@ -36,7 +36,7 @@ int getAverageValueForPeriod(
     return average;
 }
 
-int getNormalIntervalYPosition(int value, const GlucoseBands& bands) {
+int getNormalIntervalYPosition(int value, GlucoseBands bands) {
     int yForHighestValue = 2;
     int yForLowestValue = 5;
 
@@ -49,17 +49,17 @@ int getNormalIntervalYPosition(int value, const GlucoseBands& bands) {
 }
 
 void BGDisplayFaceGraphBase::showGraph(
-    uint8_t x_position, uint8_t length, uint16_t forMinutes, const GlucoseReadings& readings) const {
+    uint8_t x_position, uint8_t length, uint16_t forMinutes, const GlucoseReadings& readings) {
     auto pixelSizeSeconds = (forMinutes * 60) / length;
 
-    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
+    GlucoseBands bands = bgDisplayManager.getGlucoseBands();
 
 #ifdef DEBUG_DISPLAY
     string pixels = "Graph pixels (right to left): ";
     DEBUG_PRINTF("Pixel size: %d seconds\n", pixelSizeSeconds);
 
     string readingsDebug = "Readings: ";
-    for (const GlucoseReading& reading : readings) {
+    for (GlucoseReading reading : readings) {
         readingsDebug += reading.toString() + " | ";
     }
 

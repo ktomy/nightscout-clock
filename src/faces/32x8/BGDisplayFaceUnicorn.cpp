@@ -124,7 +124,7 @@ const uint16_t LOWEST_MANE[3] = {0xF81F, 0x001F, 0x07FF};
 
 }  // namespace
 
-void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     auto lastReading = readings.back();
 
     const uint16_t staleColor = getDataOldColor();
@@ -156,20 +156,19 @@ void BGDisplayFaceUnicorn::showReadings(const GlucoseReadings& readings, bool da
     drawTimerBlocks(lastReading, 16, 17, 7);
 }
 
-unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() const {
+unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() {
     const auto& unicorn = SettingsManager.settings.face_unicorn;
     return unicorn.mane_moving ? getStepMillis(unicorn.speed) : 0;
 }
 
-void BGDisplayFaceUnicorn::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
+void BGDisplayFaceUnicorn::showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) {
     drawMane(readings.back().sgv, false, true, frame);
 }
 
 // In the outer quarter of the in-range, low or high band the color of the band beyond it mixes in;
 // `color` is that color. The middle half of a band, and the urgent bands, show one color.
-bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& color) const {
-    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
+bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& color) {
+    GlucoseBands bands = bgDisplayManager.getGlucoseBands();
     int low, high;
     BG_LEVEL below, above;
     switch (level) {
@@ -203,7 +202,7 @@ bool BGDisplayFaceUnicorn::maneNeighbour(int sgv, BG_LEVEL level, uint16_t& colo
     return true;
 }
 
-void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame) const {
+void BGDisplayFaceUnicorn::drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame) {
     const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(sgv);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
     const bool urgent = isUrgent(level);

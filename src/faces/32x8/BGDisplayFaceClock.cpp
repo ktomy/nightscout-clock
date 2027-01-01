@@ -4,7 +4,7 @@
 #include "managers/ServerManager.h"
 #include "utilities/Common.h"
 
-void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     showClock();
 
     showReading(readings.back(), 31, 6, TEXT_ALIGNMENT::RIGHT, FONT_TYPE::MEDIUM, dataIsOld);
@@ -21,7 +21,7 @@ void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool data
     showTrendVerticalLine(31, readings.back().trend, dataIsOld);
 }
 
-RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& ctx) {
     if (ctx.reason == RenderReason::TIME_TICK && ctx.readings.empty()) {
         return RenderDecision::PARTIAL;
     }
@@ -29,9 +29,9 @@ RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& ctx) c
     return BGDisplayFaceWithAge::getRenderDecision(ctx);
 }
 
-RenderDecision BGDisplayFaceClock::getAgeTickRenderDecision() const { return RenderDecision::PARTIAL; }
+RenderDecision BGDisplayFaceClock::getAgeTickRenderDecision() { return RenderDecision::PARTIAL; }
 
-void BGDisplayFaceClock::renderPartial(const RenderContext& ctx) const {
+void BGDisplayFaceClock::renderPartial(const RenderContext& ctx) {
     clearClockRegion(!ctx.readings.empty());
     showClock();
 
@@ -47,7 +47,7 @@ void BGDisplayFaceClock::renderPartial(const RenderContext& ctx) const {
     }
 }
 
-void BGDisplayFaceClock::showClock() const {
+void BGDisplayFaceClock::showClock() {
     // Show current time
 
     tm timeinfo = ServerManager.getTimezonedTime();
@@ -76,7 +76,7 @@ void BGDisplayFaceClock::showClock() const {
     DisplayManager.printText(9, 6, minute, TEXT_ALIGNMENT::LEFT, 2);
 }
 
-void BGDisplayFaceClock::clearClockRegion(bool hasTimerBlocks) const {
+void BGDisplayFaceClock::clearClockRegion(bool hasTimerBlocks) {
     DisplayManager.clearMatrixPart(0, 0, 16, 7);
 
     switch (SettingsManager.settings.time_format) {
@@ -94,7 +94,7 @@ void BGDisplayFaceClock::clearClockRegion(bool hasTimerBlocks) const {
     }
 }
 
-void BGDisplayFaceClock::showNoData() const {
+void BGDisplayFaceClock::showNoData() {
     DisplayManager.clearMatrix();
     showClock();
 

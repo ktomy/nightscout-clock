@@ -23,8 +23,8 @@ private:
     bool initTimeIfNeeded();
     bool waitForTime(tm& timeinfo);
     void setTimezone();
-    bool isWebAuthEnabled() const;
-    bool isRequestAuthenticated(const WebRequest& request) const;
+    bool isWebAuthEnabled();
+    bool isRequestAuthenticated(WebRequest& request);
     string generateAuthToken();
     string webAuthToken;
     uint32_t webAuthTokenIssuedMs = 0;
@@ -55,7 +55,7 @@ public:
     bool enforceAuthentication(WebRequest& request);
     // Whether the request may change settings: no web password, or a valid login. Unlike
     // enforceAuthentication() it sends no answer, for handlers that answer later.
-    bool isAuthorized(const WebRequest& request) const;
+    bool isAuthorized(WebRequest& request);
 };
 
 extern ServerManager_& ServerManager;

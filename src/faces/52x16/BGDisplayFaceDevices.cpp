@@ -74,12 +74,11 @@ static string uptimeText() {
     return to_string(hours / 24) + "d";
 }
 
-void BGDisplayFaceBatteryUptime::showReadings(
-    const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) const {
+void BGDisplayFaceBatteryUptime::showReadings(const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) {
     showNoData();
 }
 
-void BGDisplayFaceBatteryUptime::showNoData() const {
+void BGDisplayFaceBatteryUptime::showNoData() {
     DisplayManager.clearMatrix();
     uint16_t color = getBandColor(BG_LEVEL::NORMAL);
     if (BATTERY_PERCENT < 10) {
@@ -103,7 +102,7 @@ void BGDisplayFaceBatteryUptime::showNoData() const {
 }
 
 // The uptime has minute resolution, so it is drawn again on the per-minute tick.
-RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(const RenderContext& /*ctx*/) const {
+RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(const RenderContext& /*ctx*/) {
     return RenderDecision::FULL;
 }
 
@@ -114,7 +113,7 @@ void BGDisplayFaceDevice::drawIcon(char part, uint16_t color, int x, int y) {
     DisplayManager.printText(x, y + deviceIcons.glyphHeight(part), text, TEXT_ALIGNMENT::LEFT, 2);
 }
 
-void BGDisplayFaceDevice::drawDevice(DeviceAge age, DeviceBattery battery, bool old) const {
+void BGDisplayFaceDevice::drawDevice(DeviceAge age, DeviceBattery battery, bool old) {
     int x = ICON_SIZE + 2;
     int width = MATRIX_WIDTH - x;
     string text = ageText(age, ServerManager.getUtcEpoch());
@@ -133,13 +132,13 @@ void BGDisplayFaceDevice::drawDevice(DeviceAge age, DeviceBattery battery, bool 
     fill(x, BAR_Y, lit, getValueColor(battery.level, getBandColor(BG_LEVEL::NORMAL), old));
 }
 
-void BGDisplayFaceSensor::showValues(const DeviceValues& values, bool old) const {
+void BGDisplayFaceSensor::showValues(const DeviceValues& values, bool old) {
     drawIcon('S', COLOR_WHITE);
     drawIcon('s', COLOR_GREEN);
     drawDevice(values.sensor, values.uploader, old);
 }
 
-void BGDisplayFacePump::showValues(const DeviceValues& values, bool old) const {
+void BGDisplayFacePump::showValues(const DeviceValues& values, bool old) {
     drawIcon('P', COLOR_WHITE);
     drawIcon('p', COLOR_CYAN);
     drawDevice(pumpAge(values), values.pump, old);
@@ -176,7 +175,7 @@ static int widthWithIcon(char icon, string text, int layout) {
 
 // Insulin at the left, carbs at the right: each in the middle of its half where both fit there, and
 // otherwise spread over the width, as far from the edges as from each other.
-void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) const {
+void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) {
     string iob = iobText(values.iob);
     string cob = cobText(values.cob);
 
@@ -205,7 +204,7 @@ void BGDisplayFaceIobCob::showValues(const DeviceValues& values, bool old) const
 }
 
 void BGDisplayFaceIobCob::drawIconAndAmount(
-    char icon, uint16_t color, string text, bool missing, int x, int layout, bool old) const {
+    char icon, uint16_t color, string text, bool missing, int x, int layout, bool old) {
     drawIcon(icon, color, x, (MATRIX_HEIGHT - deviceIcons.glyphHeight(icon)) / 2);
     drawAmount(
         text, x + deviceIcons.glyphWidth(icon) + iconGapOf(layout),

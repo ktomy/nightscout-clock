@@ -10,7 +10,7 @@ constexpr int BATTERY_INDICATOR_Y = 0;
 constexpr int BATTERY_DOT_COUNT = 10;
 }  // namespace
 
-uint16_t BGDisplayFaceBatteryUptime::getBatteryColor() const {
+uint16_t BGDisplayFaceBatteryUptime::getBatteryColor() {
     if (BATTERY_PERCENT < 10) {
         return getBandColor(BG_LEVEL::URGENT_LOW);
     }
@@ -20,22 +20,21 @@ uint16_t BGDisplayFaceBatteryUptime::getBatteryColor() const {
     return getBandColor(BG_LEVEL::NORMAL);
 }
 
-void BGDisplayFaceBatteryUptime::showReadings(
-    const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) const {
+void BGDisplayFaceBatteryUptime::showReadings(const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) {
     showSystemInfo();
 }
 
-void BGDisplayFaceBatteryUptime::showNoData() const { showSystemInfo(); }
+void BGDisplayFaceBatteryUptime::showNoData() { showSystemInfo(); }
 
 // The uptime readout has minute resolution, so re-render on the per-minute tick.
-RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceBatteryUptime::getRenderDecision(const RenderContext& ctx) {
     if (ctx.reason == RenderReason::TIME_TICK) {
         return RenderDecision::FULL;
     }
     return BGDisplayFace::getRenderDecision(ctx);
 }
 
-void BGDisplayFaceBatteryUptime::showSystemInfo() const {
+void BGDisplayFaceBatteryUptime::showSystemInfo() {
     DisplayManager.clearMatrix();
     // The previous face may have left LARGE selected, which is too wide for this layout.
     DisplayManager.setFont(FONT_TYPE::MEDIUM);
@@ -52,7 +51,7 @@ void BGDisplayFaceBatteryUptime::showSystemInfo() const {
     DisplayManager.printText(31, 7, uptimeText.c_str(), TEXT_ALIGNMENT::RIGHT, 2);
 }
 
-void BGDisplayFaceBatteryUptime::showBatteryIndicator() const {
+void BGDisplayFaceBatteryUptime::showBatteryIndicator() {
     int filledDots = BATTERY_PERCENT == 100 ? BATTERY_DOT_COUNT : BATTERY_PERCENT / 10;
 
     for (int i = 0; i < BATTERY_DOT_COUNT; i++) {
@@ -61,7 +60,7 @@ void BGDisplayFaceBatteryUptime::showBatteryIndicator() const {
     }
 }
 
-string BGDisplayFaceBatteryUptime::formatUptime() const {
+string BGDisplayFaceBatteryUptime::formatUptime() {
     const uint64_t uptimeMinutes = System::uptimeSeconds() / 60;
 
     if (uptimeMinutes < 100) {

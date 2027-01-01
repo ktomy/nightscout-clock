@@ -31,23 +31,22 @@ const uint8_t MOOD_DIZZY_B[] = {0b00111100, 0b01000010, 0b10100101, 0b10011001,
                                 0b10000001, 0b01011010, 0b01000010, 0b00111100};
 }  // namespace
 
-void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     auto lastReading = readings.back();
     showAnimatedReading(lastReading, dataIsOld);
     showTrendArrow(lastReading, ARROW_X, 1, dataIsOld);
 }
 
-unsigned long BGDisplayFaceRainbowMood::getAnimationStepMillis() const { return 60; }
+unsigned long BGDisplayFaceRainbowMood::getAnimationStepMillis() { return 60; }
 
-void BGDisplayFaceRainbowMood::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
+void BGDisplayFaceRainbowMood::showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) {
     auto lastReading = readings.back();
     DisplayManager.clearMatrix();
     showAnimatedReading(lastReading, false);
     showTrendArrow(lastReading, ARROW_X, 1, false);
 }
 
-void BGDisplayFaceRainbowMood::showAnimatedReading(const GlucoseReading& reading, bool dataIsOld) const {
+void BGDisplayFaceRainbowMood::showAnimatedReading(GlucoseReading reading, bool dataIsOld) {
     auto bgLevel = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     bool isFallingFast =
         (reading.trend == BG_TREND::DOUBLE_DOWN || reading.trend == BG_TREND::SINGLE_DOWN);

@@ -35,7 +35,7 @@ Digits place(int number, bool leadingZero, int x, const TextStyle& style) {
 const TextStyle TIME_STYLE = {&largeFont, -1};
 }  // namespace
 
-void BGDisplayFaceTimeOnly::drawTime(bool rainbow) const {
+void BGDisplayFaceTimeOnly::drawTime(bool rainbow) {
     const tm time = ServerManager.getTimezonedTime();
     const auto draw = [&](const string& text, int x, int y, const TextStyle& style) {
         if (rainbow) {
@@ -69,34 +69,33 @@ void BGDisplayFaceTimeOnly::drawTime(bool rainbow) const {
     }
 }
 
-void BGDisplayFaceTimeOnly::showReadings(const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) const {
+void BGDisplayFaceTimeOnly::showReadings(const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) {
     drawTime(false);
 }
 
-void BGDisplayFaceTimeOnly::showNoData() const {
+void BGDisplayFaceTimeOnly::showNoData() {
     DisplayManager.clearMatrix();
     drawTime(false);
 }
 
 // Seconds change on every tick, so every render redraws the whole face.
-RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(const RenderContext& /*ctx*/) const {
+RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(const RenderContext& /*ctx*/) {
     return RenderDecision::FULL;
 }
 
-void BGDisplayFaceRainbowClock::showReadings(
-    const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) const {
+void BGDisplayFaceRainbowClock::showReadings(const GlucoseReadings& /*readings*/, bool /*dataIsOld*/) {
     drawTime(true);
 }
 
-void BGDisplayFaceRainbowClock::showNoData() const {
+void BGDisplayFaceRainbowClock::showNoData() {
     DisplayManager.clearMatrix();
     drawTime(true);
 }
 
-unsigned long BGDisplayFaceRainbowClock::getAnimationStepMillis() const { return 60; }
+unsigned long BGDisplayFaceRainbowClock::getAnimationStepMillis() { return 60; }
 
 void BGDisplayFaceRainbowClock::showAnimationFrame(
-    const GlucoseReadings& /*readings*/, unsigned long /*frame*/) const {
+    const GlucoseReadings& /*readings*/, unsigned long /*frame*/) {
     DisplayManager.clearMatrix();
     drawTime(true);
 }
@@ -106,7 +105,7 @@ namespace {
 int clockWidth() { return 4 * textFont.widthOf('0') + textFont.widthOf(':') - 1; }
 }  // namespace
 
-void BGDisplayFaceClock::drawClock() const {
+void BGDisplayFaceClock::drawClock() {
     const tm time = ServerManager.getTimezonedTime();
     const auto drawNumber = [](int number, int x) {
         const Digits digits = place(number, true, x, {&textFont});
@@ -126,8 +125,8 @@ void BGDisplayFaceClock::drawClock() const {
     }
 }
 
-void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
-    const GlucoseReading& reading = readings.back();
+void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
+    GlucoseReading reading = readings.back();
     const string text = textOf(reading);
     drawClock();
     const int arrowY = MATRIX_HEIGHT - trendArrows7.capitalHeight;
@@ -141,11 +140,11 @@ void BGDisplayFaceClock::showReadings(const GlucoseReadings& readings, bool data
 }
 
 // The time changes every minute, also without readings.
-RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& /*ctx*/) const {
+RenderDecision BGDisplayFaceClock::getRenderDecision(const RenderContext& /*ctx*/) {
     return RenderDecision::FULL;
 }
 
-void BGDisplayFaceClock::showNoData() const {
+void BGDisplayFaceClock::showNoData() {
     DisplayManager.clearMatrix();
     drawClock();
     const string text = SettingsManager.settings.bg_units == BG_UNIT::MMOLL ? "-.-" : "---";

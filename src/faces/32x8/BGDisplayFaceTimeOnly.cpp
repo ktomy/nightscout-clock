@@ -3,26 +3,24 @@
 #include "globals.h"
 #include "managers/ServerManager.h"
 
-void BGDisplayFaceTimeOnly::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
-    showTime();
-}
+void BGDisplayFaceTimeOnly::showReadings(const GlucoseReadings& readings, bool dataIsOld) { showTime(); }
 
-void BGDisplayFaceTimeOnly::showNoData() const {
+void BGDisplayFaceTimeOnly::showNoData() {
     DisplayManager.clearMatrix();
     showTime();
 }
 
 // Seconds change on every tick, so every render redraws the whole face.
-RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceTimeOnly::getRenderDecision(const RenderContext& ctx) {
     return RenderDecision::FULL;
 }
 
-bool BGDisplayFaceTimeOnly::ticksEverySecond() const { return true; }
+bool BGDisplayFaceTimeOnly::ticksEverySecond() { return true; }
 
-bool BGDisplayFaceTimeOnly::suppressesNewAlarms() const { return true; }
+bool BGDisplayFaceTimeOnly::suppressesNewAlarms() { return true; }
 
 // 24-hour format shows HH:MM:SS; 12-hour format has no room for seconds beside AM/PM.
-void BGDisplayFaceTimeOnly::showTime() const {
+void BGDisplayFaceTimeOnly::showTime() {
     tm timeinfo = ServerManager.getTimezonedTime();
 
     char text[16];

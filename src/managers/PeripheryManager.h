@@ -11,7 +11,7 @@ public:
     void playRTTTLString(const string& rtttl);
     // Whether the middle button is down, and was when the clock started, which asks for a factory reset.
     // A short press during a restart does not.
-    bool isSelectHeldSinceStart() const;
+    bool isSelectHeldSinceStart();
     // Call first in the start-up, before anything that takes time.
     void readButtonsAtStart();
 

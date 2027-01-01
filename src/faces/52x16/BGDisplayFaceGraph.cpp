@@ -24,7 +24,7 @@ constexpr int HIGHEST = 400;
 // How far down a value is, as the share of the graph above it. In range gets five eighths of the
 // height, the high ranges a quarter and the low ones an eighth, so each has its place whatever the
 // limits are.
-float depthOf(float value, const GlucoseBands& bands) {
+float depthOf(float value, GlucoseBands bands) {
     const float STEPS[][2] = {
         {HIGHEST, 0.0f},
         {static_cast<float>(bands.urgentHigh), 0.125f},
@@ -45,34 +45,35 @@ float depthOf(float value, const GlucoseBands& bands) {
     return STEPS[5][1];
 }
 
-int rowOf(float value, const GlucoseBands& bands, int height) {
+int rowOf(float value, GlucoseBands bands, int height) {
     return std::clamp(static_cast<int>(depthOf(value, bands) * height), 0, height - 1);
 }
 
 // The glucose at a time between two readings; below zero where there is none.
 float valueAt(double epoch, const GlucoseReadings& readings) {
-    const GlucoseReading* before = nullptr;
-    for (const GlucoseReading& reading : readings) {
+    GlucoseReading before;
+    bool hasBefore = false;
+    for (GlucoseReading reading : readings) {
         if (static_cast<double>(reading.epoch) <= epoch) {
-            before = &reading;
+            before = reading;
+            hasBefore = true;
             continue;
         }
-        if (before == nullptr ||
-            static_cast<double>(reading.epoch) - static_cast<double>(before->epoch) >
-                LONGEST_GAP_SECONDS) {
+        if (!hasBefore || static_cast<double>(reading.epoch) - static_cast<double>(before.epoch) >
+                              LONGEST_GAP_SECONDS) {
             return -1;
         }
-        const double share = (epoch - static_cast<double>(before->epoch)) /
-                             (static_cast<double>(reading.epoch) - static_cast<double>(before->epoch));
-        return static_cast<float>(before->sgv + (reading.sgv - before->sgv) * share);
+        double share = (epoch - static_cast<double>(before.epoch)) /
+                       (static_cast<double>(reading.epoch) - static_cast<double>(before.epoch));
+        return static_cast<float>(before.sgv + (reading.sgv - before.sgv) * share);
     }
     return -1;
 }
 }  // namespace
 
 void BGDisplayFaceGraph::drawGraph(
-    int x, int y, int width, int height, int minutes, const GlucoseReadings& readings) const {
-    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
+    int x, int y, int width, int height, int minutes, const GlucoseReadings& readings) {
+    GlucoseBands bands = bgDisplayManager.getGlucoseBands();
     const double secondsPerColumn = minutes * 60.0 / width;
     // The right end is the newest reading's time, or now when that is long ago.
     const double now = static_cast<double>(System::now());
@@ -97,7 +98,7 @@ void BGDisplayFaceGraph::drawGraph(
             value = static_cast<float>(readings.back().sgv);
         }
         // A reading alone, without a line to it, is a dot.
-        for (const GlucoseReading& reading : readings) {
+        for (GlucoseReading reading : readings) {
             const double epoch = static_cast<double>(reading.epoch);
             if (value < 0 && epoch > middle - secondsPerColumn / 2 &&
                 epoch <= middle + secondsPerColumn / 2) {
@@ -127,19 +128,19 @@ void BGDisplayFaceGraph::drawGraph(
     }
 }
 
-void BGDisplayFaceGraph::showReadings(const GlucoseReadings& readings, bool /*dataIsOld*/) const {
+void BGDisplayFaceGraph::showReadings(const GlucoseReadings& readings, bool /*dataIsOld*/) {
     drawGraph(0, 0, MATRIX_WIDTH, MATRIX_HEIGHT, GRAPH_MINUTES, readings);
 }
 
-RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceGraph::getRenderDecision(const RenderContext& ctx) {
     return BGDisplayFace::getRenderDecision(ctx);
 }
 
 // The reading at the left, the change at the right and the arrow between them, in the text font, and
 // the age bar in the row between the text and the graph, under the reading.
-void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     constexpr int ROW = MATRIX_HEIGHT / 2;
-    const GlucoseReading& reading = readings.back();
+    GlucoseReading reading = readings.back();
     const string text = textOf(reading);
     const string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
@@ -153,6 +154,6 @@ void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool
     drawTimerBlocks(reading, textWidth, 0, ROW - 1, 1);
 }
 
-RenderDecision BGDisplayFaceGraphAndBG::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceGraphAndBG::getRenderDecision(const RenderContext& ctx) {
     return BGDisplayFaceWithAge::getRenderDecision(ctx);
 }

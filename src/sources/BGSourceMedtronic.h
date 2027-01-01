@@ -39,7 +39,7 @@ private:
         string name;
     };
     static const Region regions[];
-    const Region& region() const;
+    const Region& region();
 
     // The sign-in, shared with the web server task.
     std::mutex signInMutex;
@@ -64,7 +64,7 @@ private:
     bool acceptRedirect(const string& code, const string& state, string& error);
     void handleSignInRequests();
     // A care partner who follows several patients and has chosen none.
-    bool waitingForPatient() const;
+    bool waitingForPatient();
     void setSignInError(const string& error);
     void forgetSignIn(const string& reason);
     bool exchangeCode(const string& code, const string& verifier);
@@ -74,7 +74,7 @@ private:
     void updateAccountJson();
     bool getJson(const string& url, JsonDocument& doc, const char* what);
     bool getDisplayMessage(JsonDocument& doc);
-    BG_TREND parseTrend(const char* trend) const;
+    BG_TREND parseTrend(const char* trend);
 };
 
 #endif  // BGSOURCEMEDTRONIC_H

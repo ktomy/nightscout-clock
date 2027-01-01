@@ -6,7 +6,7 @@
 // The sensor's age and the battery of the phone or other uploader.
 class BGDisplayFaceSensor : public BGDisplayFaceDevice {
 protected:
-    void showValues(const DeviceValues& values, bool old) const override;
+    void showValues(const DeviceValues& values, bool old) override;
 };
 
 #endif  // BGDISPLAYFACESENSOR_H

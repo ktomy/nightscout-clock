@@ -78,16 +78,16 @@ void sendWithCookie(WebRequest& request, const string& cookie) {
 const char* boolText(bool value) { return value ? "true" : "false"; }
 }  // namespace
 
-bool ServerManager_::isAuthorized(const WebRequest& request) const {
+bool ServerManager_::isAuthorized(WebRequest& request) {
     return !isWebAuthEnabled() || isRequestAuthenticated(request);
 }
 
-bool ServerManager_::isWebAuthEnabled() const {
+bool ServerManager_::isWebAuthEnabled() {
     return SettingsManager.settings.web_auth_enable &&
            SettingsManager.settings.web_auth_password.length() > 0;
 }
 
-bool ServerManager_::isRequestAuthenticated(const WebRequest& request) const {
+bool ServerManager_::isRequestAuthenticated(WebRequest& request) {
     if (!isWebAuthEnabled() || webAuthToken.empty() ||
         System::millis() - webAuthTokenIssuedMs > WEB_AUTH_TOKEN_TTL_MS) {
         return false;

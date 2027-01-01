@@ -25,7 +25,7 @@ private:
     vector<AlertWindow> noDataAlertWindows;
     string noDataSound;
     // The glucose alert whose range holds `value`, a shown value, or NO_ALARM.
-    int glucoseAlarmFor(int value) const;
+    int glucoseAlarmFor(int value);
     BGAlarmSchedule schedule;
     bool mmol = false;
 

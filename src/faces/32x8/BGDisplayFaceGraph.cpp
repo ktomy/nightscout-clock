@@ -2,6 +2,6 @@
 
 #include "globals.h"
 
-void BGDisplayFaceGraph::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceGraph::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     showGraph(0, MATRIX_WIDTH, 180, readings);
 }

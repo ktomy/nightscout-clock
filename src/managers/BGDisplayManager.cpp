@@ -76,15 +76,15 @@ void BGDisplayManager_::configureActiveFaces() {
     faceCycleActive = true;
 }
 
-const vector<RegisteredClockFace>& BGDisplayManager_::getFaces() const { return faces; }
+const vector<RegisteredClockFace>& BGDisplayManager_::getFaces() { return faces; }
 
-bool BGDisplayManager_::isFaceActive(int index) const {
+bool BGDisplayManager_::isFaceActive(int index) {
     return std::find(activeFaces.begin(), activeFaces.end(), index) != activeFaces.end();
 }
 
-string BGDisplayManager_::getCurrentFaceId() const { return faces[currentFaceIndex].id; }
+string BGDisplayManager_::getCurrentFaceId() { return faces[currentFaceIndex].id; }
 
-int BGDisplayManager_::findFaceIndex(const string& id) const {
+int BGDisplayManager_::findFaceIndex(const string& id) {
     for (size_t index = 0; index < faces.size(); index++) {
         if (faces[index].id == id) {
             return static_cast<int>(index);
@@ -93,16 +93,16 @@ int BGDisplayManager_::findFaceIndex(const string& id) const {
     return -1;
 }
 
-bool BGDisplayManager_::suppressesNewAlarms() const { return currentFace->suppressesNewAlarms(); }
+bool BGDisplayManager_::suppressesNewAlarms() { return currentFace->suppressesNewAlarms(); }
 
-bool BGDisplayManager_::usesDeviceValues() const {
+bool BGDisplayManager_::usesDeviceValues() {
     return currentFace->showsDeviceValues() ||
            std::any_of(activeFaces.begin(), activeFaces.end(), [this](int index) {
                return faces[index].instance->showsDeviceValues();
            });
 }
 
-const GlucoseBands& BGDisplayManager_::getGlucoseBands() const { return glucoseBands; }
+GlucoseBands BGDisplayManager_::getGlucoseBands() { return glucoseBands; }
 
 void BGDisplayManager_::setFace(const string& id) { setFaceByIndex(findFaceIndex(id)); }
 

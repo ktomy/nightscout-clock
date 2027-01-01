@@ -15,19 +15,19 @@ uint16_t BGDisplayFace::lighten(uint16_t color) {
     return ((r + 7 * 0x1F) / 8 << 11) | ((g + 7 * 0x3F) / 8 << 5) | ((b + 7 * 0x1F) / 8);
 }
 
-void BGDisplayFace::showNoData() const { DisplayManager.drawMessage("NO DATA", getDataOldColor()); }
+void BGDisplayFace::showNoData() { DisplayManager.drawMessage("NO DATA", getDataOldColor()); }
 
-bool BGDisplayFace::needsFrequentRefresh() const { return false; }
+bool BGDisplayFace::needsFrequentRefresh() { return false; }
 
-unsigned long BGDisplayFace::getFrequentRefreshIntervalMs() const { return 5000; }
+unsigned long BGDisplayFace::getFrequentRefreshIntervalMs() { return 5000; }
 
-void BGDisplayFace::onActivate() const {}
+void BGDisplayFace::onActivate() {}
 
-uint16_t BGDisplayFace::getDataOldColor() const {
+uint16_t BGDisplayFace::getDataOldColor() {
     return static_cast<uint16_t>(SettingsManager.settings.data_old_color);
 }
 
-uint16_t BGDisplayFace::getBandColor(BG_LEVEL level) const {
+uint16_t BGDisplayFace::getBandColor(BG_LEVEL level) {
     const auto& settings = SettingsManager.settings;
     switch (level) {
         case BG_LEVEL::URGENT_LOW:
@@ -46,7 +46,7 @@ uint16_t BGDisplayFace::getBandColor(BG_LEVEL level) const {
 }
 
 int BGDisplayFace::getWarningQuarter(int sgv, BG_LEVEL level) {
-    const GlucoseBands& bands = bgDisplayManager.getGlucoseBands();
+    GlucoseBands bands = bgDisplayManager.getGlucoseBands();
     const bool low = level == BG_LEVEL::WARNING_LOW;
     const int value = bands.shown(sgv);
     const int distance = low ? bands.shown(bands.low) - value : value - bands.shown(bands.high);
@@ -59,8 +59,7 @@ bool BGDisplayFace::isUrgent(BG_LEVEL level) {
     return level == BG_LEVEL::URGENT_LOW || level == BG_LEVEL::URGENT_HIGH;
 }
 
-uint16_t BGDisplayFace::getMotionColor(
-    BG_LEVEL level, int quarter, int index, unsigned long frame) const {
+uint16_t BGDisplayFace::getMotionColor(BG_LEVEL level, int quarter, int index, unsigned long frame) {
     const unsigned long position = index + frame;
     const bool third = position % 3 == 0;
     BG_LEVEL shown = level;
@@ -122,7 +121,7 @@ unsigned long BGDisplayFace::getStepMillis(ANIMATION_SPEED speed) {
     }
 }
 
-RenderDecision BGDisplayFace::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFace::getRenderDecision(const RenderContext& ctx) {
     if (ctx.reason == RenderReason::TIME_TICK) {
         if (ctx.dataIsOld != ctx.wasDataOld) {
             return RenderDecision::FULL;
@@ -133,8 +132,8 @@ RenderDecision BGDisplayFace::getRenderDecision(const RenderContext& ctx) const 
     return RenderDecision::FULL;
 }
 
-void BGDisplayFace::renderPartial(const RenderContext& ctx) const {}
+void BGDisplayFace::renderPartial(const RenderContext& ctx) {}
 
-bool BGDisplayFace::ticksEverySecond() const { return false; }
+bool BGDisplayFace::ticksEverySecond() { return false; }
 
-bool BGDisplayFace::suppressesNewAlarms() const { return false; }
+bool BGDisplayFace::suppressesNewAlarms() { return false; }

@@ -124,7 +124,7 @@ public:
         }
         return true;
     }
-    size_t bodySize() const { return bodyLeft; }
+    size_t bodySize() { return bodyLeft; }
 
     // The next bytes of the body; none at its end, or when the connection breaks.
     string readBody() {
@@ -137,12 +137,12 @@ public:
         return piece;
     }
 
-    const string& name() const { return methodName; }
-    const string& pathOnly() const { return path; }
-    bool isAnswered() const { return answered; }
+    const string& name() { return methodName; }
+    const string& pathOnly() { return path; }
+    bool isAnswered() { return answered; }
 
-    HttpMethod method() const override { return methodOf(methodName); }
-    string header(const char* wanted) const override {
+    HttpMethod method() override { return methodOf(methodName); }
+    string header(const char* wanted) override {
         for (const auto& header : headers) {
             if (strcasecmp(header.first.c_str(), wanted) == 0) {
                 return header.second;
@@ -150,7 +150,7 @@ public:
         }
         return "";
     }
-    string parameter(const char* wanted) const override {
+    string parameter(const char* wanted) override {
         for (size_t at = 0; at < query.size();) {
             const size_t end = min(query.find('&', at), query.size());
             const string pair = query.substr(at, end - at);
@@ -162,7 +162,7 @@ public:
         }
         return "";
     }
-    const void* id() const override { return this; }
+    const void* id() override { return this; }
 
     using WebRequest::send;
     // Only keeps the answer, which goes out when the handler has returned, so that a slow connection
@@ -295,7 +295,7 @@ private:
 
         Route(const char* path, RouteMatch match) : path(path), match(match) {}
 
-        bool takes(const Request& request) const {
+        bool takes(Request& request) {
             const string& wanted = request.pathOnly();
             const bool below = match == RouteMatch::WITH_SUBPATHS &&
                                wanted.compare(0, path.size() + 1, path + "/") == 0;
@@ -337,7 +337,7 @@ private:
         }
     }
 
-    std::shared_ptr<const Route> routeFor(const Request& request) {
+    std::shared_ptr<const Route> routeFor(Request& request) {
         std::lock_guard<std::mutex> lock(mutex);
         for (const std::shared_ptr<Route>& route : routes) {
             if (route->takes(request)) {

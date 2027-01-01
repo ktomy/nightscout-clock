@@ -12,37 +12,37 @@ namespace {
 constexpr unsigned long RAINBOW_STEP_MS = 80;
 }
 
-void BGDisplayFaceRainbowClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceRainbowClock::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     showTime();
 }
 
-void BGDisplayFaceRainbowClock::showNoData() const {
+void BGDisplayFaceRainbowClock::showNoData() {
     DisplayManager.clearMatrix();
     showTime();
 }
 
-unsigned long BGDisplayFaceRainbowClock::getAnimationStepMillis() const { return RAINBOW_STEP_MS; }
+unsigned long BGDisplayFaceRainbowClock::getAnimationStepMillis() { return RAINBOW_STEP_MS; }
 
 void BGDisplayFaceRainbowClock::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
+    const GlucoseReadings& readings, unsigned long frame) {
     DisplayManager.clearMatrix();
     showTime();
 }
 
 // Seconds change on every tick, so every render redraws the whole face.
-RenderDecision BGDisplayFaceRainbowClock::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceRainbowClock::getRenderDecision(const RenderContext& ctx) {
     return RenderDecision::FULL;
 }
 
 // The face shows no glucose, so the rainbow keeps moving whatever the data state.
-bool BGDisplayFaceRainbowClock::animatesWithoutFreshData() const { return true; }
+bool BGDisplayFaceRainbowClock::animatesWithoutFreshData() { return true; }
 
-bool BGDisplayFaceRainbowClock::ticksEverySecond() const { return true; }
+bool BGDisplayFaceRainbowClock::ticksEverySecond() { return true; }
 
-bool BGDisplayFaceRainbowClock::suppressesNewAlarms() const { return true; }
+bool BGDisplayFaceRainbowClock::suppressesNewAlarms() { return true; }
 
 // 24-hour format shows HH:MM:SS; 12-hour format has no room for seconds beside AM/PM.
-void BGDisplayFaceRainbowClock::showTime() const {
+void BGDisplayFaceRainbowClock::showTime() {
     tm timeinfo = ServerManager.getTimezonedTime();
 
     char text[16];

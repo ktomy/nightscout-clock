@@ -25,7 +25,7 @@ public:
 private:
     struct Session;
     // Waits for what Mbed TLS needs before it can go on after this result; false when it cannot.
-    bool waitFor(int result, int timeoutMs) const;
+    bool waitFor(int result, int timeoutMs);
 
     std::unique_ptr<Session> session;
     int connection = -1;

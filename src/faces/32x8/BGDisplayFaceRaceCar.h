@@ -10,12 +10,12 @@
 // and the wheels spin. When data is old the whole race stops, drawn faded in the old-data color.
 class BGDisplayFaceRaceCar : public BGDisplayFaceTextBase, public BGDisplayFaceWithAge {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    unsigned long getAnimationStepMillis() const override;
-    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    unsigned long getAnimationStepMillis() override;
+    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) override;
 
 private:
-    void drawRace(int sgv, bool dataIsOld, unsigned long frame) const;
+    void drawRace(int sgv, bool dataIsOld, unsigned long frame);
 };
 
 #endif  // BGDISPLAYFACERACECAR_H

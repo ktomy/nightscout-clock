@@ -160,9 +160,7 @@ list<GlucoseReading> BGSourceDexcom::retrieveReadings(
             firstConnectionSuccess = true;
 
             // Sort readings by epoch (no idea if they come sorted from the API)
-            readings.sort([](const GlucoseReading& a, const GlucoseReading& b) -> bool {
-                return a.epoch < b.epoch;
-            });
+            readings.sort([](GlucoseReading a, GlucoseReading b) -> bool { return a.epoch < b.epoch; });
 
 #ifdef DEBUG_BG_SOURCE
             string debugLog = "Received readings: ";

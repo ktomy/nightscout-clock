@@ -15,7 +15,7 @@ class Esp32Request : public WebRequest {
 public:
     explicit Esp32Request(AsyncWebServerRequest* request) : request(request) {}
 
-    HttpMethod method() const override {
+    HttpMethod method() override {
         switch (request->method()) {
             case HTTP_GET:
                 return HttpMethod::GET;
@@ -29,15 +29,15 @@ public:
                 return HttpMethod::OTHER;
         }
     }
-    string header(const char* name) const override {
+    string header(const char* name) override {
         const AsyncWebHeader* found = request->getHeader(name);
         return found != nullptr ? found->value().c_str() : "";
     }
-    string parameter(const char* name) const override {
+    string parameter(const char* name) override {
         const AsyncWebParameter* found = request->getParam(name);
         return found != nullptr ? found->value().c_str() : "";
     }
-    const void* id() const override { return request; }
+    const void* id() override { return request; }
 
     using WebRequest::send;
     void send(WebResponse response) override {

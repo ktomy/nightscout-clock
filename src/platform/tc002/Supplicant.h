@@ -16,7 +16,7 @@ public:
     // `socketPath` is the program's. False when it does not answer.
     bool connect(const string& socketPath);
     void disconnect();
-    bool isConnected() const { return connection >= 0; }
+    bool isConnected() { return connection >= 0; }
 
     // The answer, or an empty text when there is none.
     string ask(const string& command);

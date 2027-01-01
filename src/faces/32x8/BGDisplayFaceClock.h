@@ -7,15 +7,15 @@
 
 class BGDisplayFaceClock : public BGDisplayFaceTextBase, public BGDisplayFaceWithAge {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    void showNoData() const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
-    void renderPartial(const RenderContext& ctx) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    void showNoData() override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    void renderPartial(const RenderContext& ctx) override;
 
 private:
-    RenderDecision getAgeTickRenderDecision() const override;
-    void showClock() const;
-    void clearClockRegion(bool hasTimerBlocks) const;
+    RenderDecision getAgeTickRenderDecision() override;
+    void showClock();
+    void clearClockRegion(bool hasTimerBlocks);
 };
 
 #endif

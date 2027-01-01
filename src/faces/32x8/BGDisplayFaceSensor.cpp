@@ -15,6 +15,6 @@ const uint8_t SENSOR_ICON[] = {
 // clang-format on
 }  // namespace
 
-void BGDisplayFaceSensor::showValues(const DeviceValues& values, bool old) const {
+void BGDisplayFaceSensor::showValues(const DeviceValues& values, bool old) {
     showDevice(SENSOR_ICON, ICON_HEIGHT, values.sensor, values.uploader, old);
 }

@@ -270,7 +270,7 @@ Url BGSourceNightscout::prepareUrl(
     return url;
 }
 
-int BGSourceNightscout::initiateCall(const Url& url, string apiKey) {
+int BGSourceNightscout::initiateCall(Url url, string apiKey) {
     client->begin(url.toString());
 
     client->followRedirects();

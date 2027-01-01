@@ -4,7 +4,7 @@
 #include "globals.h"
 #include "utilities/Common.h"
 
-void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceGraphAndBG::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     GlucoseReading reading = readings.back();
     string printableReading = getPrintableReading(reading.sgv, FONT_TYPE::MEDIUM);
     uint8_t textWidth = DisplayManager.getTextWidth(printableReading.c_str(), 2);

@@ -12,13 +12,13 @@
 // The glucose value is shown as a smaller readout beside it.
 class BGDisplayFaceUnicorn : public BGDisplayFaceTextBase, public BGDisplayFaceWithAge {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    unsigned long getAnimationStepMillis() const override;
-    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    unsigned long getAnimationStepMillis() override;
+    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) override;
 
 private:
-    void drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame) const;
-    bool maneNeighbour(int sgv, BG_LEVEL level, uint16_t& color) const;
+    void drawMane(int sgv, bool dataIsOld, bool moving, unsigned long frame);
+    bool maneNeighbour(int sgv, BG_LEVEL level, uint16_t& color);
 };
 
 #endif  // BGDISPLAYFACEUNICORN_H

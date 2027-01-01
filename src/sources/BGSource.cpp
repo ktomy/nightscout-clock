@@ -27,7 +27,7 @@ void BGSource::abandonRequest() {
     handleFailedAttempt();
 }
 
-bool BGSource::rejectIfStopped(WebRequest& request) const {
+bool BGSource::rejectIfStopped(WebRequest& request) {
     if (!stopped) {
         return false;
     }
@@ -49,7 +49,7 @@ void BGSource::showConnectionError(const string& message, int responseCode) {
     handleFailedAttempt();
 }
 
-void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) const {
+void BGSource::logNetworkAndMemoryStats(const char* stage, const char* request) {
 #ifdef DEBUG_MEMORY
     DEBUG_PRINTF("[net] %s %s: %s", stage, request, Memory::report().c_str());
 #endif
@@ -146,7 +146,7 @@ bool BGSource::hasNewData(unsigned long long epochToCompare) {
     return lastReadingEpoch > epochToCompare;
 }
 
-const GlucoseReadings& BGSource::getGlucoseData() const { return glucoseReadings; }
+const GlucoseReadings& BGSource::getGlucoseData() { return glucoseReadings; }
 
 BG_TREND BGSource::parseDirection(const string& directionInput) {
     const string direction = Text::toLower(directionInput);

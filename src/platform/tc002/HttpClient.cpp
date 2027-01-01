@@ -35,7 +35,7 @@ class Connection {
 public:
     ~Connection() { close(); }
 
-    bool open(const Url& url) {
+    bool open(Url url) {
         close();
         socket = Socket::connect(url.host, url.port, CONNECT_TIMEOUT_MS);
         encrypted = url.https;
@@ -212,7 +212,7 @@ private:
         return NO_ANSWER;
     }
 
-    string requestText(const string& method, const string& content) const {
+    string requestText(const string& method, const string& content) {
         const bool usualPort = url.port == (url.https ? 443 : 80);
         string text = method + " " + url.target + (http10 ? " HTTP/1.0" : " HTTP/1.1") +
                       "\r\nHost: " + url.host + (usualPort ? "" : ":" + to_string(url.port)) +

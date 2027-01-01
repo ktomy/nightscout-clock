@@ -93,7 +93,7 @@ void DisplayManager_::startBrightnessOverlay() {
     showBrightnessOverlay();
 }
 
-string DisplayManager_::brightnessOverlayText() const {
+string DisplayManager_::brightnessOverlayText() {
     if (powerOffAfterBrightnessOverlay) {
         return "OFF";
     }
@@ -162,7 +162,7 @@ void DisplayManager_::requestBrightnessValue(const BrightnessValue& value) {
     pendingBrightnessValue = value.kind * 16 + value.level;
 }
 
-BrightnessValue DisplayManager_::getBrightnessValue() const {
+BrightnessValue DisplayManager_::getBrightnessValue() {
     if (MATRIX_OFF || powerOffAfterBrightnessOverlay) {
         return {BrightnessValue::OFF, 0};
     }
@@ -230,7 +230,7 @@ void DisplayManager_::tick() {
     saveKnobBrightness();
 }
 
-bool DisplayManager_::isBrightnessOverlayActive() const { return brightnessOverlayActive; }
+bool DisplayManager_::isBrightnessOverlayActive() { return brightnessOverlayActive; }
 
 float DisplayManager_::getTextWidth(const char* text, uint8_t textCase) {
     float width = 0;

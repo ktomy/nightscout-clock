@@ -563,8 +563,7 @@ list<GlucoseReading> BGSourceLibreLinkUp::getReadings(unsigned long long lastRea
         glucoseReadings.push_front(reading);
     }
 
-    glucoseReadings.sort(
-        [](const GlucoseReading& a, const GlucoseReading& b) { return a.epoch < b.epoch; });
+    glucoseReadings.sort([](GlucoseReading a, GlucoseReading b) { return a.epoch < b.epoch; });
 
 #ifdef DEBUG_BG_SOURCE
     string debug_read_values = "Read values: ";

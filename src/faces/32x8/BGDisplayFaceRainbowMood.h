@@ -7,12 +7,12 @@
 // level and trend.
 class BGDisplayFaceRainbowMood : public BGDisplayFaceTextBase {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    unsigned long getAnimationStepMillis() const override;
-    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    unsigned long getAnimationStepMillis() override;
+    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) override;
 
 private:
-    void showAnimatedReading(const GlucoseReading& reading, bool dataIsOld) const;
+    void showAnimatedReading(GlucoseReading reading, bool dataIsOld);
 };
 
 #endif  // BGDISPLAYFACERAINBOWMOOD_H

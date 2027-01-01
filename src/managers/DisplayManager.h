@@ -65,15 +65,15 @@ public:
     void requestBrightnessStep();
     void requestPreviousBrightnessStep();
     void requestBrightnessValue(const BrightnessValue& value);
-    BrightnessValue getBrightnessValue() const;
+    BrightnessValue getBrightnessValue();
     void setPower(bool power);
     void setBrightness(int bri);
-    uint8_t getBrightness() const { return currentBrightness; }
+    uint8_t getBrightness() { return currentBrightness; }
     // The frame as drawn last, whether or not the LEDs show it yet, and the brightness they show.
-    const Canvas::Frame& getFrame() const { return canvas.pixels(); }
-    uint8_t getLedBrightness() const { return ledBrightness; }
+    const Canvas::Frame& getFrame() { return canvas.pixels(); }
+    uint8_t getLedBrightness() { return ledBrightness; }
     void update();
-    bool isBrightnessOverlayActive() const;
+    bool isBrightnessOverlayActive();
     void clearMatrixPart(uint8_t x, uint8_t y, uint8_t width, uint8_t height, bool updateMatrix = false);
     float getTextWidth(const char* text, uint8_t textCase);
     void setFont(FONT_TYPE fontType);
@@ -83,7 +83,7 @@ public:
 private:
     void startBrightnessOverlay();
     void showBrightnessOverlay();
-    string brightnessOverlayText() const;
+    string brightnessOverlayText();
     void applyBrightnessValue(const BrightnessValue& value);
     void selectButtonPrevious();
     void startPowerOff();

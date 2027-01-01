@@ -26,7 +26,7 @@ public:
     using Frame = Rgb[MATRIX_WIDTH * MATRIX_HEIGHT];
 
     // Row by row from the top left.
-    const Frame& pixels() const { return frame; }
+    const Frame& pixels() { return frame; }
     void clear();
     void drawPixel(int x, int y, uint16_t color);
     // Lays the color over what is there, for a part of the pixel from 0 to 15.
@@ -36,7 +36,7 @@ public:
     void drawBitmap(int x, int y, const uint8_t bitmap[], int width, int height, uint16_t color);
 
     void setFont(const ClockFont& newFont) { font = &newFont; }
-    const ClockFont& getFont() const { return *font; }
+    const ClockFont& getFont() { return *font; }
     void setTextColor(uint16_t color) {
         textColor = color;
         textColorAt = nullptr;

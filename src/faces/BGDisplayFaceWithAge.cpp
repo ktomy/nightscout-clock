@@ -3,7 +3,7 @@
 #include "globals.h"
 #include "managers/SettingsManager.h"
 
-RenderDecision BGDisplayFaceWithAge::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceWithAge::getRenderDecision(const RenderContext& ctx) {
     if (ctx.reason != RenderReason::TIME_TICK || ctx.readings.empty()) {
         return BGDisplayFace::getRenderDecision(ctx);
     }
@@ -15,16 +15,16 @@ RenderDecision BGDisplayFaceWithAge::getRenderDecision(const RenderContext& ctx)
     return getAgeTickRenderDecision();
 }
 
-RenderDecision BGDisplayFaceWithAge::getAgeTickRenderDecision() const { return RenderDecision::FULL; }
+RenderDecision BGDisplayFaceWithAge::getAgeTickRenderDecision() { return RenderDecision::FULL; }
 
 // Width 9 gives one-pixel dots with one-pixel gaps, at x 23 to 31.
-void BGDisplayFaceWithAge::drawAgeDotsUnderArrow(const GlucoseReading& lastReading) const {
+void BGDisplayFaceWithAge::drawAgeDotsUnderArrow(GlucoseReading lastReading) {
     drawTimerBlocks(lastReading, 9, MATRIX_WIDTH - 9, 7);
 }
 
 // Draw horizontal blocks equal to the number of minutes since the last reading, up to five blocks.
 void BGDisplayFaceWithAge::drawTimerBlocks(
-    GlucoseReading lastReading, int width, int xPosition, int yPosition, int height) const {
+    GlucoseReading lastReading, int width, int xPosition, int yPosition, int height) {
     const int MAX_BLOCKS = 5;
 
     int blocksCount = lastReading.getSecondsAgo() / 60;

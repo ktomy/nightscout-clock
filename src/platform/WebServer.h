@@ -29,12 +29,12 @@ struct WebResponse {
 class WebRequest {
 public:
     virtual ~WebRequest() = default;
-    virtual HttpMethod method() const = 0;
+    virtual HttpMethod method() = 0;
     // Empty when the request has no such header or query parameter.
-    virtual string header(const char* name) const = 0;
-    virtual string parameter(const char* name) const = 0;
+    virtual string header(const char* name) = 0;
+    virtual string parameter(const char* name) = 0;
     // The same for every piece of one upload and its end.
-    virtual const void* id() const = 0;
+    virtual const void* id() = 0;
 
     virtual void send(WebResponse response) = 0;
     void send(int status, const char* contentType = "", string body = "") {

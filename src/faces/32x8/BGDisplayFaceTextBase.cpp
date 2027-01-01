@@ -9,14 +9,13 @@
 
 void BGDisplayFaceTextBase::showReading(
     const GlucoseReading reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment, FONT_TYPE font,
-    bool isOld) const {
+    bool isOld) {
     DisplayManager.setTextColor(isOld ? getDataOldColor() : getColorByBGValue(reading));
     printReading(reading, x, y, alignment, font);
 }
 
 void BGDisplayFaceTextBase::printReading(
-    const GlucoseReading& reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment,
-    FONT_TYPE font) const {
+    GlucoseReading reading, int16_t x, int16_t y, TEXT_ALIGNMENT alignment, FONT_TYPE font) {
     string readingToDisplay = getPrintableReading(reading.sgv, font);
     DisplayManager.setFont(font);
 
@@ -35,7 +34,7 @@ void BGDisplayFaceTextBase::printReading(
 // LOW are 13, as wide as 22.2, so they take its place unshifted. In the large font, where only
 // left-aligned faces use it, 400 is 23, 22.2 is 26, HI 14 and LOW 23. The shift is half the
 // difference, rounded down.
-int16_t BGDisplayFaceTextBase::getLimitShift(int sgv, FONT_TYPE font) const {
+int16_t BGDisplayFaceTextBase::getLimitShift(int sgv, FONT_TYPE font) {
     const char* limit = limitText(sgv, font == FONT_TYPE::LARGE);
     if (limit == nullptr || font != FONT_TYPE::LARGE) {
         return 0;
@@ -45,12 +44,12 @@ int16_t BGDisplayFaceTextBase::getLimitShift(int sgv, FONT_TYPE font) const {
     return mmol ? (high ? 6 : 1) : (high ? 4 : 0);
 }
 
-uint16_t BGDisplayFaceTextBase::getColorByBGValue(const GlucoseReading& reading) const {
+uint16_t BGDisplayFaceTextBase::getColorByBGValue(GlucoseReading reading) {
     auto bgLevel = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     return getBandColor(bgLevel);
 }
 
-string BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) const {
+string BGDisplayFaceTextBase::getPrintableReading(const int sgv, FONT_TYPE font) {
     const bool mmol = SettingsManager.settings.bg_units != BG_UNIT::MGDL;
     return string(formatShownReading(sgv, mmol, font == FONT_TYPE::LARGE).c_str());
 }
@@ -141,7 +140,7 @@ const std::map<BG_TREND, const uint8_t*> glucoseTrendSymbols = {
 };
 
 void BGDisplayFaceTextBase::showTrendArrow(
-    const GlucoseReading reading, int16_t x, int16_t y, bool dataIsOld, uint16_t freshColor) const {
+    const GlucoseReading reading, int16_t x, int16_t y, bool dataIsOld, uint16_t freshColor) {
     if (dataIsOld) {
         DisplayManager.drawBitmap(x, y, symbol_dataOld, 5, 5, getDataOldColor());
         return;
@@ -152,7 +151,7 @@ void BGDisplayFaceTextBase::showTrendArrow(
 
 #pragma endregion Show arrow
 
-void BGDisplayFaceTextBase::showTrendVerticalLine(int x, BG_TREND trend, bool dataIsOld) const {
+void BGDisplayFaceTextBase::showTrendVerticalLine(int x, BG_TREND trend, bool dataIsOld) {
     if (dataIsOld) {
         trend = BG_TREND::NONE;
     }

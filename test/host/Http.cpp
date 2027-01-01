@@ -90,12 +90,12 @@ private:
         return size;
     }
 
-    void requireBegun() const {
+    void requireBegun() {
         if (!begun) {
             throw std::logic_error("HttpClient used without begin()");
         }
     }
-    void failIfOutOfMemory() const {
+    void failIfOutOfMemory() {
         if (answer.outOfMemory) {
             throw std::bad_alloc();
         }
@@ -209,12 +209,12 @@ public:
         HttpMethod method, const std::string& query, const std::map<std::string, std::string>& headers)
         : requestMethod(method), query(query), headers(headers) {}
 
-    HttpMethod method() const override { return requestMethod; }
-    std::string header(const char* name) const override {
+    HttpMethod method() override { return requestMethod; }
+    std::string header(const char* name) override {
         const auto found = headers.find(name);
         return found != headers.end() ? found->second : "";
     }
-    std::string parameter(const char* name) const override {
+    std::string parameter(const char* name) override {
         const std::string wanted = std::string("&") + name + "=";
         const std::string all = "&" + query;
         const size_t start = all.find(wanted);
@@ -224,7 +224,7 @@ public:
         const size_t value = start + wanted.size();
         return all.substr(value, all.find('&', value) - value);
     }
-    const void* id() const override { return this; }
+    const void* id() override { return this; }
     using WebRequest::send;
     void send(WebResponse response) override {
         if (answered) {

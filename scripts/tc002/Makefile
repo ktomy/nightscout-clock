@@ -3,7 +3,7 @@
 #   JSON      ArduinoJson's headers, MBEDTLS  Mbed TLS's directory
 
 FLAGS := -std=c++17 -Os -g0 -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -ffunction-sections \
-	-fdata-sections -fvisibility=hidden -Wall -Wno-psabi -pthread -MMD -MP
+	-fdata-sections -fvisibility=hidden -Wall -Wno-psabi -Werror=suggest-override -pthread -MMD -MP
 LINK := -static-libstdc++ -static-libgcc -pthread -Wl,--gc-sections -s
 DEFINES := -DMATRIX_WIDTH=52 -DMATRIX_HEIGHT=16 -DFIRMWARE_FAMILY='"TC002"' -D_GNU_SOURCE
 ifeq ($(KIND),debug)
@@ -37,7 +37,7 @@ $(OUT)/obj/%.o: %.cpp scripts/tc002/Makefile
 
 $(OUT)/mbedtls/%.o: $(MBEDTLS)/library/%.c src/platform/tc002/MbedTlsConfig.h scripts/tc002/Makefile
 	@mkdir -p $(@D)
-	$(CROSS)gcc $(filter-out -std=c++17 -MMD -MP -Wall,$(FLAGS)) $(TLS_FLAGS) -I$(MBEDTLS)/library -c -o $@ $<
+	$(CROSS)gcc $(filter-out -std=c++17 -MMD -MP -Wall -Werror=suggest-override,$(FLAGS)) $(TLS_FLAGS) -I$(MBEDTLS)/library -c -o $@ $<
 
 $(OUT)/pic/%.o: %.cpp scripts/tc002/Makefile
 	@mkdir -p $(@D)

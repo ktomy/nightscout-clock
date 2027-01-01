@@ -162,7 +162,7 @@ void PeripheryManager_::readButtonsAtStart() {
     selectHeldAtStart = Buttons::isDown(Button::SELECT);
 }
 
-bool PeripheryManager_::isSelectHeldSinceStart() const {
+bool PeripheryManager_::isSelectHeldSinceStart() {
     return selectHeldAtStart && Buttons::isDown(Button::SELECT);
 }
 

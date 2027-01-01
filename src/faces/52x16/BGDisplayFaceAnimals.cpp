@@ -46,8 +46,8 @@ const uint16_t CREAM = 0xF79D;  // white with a little yellow
 const uint16_t PINK = 0xFB56;
 }  // namespace
 
-void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
-    const GlucoseReading& reading = readings.back();
+void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
+    GlucoseReading reading = readings.back();
     const string text = textOf(reading);
     // A fresh picture is drawn at its current step by the display manager right after this.
     drawPicture(reading, dataIsOld, 0);
@@ -61,19 +61,18 @@ void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, boo
     drawAgeBar(reading, X, MATRIX_WIDTH);
 }
 
-void BGDisplayFaceWithPicture::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
+void BGDisplayFaceWithPicture::showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) {
     DisplayManager.clearMatrixPart(0, 0, PICTURE_WIDTH, MATRIX_HEIGHT);
     drawPicture(readings.back(), false, frame);
 }
 
-unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() const {
+unsigned long BGDisplayFaceUnicorn::getAnimationStepMillis() {
     const auto& unicorn = SettingsManager.settings.face_unicorn;
     return unicorn.mane_moving ? getStepMillis(unicorn.speed) : 0;
 }
 
 uint16_t BGDisplayFaceUnicorn::maneColor(
-    const GlucoseReading& reading, int band, int column, unsigned long frame) const {
+    GlucoseReading reading, int band, int column, unsigned long frame) {
     const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     const bool moving = SettingsManager.settings.face_unicorn.mane_moving;
     const MANE_FLOW flow = SettingsManager.settings.face_unicorn.flow;
@@ -115,8 +114,7 @@ uint16_t BGDisplayFaceUnicorn::maneColor(
     }
 }
 
-void BGDisplayFaceUnicorn::drawPicture(
-    const GlucoseReading& reading, bool dataIsOld, unsigned long frame) const {
+void BGDisplayFaceUnicorn::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
     unicornSprite.draw(1, 0, [&](char part, int column, int /*row*/) -> uint16_t {
         if (part == 'E') {
             return 0;
@@ -139,12 +137,11 @@ void BGDisplayFaceUnicorn::drawPicture(
     });
 }
 
-unsigned long BGDisplayFaceDragon::getAnimationStepMillis() const {
+unsigned long BGDisplayFaceDragon::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_dragon.speed);
 }
 
-void BGDisplayFaceDragon::drawPicture(
-    const GlucoseReading& reading, bool dataIsOld, unsigned long frame) const {
+void BGDisplayFaceDragon::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
     if (!dataIsOld) {
         drawFlame(reading, frame);
     }
@@ -170,7 +167,7 @@ void BGDisplayFaceDragon::drawPicture(
     });
 }
 
-void BGDisplayFaceDragon::drawFlame(const GlucoseReading& reading, unsigned long frame) const {
+void BGDisplayFaceDragon::drawFlame(GlucoseReading reading, unsigned long frame) {
     const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     const int quarter = getWarningQuarter(reading.sgv, level);
     const bool inRange = level == BG_LEVEL::NORMAL || level == BG_LEVEL::INVALID;
@@ -204,12 +201,11 @@ void BGDisplayFaceDragon::drawFlame(const GlucoseReading& reading, unsigned long
     }
 }
 
-unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() const {
+unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_race_car.speed);
 }
 
-void BGDisplayFaceRaceCar::drawPicture(
-    const GlucoseReading& reading, bool dataIsOld, unsigned long frame) const {
+void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
     constexpr int CAR_X = 0;
     constexpr int CAR_Y = 2;
     constexpr int ROAD_Y = 15;
@@ -287,7 +283,7 @@ namespace {
 constexpr int SMILEY_WIDTH = 16;
 }  // namespace
 
-void BGDisplayFaceRainbowMood::drawMood(const GlucoseReading& reading, bool dataIsOld) const {
+void BGDisplayFaceRainbowMood::drawMood(GlucoseReading reading, bool dataIsOld) {
     const BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
     // The expression follows the range, and a fall turns the in-range smile to shock. Each expression
     // swaps between its two moments.
@@ -314,18 +310,18 @@ void BGDisplayFaceRainbowMood::drawMood(const GlucoseReading& reading, bool data
     drawArrow(reading, place.arrowX, place.arrowY, *place.arrows, dataIsOld);
 }
 
-void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceRainbowMood::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     drawMood(readings.back(), dataIsOld);
 }
 
-RenderDecision BGDisplayFaceRainbowMood::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceRainbowMood::getRenderDecision(const RenderContext& ctx) {
     return BGDisplayFace::getRenderDecision(ctx);
 }
 
-unsigned long BGDisplayFaceRainbowMood::getAnimationStepMillis() const { return 60; }
+unsigned long BGDisplayFaceRainbowMood::getAnimationStepMillis() { return 60; }
 
 void BGDisplayFaceRainbowMood::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long /*frame*/) const {
+    const GlucoseReadings& readings, unsigned long /*frame*/) {
     DisplayManager.clearMatrix();
     drawMood(readings.back(), false);
 }
@@ -334,9 +330,9 @@ namespace {
 uint32_t nyanStartedMs = 0;
 }
 
-void BGDisplayFaceNyanUnicorn::onActivate() const { nyanStartedMs = System::millis(); }
+void BGDisplayFaceNyanUnicorn::onActivate() { nyanStartedMs = System::millis(); }
 
-void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     // It runs to the middle, stays there for a while with the reading beside it, and runs on.
     constexpr int STEP_MS = 26;
     constexpr int PAUSE_MS = 3500;

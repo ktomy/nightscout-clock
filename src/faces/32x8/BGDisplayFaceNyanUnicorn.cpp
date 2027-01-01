@@ -27,18 +27,18 @@ void nyanPixel(int16_t x, int16_t y, uint16_t color, bool updateMatrix) {
 
 }  // namespace
 
-void BGDisplayFaceNyanUnicorn::onActivate() const {
+void BGDisplayFaceNyanUnicorn::onActivate() {
     nyanScrollX = -12;
     nyanLastStepMs = 0;
     nyanPauseStartMs = 0;
     nyanIsPaused = false;
 }
 
-bool BGDisplayFaceNyanUnicorn::needsFrequentRefresh() const { return true; }
+bool BGDisplayFaceNyanUnicorn::needsFrequentRefresh() { return true; }
 
-unsigned long BGDisplayFaceNyanUnicorn::getFrequentRefreshIntervalMs() const { return 35; }
+unsigned long BGDisplayFaceNyanUnicorn::getFrequentRefreshIntervalMs() { return 35; }
 
-void BGDisplayFaceNyanUnicorn::drawUnicorn(int16_t x, int16_t y, uint8_t frame) const {
+void BGDisplayFaceNyanUnicorn::drawUnicorn(int16_t x, int16_t y, uint8_t frame) {
     nyanPixel(x + 6, y + 0, rgb565(255, 215, 0), false);
     nyanPixel(x + 5, y + 1, rgb565(255, 215, 0), false);
     nyanPixel(x + 4, y + 1, rgb565(255, 20, 147), false);
@@ -68,7 +68,7 @@ void BGDisplayFaceNyanUnicorn::drawUnicorn(int16_t x, int16_t y, uint8_t frame) 
     }
 }
 
-void BGDisplayFaceNyanUnicorn::drawNyanRainbow(int16_t startX, int16_t endX, uint8_t waveTick) const {
+void BGDisplayFaceNyanUnicorn::drawNyanRainbow(int16_t startX, int16_t endX, uint8_t waveTick) {
     if (endX < 0 || startX > 31)
         return;
     int16_t x0 = max((int16_t)0, startX), x1 = min((int16_t)31, endX);
@@ -85,7 +85,7 @@ void BGDisplayFaceNyanUnicorn::drawNyanRainbow(int16_t startX, int16_t endX, uin
     }
 }
 
-void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     const uint32_t now = System::millis();
     uint8_t leg = (now / 110) % 2, wave = (now / 110) % 4;
     auto lastReading = readings.back();

@@ -8,15 +8,15 @@
 // enable it in the web UI when needed.
 class BGDisplayFaceBatteryUptime : public BGDisplayFace {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    void showNoData() const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    void showNoData() override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
 
 private:
-    uint16_t getBatteryColor() const;
-    void showSystemInfo() const;
-    void showBatteryIndicator() const;
-    string formatUptime() const;
+    uint16_t getBatteryColor();
+    void showSystemInfo();
+    void showBatteryIndicator();
+    string formatUptime();
 };
 
 #endif  // BGDISPLAYFACEBATTERYUPTIME_H

@@ -80,7 +80,7 @@ void BGAlarmManager_::setup() {
     }
 }
 
-int BGAlarmManager_::glucoseAlarmFor(int value) const {
+int BGAlarmManager_::glucoseAlarmFor(int value) {
     for (size_t i = 0; i < enabledAlarms.size(); i++) {
         if (value >= enabledAlarms[i].bottom && value <= enabledAlarms[i].top) {
             return i;

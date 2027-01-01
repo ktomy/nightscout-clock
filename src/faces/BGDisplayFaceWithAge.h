@@ -5,15 +5,15 @@
 
 class BGDisplayFaceWithAge : virtual public BGDisplayFace {
 public:
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
 
 protected:
     void drawTimerBlocks(
-        GlucoseReading lastReading, int width, int xPosition, int yPosition, int height = 1) const;
+        GlucoseReading lastReading, int width, int xPosition, int yPosition, int height = 1);
     // Single-pixel age dots on the bottom row under a trend arrow at the right edge, for faces whose
     // number fills the rows above.
-    void drawAgeDotsUnderArrow(const GlucoseReading& lastReading) const;
-    virtual RenderDecision getAgeTickRenderDecision() const;
+    void drawAgeDotsUnderArrow(GlucoseReading lastReading);
+    virtual RenderDecision getAgeTickRenderDecision();
 };
 
 #endif  // BGDISPLAYFACEWITHAGE_H

@@ -4,7 +4,7 @@
 #include "readings/BGDisplayValueText.h"
 #include "utilities/Common.h"
 
-void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     auto lastReading = readings.back();
 
     // treating special casse where the value representation is too wide, so we move it one pixel to the
@@ -35,7 +35,7 @@ void BGDisplayFaceValueAndDiff::showReadings(const GlucoseReadings& readings, bo
     drawTimerBlocks(lastReading, MATRIX_WIDTH, 0, 7);
 }
 
-string BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) const {
+string BGDisplayFaceValueAndDiff::getDiff(const GlucoseReadings& readings) {
     const string diff = formatDiff(
         readings, SettingsManager.settings.bg_units != BG_UNIT::MGDL, ServerManager.getUtcEpoch());
 

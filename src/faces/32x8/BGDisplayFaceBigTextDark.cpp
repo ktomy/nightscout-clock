@@ -1,6 +1,6 @@
 #include "faces/32x8/BGDisplayFaceBigTextDark.h"
 
-void BGDisplayFaceBigTextDark::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceBigTextDark::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     showDarkReading(
         readings.back(), dataIsOld, 0, 7, TEXT_ALIGNMENT::LEFT, FONT_TYPE::LARGE,
         SettingsManager.settings.face_big_text_dark.value_color);
@@ -10,7 +10,7 @@ void BGDisplayFaceBigTextDark::showReadings(const GlucoseReadings& readings, boo
 }
 
 // Age dots change every minute, so they redraw on every minute tick.
-RenderDecision BGDisplayFaceBigTextDark::getRenderDecision(const RenderContext& ctx) const {
+RenderDecision BGDisplayFaceBigTextDark::getRenderDecision(const RenderContext& ctx) {
     if (SettingsManager.settings.face_big_text_dark.age_dots) {
         return BGDisplayFaceWithAge::getRenderDecision(ctx);
     }

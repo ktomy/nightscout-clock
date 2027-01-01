@@ -25,7 +25,7 @@ private:
     unsigned long long historySince = 0;
     bool login();
     void refuseAnswer(const string& message);
-    bool isLoggedIn() const { return sessionCookie != ""; }
+    bool isLoggedIn() { return sessionCookie != ""; }
     GlucoseReading getCurrentGlucose(string& username, bool& ok);
     list<GlucoseReading> getHistory(const string& username, time_t from, time_t to, bool& ok);
 };

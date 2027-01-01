@@ -8,20 +8,19 @@
 // in range begins and ends.
 class BGDisplayFaceGraph : public BGDisplayFaceText {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
 
 protected:
     // The newest readings are at the right end.
-    void drawGraph(
-        int x, int y, int width, int height, int minutes, const GlucoseReadings& readings) const;
+    void drawGraph(int x, int y, int width, int height, int minutes, const GlucoseReadings& readings);
 };
 
 // Two rows: the newest reading with its trend and change, and under them the line of the last hours.
 class BGDisplayFaceGraphAndBG : public BGDisplayFaceGraph {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
 };
 
 #endif

@@ -63,7 +63,7 @@ struct Tls::Session {
 Tls::Tls() = default;
 Tls::~Tls() { close(); }
 
-bool Tls::waitFor(int result, int timeoutMs) const {
+bool Tls::waitFor(int result, int timeoutMs) {
     if (result == MBEDTLS_ERR_SSL_WANT_READ) {
         return Socket::waitToRead(connection, timeoutMs);
     }

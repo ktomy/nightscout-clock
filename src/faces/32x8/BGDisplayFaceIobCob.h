@@ -6,7 +6,7 @@
 // Active insulin in units and active carbs in grams.
 class BGDisplayFaceIobCob : public BGDisplayFaceDeviceBase {
 protected:
-    void showValues(const DeviceValues& values, bool old) const override;
+    void showValues(const DeviceValues& values, bool old) override;
 };
 
 #endif  // BGDISPLAYFACEIOBCOB_H

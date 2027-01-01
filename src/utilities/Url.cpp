@@ -43,7 +43,7 @@ bool Url::parse(const string& address, Url& url) {
     return true;
 }
 
-string Url::toString() const {
+string Url::toString() {
     string address = (https ? "https://" : "http://") + host;
     if (port != (https ? 443 : 80)) {
         address += ":" + to_string(port);

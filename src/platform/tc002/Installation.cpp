@@ -72,7 +72,7 @@ public:
         return file >= 0 && ioctl(file, MEMGETINFO, &info) == 0 && info.size == PARTITION_SIZE &&
                info.erasesize == ERASE_SIZE;
     }
-    string read(size_t at, size_t size) const {
+    string read(size_t at, size_t size) {
         string data(size, '\0');
         size_t done = 0;
         while (done < size) {
@@ -85,7 +85,7 @@ public:
         return data;
     }
     // Block by block, each read back, and again when that does not match.
-    bool write(size_t at, const string& data) const {
+    bool write(size_t at, const string& data) {
         for (size_t done = 0; done < data.size(); done += ERASE_SIZE) {
             string block = data.substr(done, ERASE_SIZE);
             block.resize(ERASE_SIZE, '\xFF');
@@ -101,7 +101,7 @@ public:
     }
 
 private:
-    bool writeBlock(size_t at, const string& block) const {
+    bool writeBlock(size_t at, const string& block) {
         erase_info_user area = {static_cast<uint32_t>(at), ERASE_SIZE};
         return ioctl(file, MEMERASE, &area) == 0 &&
                pwrite(file, block.data(), block.size(), static_cast<off_t>(at)) ==
@@ -122,7 +122,7 @@ size_t squashfsSize(const string& start) {
 }
 
 // The file system that was there before NSClock, or an empty text.
-string readKept(const Partition& partition) {
+string readKept(Partition& partition) {
     const string note = partition.read(NOTE_AT, ERASE_SIZE);
     if (note.compare(0, strlen(MAGIC), MAGIC) != 0) {
         return "";
@@ -133,7 +133,7 @@ string readKept(const Partition& partition) {
     return !kept.empty() && hexDigest(kept) == digest ? kept : "";
 }
 
-bool keepCurrent(const Partition& partition) {
+bool keepCurrent(Partition& partition) {
     const size_t size = squashfsSize(partition.read(0, ERASE_SIZE));
     const string current = size > 0 && size <= KEPT_AT ? partition.read(0, size) : "";
     // The note comes last, when the copy is complete.
@@ -163,7 +163,7 @@ bool releasePartition() {
     return false;
 }
 
-int replace(const Partition& partition, const string& image) {
+int replace(Partition& partition, const string& image) {
     report("Writing...");
     if (!partition.write(0, image)) {
         return fail("writing the flash failed; do not switch the clock off, and try again");

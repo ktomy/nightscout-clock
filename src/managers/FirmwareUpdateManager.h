@@ -23,7 +23,7 @@ public:
     void tick();
     // True from the start request until the restart. The main loop then runs only the server and
     // this, so the display shows the update and nothing else uses the network.
-    bool isActive() const { return state != State::IDLE; }
+    bool isActive() { return state != State::IDLE; }
     // For code that never returns to the main loop, such as the fatal-error screen: once an update
     // has started, runs it here, and does not return, because it ends with a restart.
     void takeOverIfStarted();
@@ -50,7 +50,7 @@ private:
     void fail(const char* reason, const char* detail = nullptr);
     // For the main loop's timeouts: fails only if the state is still `current`.
     void failIfStill(State current, const char* reason);
-    string failureText() const;
+    string failureText();
     void showMessage(const char* text);
     static const char* stateName(State state);
 

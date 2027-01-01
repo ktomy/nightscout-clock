@@ -12,7 +12,7 @@ constexpr unsigned long RAINBOW_STEP_MS = 80;
 }
 
 // Old data shows still in the old-data color; fresh data is drawn by the animation frame.
-void BGDisplayFaceBigTextRainbow::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
+void BGDisplayFaceBigTextRainbow::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     if (!dataIsOld) {
         return;
     }
@@ -20,18 +20,18 @@ void BGDisplayFaceBigTextRainbow::showReadings(const GlucoseReadings& readings, 
     showTrendArrow(readings.back(), MATRIX_WIDTH - 5, 1, true);
 }
 
-unsigned long BGDisplayFaceBigTextRainbow::getAnimationStepMillis() const { return RAINBOW_STEP_MS; }
+unsigned long BGDisplayFaceBigTextRainbow::getAnimationStepMillis() { return RAINBOW_STEP_MS; }
 
 void BGDisplayFaceBigTextRainbow::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
-    const GlucoseReading& lastReading = readings.back();
+    const GlucoseReadings& readings, unsigned long frame) {
+    GlucoseReading lastReading = readings.back();
     DisplayManager.clearMatrix();
     showAnimatedReading(lastReading);
     showTrendArrow(lastReading, MATRIX_WIDTH - 5, 1, false, getColorByBGValue(lastReading));
 }
 
 // Each character takes the next hue of a moving rainbow whatever the value; the arrow shows the range.
-void BGDisplayFaceBigTextRainbow::showAnimatedReading(const GlucoseReading& reading) const {
+void BGDisplayFaceBigTextRainbow::showAnimatedReading(GlucoseReading reading) {
     const string readingToDisplay = getPrintableReading(reading.sgv, FONT_TYPE::LARGE);
     DisplayManager.setFont(FONT_TYPE::LARGE);
 

@@ -36,7 +36,7 @@ private:
     std::atomic<int> pendingFaceSteps{0};
 
     bool drawAnimationFrame(bool dataIsOld, bool redraw);
-    int findFaceIndex(const string& id) const;
+    int findFaceIndex(const string& id);
     void setFaceByIndex(int index);
     void configureActiveFaces();
     void updateFaceCycle();
@@ -55,15 +55,15 @@ public:
     void maybeRrefreshScreen(bool force = false);
     void showData(const GlucoseReadings& glucoseReadings);
     const GlucoseReading* getLastDisplayedGlucoseReading();
-    const GlucoseBands& getGlucoseBands() const;
+    GlucoseBands getGlucoseBands();
 
-    const vector<RegisteredClockFace>& getFaces() const;
+    const vector<RegisteredClockFace>& getFaces();
     // Whether the buttons and cycling include the face at this index of getFaces().
-    bool isFaceActive(int index) const;
-    string getCurrentFaceId() const;
-    bool suppressesNewAlarms() const;
+    bool isFaceActive(int index);
+    string getCurrentFaceId();
+    bool suppressesNewAlarms();
     // Whether an active face, or the one on the display, shows the data source's DeviceValues.
-    bool usesDeviceValues() const;
+    bool usesDeviceValues();
 
     void setFace(const string& id);
     bool requestFace(const string& id);

@@ -5,7 +5,7 @@
 
 class BGDisplayFaceGraph : public BGDisplayFaceGraphBase {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
 };
 
 #endif

@@ -329,7 +329,7 @@ void FirmwareUpdateManager_::failIfStill(State current, const char* reason) {
     DEBUG_PRINTF("Firmware update failed: %s", reason);
 }
 
-string FirmwareUpdateManager_::failureText() const {
+string FirmwareUpdateManager_::failureText() {
     const char* reason = failureReason;
     const char* detail = failureDetail;
     string text = reason != nullptr ? reason : "unknown";

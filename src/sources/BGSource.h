@@ -51,19 +51,19 @@ public:
     virtual void end();
     // After running out of memory during tick(): gives up the request it was in, until the next poll.
     void abandonRequest();
-    bool isStopped() const { return stopped; }
+    bool isStopped() { return stopped; }
     virtual bool hasNewData(unsigned long long epochToCompare);
-    virtual const GlucoseReadings& getGlucoseData() const;
+    virtual const GlucoseReadings& getGlucoseData();
     // Empty unless the source fills them.
-    const DeviceValues& getDeviceValues() const { return deviceValues; }
-    virtual string getStatus() const { return status; }
+    const DeviceValues& getDeviceValues() { return deviceValues; }
+    virtual string getStatus() { return status; }
 
 protected:
     std::unique_ptr<HttpClient> client;
     // Read by the web server task, set by the main loop.
     std::atomic<bool> stopped{false};
     // For the web handlers a source adds: true, after answering 503, once the source is stopped.
-    bool rejectIfStopped(WebRequest& request) const;
+    bool rejectIfStopped(WebRequest& request);
     unsigned long long lastCallAttemptEpoch = 0;
     // A request was due while the clock was off the network.
     bool wasOffline = false;
@@ -81,7 +81,7 @@ protected:
     void showConnectionError(const string& message, int responseCode);
     // With DEBUG_MEMORY, logs the WiFi signal and free memory around each request, so a log tells
     // a weak signal apart from memory too fragmented for the TLS handshake.
-    void logNetworkAndMemoryStats(const char* stage, const char* request) const;
+    void logNetworkAndMemoryStats(const char* stage, const char* request);
     // How often history that could not be read is requested again, once per poll. After that only a
     // new gap requests it.
     static constexpr int MAX_HISTORY_RETRIES = 5;

@@ -28,11 +28,11 @@ const int WHEELS[] = {CAR_X + 1, CAR_X + 6};
 
 }  // namespace
 
-unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() const {
+unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_race_car.speed);
 }
 
-void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame) const {
+void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame) {
     const uint16_t stale = getDataOldColor();
     const BG_LEVEL level = dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseBands().level(sgv);
     const int quarter = dataIsOld ? 0 : getWarningQuarter(sgv, level);
@@ -81,13 +81,12 @@ void BGDisplayFaceRaceCar::drawRace(int sgv, bool dataIsOld, unsigned long frame
     }
 }
 
-void BGDisplayFaceRaceCar::showAnimationFrame(
-    const GlucoseReadings& readings, unsigned long frame) const {
+void BGDisplayFaceRaceCar::showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) {
     drawRace(readings.back().sgv, false, frame);
 }
 
-void BGDisplayFaceRaceCar::showReadings(const GlucoseReadings& readings, bool dataIsOld) const {
-    const GlucoseReading& lastReading = readings.back();
+void BGDisplayFaceRaceCar::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
+    GlucoseReading lastReading = readings.back();
 
     // A fresh race is drawn at its current step by the display manager right after this.
     drawRace(lastReading.sgv, dataIsOld, 0);

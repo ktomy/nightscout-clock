@@ -68,7 +68,7 @@ build_firmware_tests() {
         checks=(-O0 --coverage -fprofile-update=atomic)
     fi
     local flags=(-std=c++17 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-maybe-uninitialized
-        -Wno-dangling-reference "${checks[@]}" -DDEBUG -DDEBUG_MEMORY "-DPROJECT_DIR=\"$PROJECT_DIR\""
+        -Wno-dangling-reference -Werror=suggest-override "${checks[@]}" -DDEBUG -DDEBUG_MEMORY "-DPROJECT_DIR=\"$PROJECT_DIR\""
         "-DMATRIX_WIDTH=${display%x*}" "-DMATRIX_HEIGHT=${display#*x}"
         -I "$PROJECT_DIR/src" -I "$TEST_DIR/host"
         -isystem "$arduinojson")

@@ -103,7 +103,7 @@ const BGSourceMedtronic::Region BGSourceMedtronic::regions[] = {
      "https://clcloud.minimed.com/connect/carepartner/v13"},
 };
 
-const BGSourceMedtronic::Region& BGSourceMedtronic::region() const {
+const BGSourceMedtronic::Region& BGSourceMedtronic::region() {
     return SettingsManager.settings.carelink_region == "US" ? regions[1] : regions[0];
 }
 
@@ -343,7 +343,7 @@ void BGSourceMedtronic::tick() {
     BGSource::tick();
 }
 
-bool BGSourceMedtronic::waitingForPatient() const {
+bool BGSourceMedtronic::waitingForPatient() {
     return username.length() > 0 && Text::startsWith(role, "CARE_PARTNER") &&
            patientUsername.length() == 0;
 }
@@ -612,7 +612,7 @@ bool BGSourceMedtronic::getDisplayMessage(JsonDocument& doc) {
     return true;
 }
 
-BG_TREND BGSourceMedtronic::parseTrend(const char* trend) const {
+BG_TREND BGSourceMedtronic::parseTrend(const char* trend) {
     // CareLink's arrows count by rate: one arrow from 1 mg/dl a minute, two from 2, three from 3, and
     // none below 1. The same rates as the 45-degree, single and double arrows of the other sources.
     if (trend == nullptr) {

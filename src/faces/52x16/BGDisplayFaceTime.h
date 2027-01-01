@@ -7,36 +7,36 @@
 // glucose alarms.
 class BGDisplayFaceTimeOnly : public BGDisplayFaceText {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    void showNoData() const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
-    bool ticksEverySecond() const override { return true; }
-    bool suppressesNewAlarms() const override { return true; }
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    void showNoData() override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
+    bool ticksEverySecond() override { return true; }
+    bool suppressesNewAlarms() override { return true; }
 
 protected:
-    void drawTime(bool rainbow) const;
+    void drawTime(bool rainbow);
 };
 
 // The time in a moving rainbow.
 class BGDisplayFaceRainbowClock : public BGDisplayFaceTimeOnly {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    void showNoData() const override;
-    unsigned long getAnimationStepMillis() const override;
-    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    void showNoData() override;
+    unsigned long getAnimationStepMillis() override;
+    void showAnimationFrame(const GlucoseReadings& readings, unsigned long frame) override;
     // The face shows no glucose, so the rainbow keeps moving whatever the data state.
-    bool animatesWithoutFreshData() const override { return true; }
+    bool animatesWithoutFreshData() override { return true; }
 };
 
 // The time, over the trend and the reading's age, beside the reading.
 class BGDisplayFaceClock : public BGDisplayFaceText {
 public:
-    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) const override;
-    void showNoData() const override;
-    RenderDecision getRenderDecision(const RenderContext& ctx) const override;
+    void showReadings(const GlucoseReadings& readings, bool dataIsOld = false) override;
+    void showNoData() override;
+    RenderDecision getRenderDecision(const RenderContext& ctx) override;
 
 private:
-    void drawClock() const;
+    void drawClock();
 };
 
 #endif
