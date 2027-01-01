@@ -2,7 +2,6 @@
 #define DisplayManager_h
 
 #include <atomic>
-#include <functional>
 
 #include "enums.h"
 #include "managers/BrightnessValue.h"
@@ -34,7 +33,7 @@ public:
         bool updateMatrix = false);
     void setTextColor(uint16_t color);
     // See Canvas::setTextColors().
-    void setTextColors(std::function<uint16_t(int x)> colorAt);
+    void setTextColors(vector<uint16_t> colorOfColumn);
     void clearMatrix(bool updateMatrix = false);
     void drawBitmap(int16_t x, int16_t y, const uint8_t bitmap[], int16_t w, int16_t h, uint16_t color);
     // Like drawBitmap, but each pixel carries its own palette index instead of a single mask color.

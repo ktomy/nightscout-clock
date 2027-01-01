@@ -134,7 +134,7 @@ void System::startTimeSync(const char* server) {
     timeServerChanged.notify_one();
 }
 
-void Restart::before(void (*callback)()) { restartCallback = callback; }
+void Restart::before(void callback()) { restartCallback = callback; }
 
 // Starts the firmware again, not the whole system, which would take half a minute. zkgui is the program
 // the system starts for the clock's display, and it loads the launcher (Launcher.cpp), which may choose

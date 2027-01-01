@@ -37,13 +37,21 @@ int sendsLeft = 0;
 // For scripts/tc002/screen.py, which shows what is on the display.
 constexpr const char* PICTURE_FILE = "/tmp/nsclock.frame";
 
-void savePicture(const uint8_t (&frame)[FRAME_BYTES]) {
+void savePicture(uint8_t frame[FRAME_BYTES]) {
     static const int file = open(PICTURE_FILE, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
-    if (pwrite(file, frame, sizeof(frame), 0) < 0) {
+    if (pwrite(file, frame, FRAME_BYTES, 0) < 0) {
         DEBUG_PRINTLN("The picture of the display cannot be saved");
     }
 }
 #endif
+
+// The pin is low while a frame is sent.
+void setPin(int pin, const char* level) {
+    if (pwrite(pin, level, strlen(level), 0) < 0) {
+        DEBUG_PRINTLN("The display's pin cannot be set");
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
 
 void sendFrames() {
     int spi = open("/dev/spidev0.0", O_RDWR | O_CLOEXEC);
@@ -57,27 +65,23 @@ void sendFrames() {
         DEBUG_PRINTLN("The display cannot be opened");
         return;
     }
-    auto setPin = [pin](const char* level) {
-        if (pwrite(pin, level, strlen(level), 0) < 0) {
-            DEBUG_PRINTLN("The display's pin cannot be set");
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    };
     uint8_t frame[FRAME_BYTES];
     while (true) {
         {
             std::unique_lock<std::mutex> lock(mutex);
-            changed.wait(lock, [] { return sendsLeft > 0; });
+            while (sendsLeft == 0) {
+                changed.wait(lock);
+            }
             sendsLeft--;
             memcpy(frame, latest, sizeof(frame));
         }
         auto next = std::chrono::steady_clock::now() + FRAME_INTERVAL;
-        setPin("low");
+        setPin(pin, "low");
         if (write(spi, frame, sizeof(frame)) != sizeof(frame)) {
             DEBUG_PRINTLN("A frame was not sent to the display");
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        setPin("high");
+        setPin(pin, "high");
 #ifdef DEBUG
         savePicture(frame);
 #endif
@@ -93,24 +97,28 @@ void LedPanel::setup() {
     std::thread(sendFrames).detach();
 }
 
-void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
+static uint8_t dim(uint8_t value, uint8_t brightness) {
+    int dimmed = (value * brightness + 127) / 255;
+    // The strong part of a color stays on at the lowest brightness.
+    if (dimmed == 0 && value >= 128 && brightness > 0) {
+        return 1;
+    }
+    return static_cast<uint8_t>(dimmed);
+}
+
+void LedPanel::show(const Rgb frame[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
     static auto lastShown = std::chrono::steady_clock::time_point();
     std::this_thread::sleep_until(lastShown + LOOP_INTERVAL);
     lastShown = std::chrono::steady_clock::now();
 
     uint8_t bytes[FRAME_BYTES] = {};
-    auto dim = [brightness](uint8_t value) {
-        int dimmed = (value * brightness + 127) / 255;
-        // The strong part of a color stays on at the lowest brightness.
-        return static_cast<uint8_t>(dimmed == 0 && value >= 128 && brightness > 0 ? 1 : dimmed);
-    };
     for (int y = 0; y < MATRIX_HEIGHT; y++) {
-        uint8_t* out = bytes + y * ROW_BYTES;
         for (int x = 0; x < MATRIX_WIDTH; x++) {
             Rgb pixel = frame[y * MATRIX_WIDTH + x];
-            *out++ = dim(pixel.r);
-            *out++ = dim(pixel.g);
-            *out++ = dim(pixel.b);
+            int at = y * ROW_BYTES + x * 3;
+            bytes[at] = dim(pixel.r, brightness);
+            bytes[at + 1] = dim(pixel.g, brightness);
+            bytes[at + 2] = dim(pixel.b, brightness);
         }
     }
     std::lock_guard<std::mutex> lock(mutex);

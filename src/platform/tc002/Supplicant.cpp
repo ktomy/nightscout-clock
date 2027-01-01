@@ -75,7 +75,7 @@ string Supplicant::hex(const string& bytes) {
     return text;
 }
 
-bool Supplicant::parseMac(string text, uint8_t (&mac)[6]) {
+bool Supplicant::parseMac(string text, uint8_t mac[6]) {
     unsigned int bytes[6];
     if (sscanf(
             text.c_str(), "%x:%x:%x:%x:%x:%x", &bytes[0], &bytes[1], &bytes[2], &bytes[3], &bytes[4],

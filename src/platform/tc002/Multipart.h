@@ -2,7 +2,6 @@
 #define TC002_MULTIPART_H
 
 #include <cstdint>
-#include <functional>
 
 #include "utilities/Common.h"
 
@@ -11,10 +10,14 @@
 class Multipart {
 public:
     // A piece of the file; `final` marks the last one, which can be empty.
-    using Take = std::function<void(const uint8_t* data, size_t size, bool final)>;
+    struct FilePiece {
+        string data;
+        bool final;
+    };
 
     explicit Multipart(string contentType);
-    void add(const string& piece, const Take& take);
+    // The pieces of the file that this piece of the body completes.
+    vector<FilePiece> add(const string& piece);
 
 private:
     enum class State { BEFORE_PART, HEADERS, FILE, OTHER_PART, DONE };

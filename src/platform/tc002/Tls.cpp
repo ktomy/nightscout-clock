@@ -34,18 +34,20 @@ int random(void*, unsigned char* data, size_t size) {
     return 0;
 }
 
-// The settings that all connections share.
+mbedtls_ssl_config* makeConfiguration() {
+    static mbedtls_ssl_config config;
+    psa_crypto_init();
+    mbedtls_ssl_config_init(&config);
+    mbedtls_ssl_config_defaults(
+        &config, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
+    mbedtls_ssl_conf_authmode(&config, MBEDTLS_SSL_VERIFY_NONE);
+    mbedtls_ssl_conf_rng(&config, random, nullptr);
+    return &config;
+}
+
+// The settings that all connections share, made by the first one, also when two start at once.
 const mbedtls_ssl_config* configuration() {
-    static const mbedtls_ssl_config* const shared = [] {
-        static mbedtls_ssl_config config;
-        psa_crypto_init();
-        mbedtls_ssl_config_init(&config);
-        mbedtls_ssl_config_defaults(
-            &config, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
-        mbedtls_ssl_conf_authmode(&config, MBEDTLS_SSL_VERIFY_NONE);
-        mbedtls_ssl_conf_rng(&config, random, nullptr);
-        return &config;
-    }();
+    static const mbedtls_ssl_config* const shared = makeConfiguration();
     return shared;
 }
 

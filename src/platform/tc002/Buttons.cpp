@@ -48,19 +48,22 @@ void Buttons::setup() {
     knob = openInput("knob");
 }
 
+// `down` has a bit for each key, as the input device reports them.
+static bool isKeyDown(uint8_t down[], int key) { return (down[key / 8] >> (key % 8) & 1) != 0; }
+
 bool Buttons::isDown(Button button) {
     uint8_t down[KEY_MAX / 8 + 1] = {};
     if (keys < 0 || ioctl(keys, EVIOCGKEY(sizeof(down)), down) < 0) {
         return false;
     }
-    auto isKeyDown = [&down](int key) { return (down[key / 8] >> (key % 8) & 1) != 0; };
     switch (button) {
         case Button::LEFT:
-            return isKeyDown(KEY_DOWN);
+            return isKeyDown(down, KEY_DOWN);
         case Button::RIGHT:
-            return isKeyDown(KEY_RIGHT);
+            return isKeyDown(down, KEY_RIGHT);
         case Button::SELECT:
-            return isKeyDown(KEY_LEFT) || isKeyDown(KEY_UP);  // The middle button, or the knob.
+            return isKeyDown(down, KEY_LEFT) ||
+                   isKeyDown(down, KEY_UP);  // The middle button, or the knob.
     }
     return false;
 }

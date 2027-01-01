@@ -25,7 +25,7 @@ void setHostname(string hostname);
 // the same name: joining picks the strongest one, not the first one found.
 void startStation();
 // Replaces the station's own MAC address. Call between startStation() and join().
-bool setMacAddress(const uint8_t (&mac)[6]);
+bool setMacAddress(const uint8_t mac[6]);
 // Start joining a network and return at once; isConnected() tells when it has worked. Without a
 // password the network is an open one.
 void join(string ssid, string password);
@@ -41,7 +41,7 @@ bool isConnected();
 string localAddress();
 int rssi();
 string ssid();
-void bssid(uint8_t (&bssid)[6]);
+void bssid(uint8_t bssid[6]);
 
 // Opens the clock's own network for the setup, at `address`, with every host name leading to the
 // clock. The station can keep trying to join its network meanwhile.

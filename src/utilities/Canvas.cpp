@@ -32,6 +32,11 @@ void Canvas::drawPixel(int x, int y, uint16_t color) {
     }
 }
 
+// The light of a pixel that `coverage` of another one covers.
+static uint8_t mixLight(uint8_t below, uint8_t above, int coverage) {
+    return static_cast<uint8_t>((below * (FULL - coverage) + above * coverage + FULL / 2) / FULL);
+}
+
 void Canvas::blendPixel(int x, int y, uint16_t color, int coverage) {
     if (!softEdges) {
         coverage = coverage * 2 > FULL ? FULL : 0;
@@ -42,10 +47,9 @@ void Canvas::blendPixel(int x, int y, uint16_t color, int coverage) {
     // The frame holds amounts of light, which add up in proportion.
     Rgb top = expand(color);
     Rgb& pixel = frame[y * MATRIX_WIDTH + x];
-    auto mix = [coverage](uint8_t below, uint8_t above) {
-        return static_cast<uint8_t>((below * (FULL - coverage) + above * coverage + FULL / 2) / FULL);
-    };
-    pixel = {mix(pixel.r, top.r), mix(pixel.g, top.g), mix(pixel.b, top.b)};
+    pixel = {
+        mixLight(pixel.r, top.r, coverage), mixLight(pixel.g, top.g, coverage),
+        mixLight(pixel.b, top.b, coverage)};
 }
 
 void Canvas::fillRect(int x, int y, int width, int height, uint16_t color) {
@@ -89,7 +93,10 @@ void Canvas::print(char character) {
                 continue;
             }
             int x = cursorX + glyph.xOffset + column;
-            uint16_t color = textColorAt ? textColorAt(x) : textColor;
+            uint16_t color = textColor;
+            if (x >= 0 && x < static_cast<int>(columnColors.size())) {
+                color = columnColors[x];
+            }
             blendPixel(x, cursorY + glyph.yOffset + row, color, level == full ? FULL : level);
         }
     }

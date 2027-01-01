@@ -168,7 +168,7 @@ public:
     // Only keeps the answer, which goes out when the handler has returned, so that a slow connection
     // does not hold up the others.
     void send(WebResponse newResponse) override {
-        response = std::move(newResponse);
+        response = newResponse;
         answered = true;
     }
     void sendAnswer() {
@@ -229,24 +229,24 @@ public:
     void on(const char* path, HttpMethod method, Handler handler, RouteMatch match) override {
         Route route(path, match);
         route.method = method;
-        route.handler = std::move(handler);
-        add(std::move(route));
+        route.handler = handler;
+        add(route);
     }
     void onJson(const char* path, JsonHandler handler, RouteMatch match) override {
         Route route(path, match);
-        route.jsonHandler = std::move(handler);
-        add(std::move(route));
+        route.jsonHandler = handler;
+        add(route);
     }
     void onUpload(const char* path, UploadHandler upload, Handler done) override {
         Route route(path, RouteMatch::EXACT);
         route.method = HttpMethod::POST;
-        route.handler = std::move(done);
-        route.uploadHandler = std::move(upload);
-        add(std::move(route));
+        route.handler = done;
+        route.uploadHandler = upload;
+        add(route);
     }
     void onNotFound(Handler handler) override {
         std::lock_guard<std::mutex> lock(mutex);
-        notFound = std::move(handler);
+        notFound = handler;
     }
     void addDefaultHeader(const char* name, const char* value) override {
         std::lock_guard<std::mutex> lock(mutex);
@@ -316,7 +316,7 @@ private:
 
     void add(Route route) {
         std::lock_guard<std::mutex> lock(mutex);
-        routes.push_back(std::make_shared<Route>(std::move(route)));
+        routes.push_back(route);
     }
 
     void acceptConnections() {
@@ -337,21 +337,15 @@ private:
         }
     }
 
-    std::shared_ptr<const Route> routeFor(Request& request) {
+    // The route stays where it is, since routes are only added, at the end of a list.
+    Route* routeFor(Request& request) {
         std::lock_guard<std::mutex> lock(mutex);
-        for (const std::shared_ptr<Route>& route : routes) {
-            if (route->takes(request)) {
-                return route;
+        for (Route& route : routes) {
+            if (route.takes(request)) {
+                return &route;
             }
         }
         return nullptr;
-    }
-
-    // Handlers run one at a time, as they expect.
-    template <typename Call>
-    void run(Call call) {
-        std::lock_guard<std::mutex> lock(handlerMutex);
-        call();
     }
 
     void handle(int connection) {
@@ -364,15 +358,21 @@ private:
         if (!request.readHead()) {
             return;
         }
-        std::shared_ptr<const Route> route = routeFor(request);
-        if (!route) {
-            run([&] { notFound ? notFound(request) : request.send(404); });
+        Route* route = routeFor(request);
+        if (route == nullptr) {
+            std::lock_guard<std::mutex> lock(handlerMutex);
+            if (notFound) {
+                notFound(request);
+            } else {
+                request.send(404);
+            }
         } else if (route->uploadHandler) {
             receiveUpload(*route, request);
         } else if (route->jsonHandler) {
             receiveJson(*route, request);
         } else {
-            run([&] { route->handler(request); });
+            std::lock_guard<std::mutex> lock(handlerMutex);
+            route->handler(request);
         }
         if (!request.isAnswered()) {
             request.send(500);
@@ -380,7 +380,7 @@ private:
         request.sendAnswer();
     }
 
-    void receiveJson(const Route& route, Request& request) {
+    void receiveJson(Route& route, Request& request) {
         JsonDocument doc;
         if (request.method() != HttpMethod::GET) {
             if (request.bodySize() > MAX_JSON) {
@@ -397,28 +397,33 @@ private:
                 return;
             }
         }
-        run([&] { route.jsonHandler(request, doc.as<JsonVariant>()); });
+        std::lock_guard<std::mutex> lock(handlerMutex);
+        route.jsonHandler(request, doc.as<JsonVariant>());
     }
 
-    void receiveUpload(const Route& route, Request& request) {
+    void receiveUpload(Route& route, Request& request) {
         Multipart parts(request.header("Content-Type"));
         size_t index = 0;
-        Multipart::Take take = [&](const uint8_t* data, size_t size, bool final) {
-            run([&] { route.uploadHandler(request, index, data, size, final); });
-            index += size;
-        };
         string piece;
         while (!(piece = request.readBody()).empty()) {
-            parts.add(piece, take);
+            for (Multipart::FilePiece file : parts.add(piece)) {
+                std::lock_guard<std::mutex> lock(handlerMutex);
+                route.uploadHandler(
+                    request, index, reinterpret_cast<const uint8_t*>(file.data.data()), file.data.size(),
+                    file.final);
+                index += file.data.size();
+            }
         }
-        run([&] { route.handler(request); });
+        std::lock_guard<std::mutex> lock(handlerMutex);
+        route.handler(request);
     }
 
     uint16_t port;
     std::mutex mutex;  // Guards the routes and default headers.
-    vector<std::shared_ptr<Route>> routes;
+    list<Route> routes;
     Headers defaultHeaders;
     Handler notFound;
+    // Handlers run one at a time, as they expect.
     std::mutex handlerMutex;
 
     int listener = -1;

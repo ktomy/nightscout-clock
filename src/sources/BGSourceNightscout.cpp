@@ -11,8 +11,6 @@
 #include "utilities/Sha.h"
 #include "utilities/Text.h"
 
-static bool isEarlier(GlucoseReading a, GlucoseReading b) { return a.epoch < b.epoch; }
-
 void BGSourceNightscout::tick() {
     if (deviceValuesSchedule.takeDue(bgDisplayManager.usesDeviceValues(), ServerManager.getUtcEpoch())) {
         updateDeviceValues();

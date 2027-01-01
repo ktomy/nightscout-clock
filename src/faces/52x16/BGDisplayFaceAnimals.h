@@ -27,6 +27,8 @@ protected:
 
 private:
     uint16_t maneColor(GlucoseReading reading, int band, int column, unsigned long frame);
+    uint16_t partColor(
+        char part, int column, GlucoseReading reading, bool dataIsOld, unsigned long frame);
 };
 
 // A little dragon breathing fire at the glucose value, in the glucose colors. The fire is out when the
@@ -50,6 +52,9 @@ public:
 
 protected:
     void drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) override;
+
+private:
+    void putRacePixel(int x, int y, uint16_t color, bool dataIsOld);
 };
 
 // A smiley beside the reading in a rainbow; its expression follows the glucose range and trend.

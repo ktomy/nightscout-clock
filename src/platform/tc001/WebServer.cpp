@@ -71,11 +71,20 @@ private:
 };
 
 // Runs a handler. Out of memory, the request fails instead of the clock.
-template <typename Handle>
-void answer(AsyncWebServerRequest* request, Handle handle) {
+void answer(AsyncWebServerRequest* request, WebServer::Handler handler) {
     try {
         Esp32Request wrapped(request);
-        handle(wrapped);
+        handler(wrapped);
+    } catch (const std::bad_alloc&) {
+        DEBUG_PRINTLN("Out of memory in a web request");
+        request->send(503);
+    }
+}
+
+void answerJson(AsyncWebServerRequest* request, WebServer::JsonHandler handler, JsonVariant json) {
+    try {
+        Esp32Request wrapped(request);
+        handler(wrapped, json);
     } catch (const std::bad_alloc&) {
         DEBUG_PRINTLN("Out of memory in a web request");
         request->send(503);
@@ -113,7 +122,7 @@ public:
     void onJson(const char* path, JsonHandler handler, RouteMatch match) override {
         server.addHandler(new AsyncCallbackJsonWebHandler(
             matcher(path, match), [handler](AsyncWebServerRequest* request, JsonVariant& json) {
-                answer(request, [&](WebRequest& wrapped) { handler(wrapped, json); });
+                answerJson(request, handler, json);
             }));
     }
     void onUpload(const char* path, UploadHandler upload, Handler done) override {

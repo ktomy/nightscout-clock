@@ -32,12 +32,11 @@ void BGAlarmManager_::setup() {
     // Ranges hold shown values, whole mg/dL or tenths of a mmol/L, so a reading's alarm follows the
     // value on the screen: 180 and 181 mg/dL both show 10.0 and either both alarm or neither does.
     mmol = SettingsManager.settings.bg_units == BG_UNIT::MMOLL;
-    auto shown = [this](int mgdl) { return toDisplayTenths(mgdl, mmol); };
     bool intensive = SettingsManager.settings.alarm_intensive_mode;
     if (SettingsManager.settings.alarm_urgent_low_enabled) {
         AlarmData alarmData;
-        alarmData.bottom = shown(1);
-        alarmData.top = shown(SettingsManager.settings.alarm_urgent_low_mgdl);
+        alarmData.bottom = toDisplayTenths(1, mmol);
+        alarmData.top = toDisplayTenths(SettingsManager.settings.alarm_urgent_low_mgdl, mmol);
         alarmData.timing = makeAlarmTiming(
             SettingsManager.settings.alarm_urgent_low_repeat_seconds,
             SettingsManager.settings.alarm_urgent_low_snooze_minutes, intensive);
@@ -47,8 +46,8 @@ void BGAlarmManager_::setup() {
     }
     if (SettingsManager.settings.alarm_low_enabled) {
         AlarmData alarmData;
-        alarmData.bottom = shown(SettingsManager.settings.alarm_urgent_low_mgdl) + 1;
-        alarmData.top = shown(SettingsManager.settings.alarm_low_mgdl) - 1;
+        alarmData.bottom = toDisplayTenths(SettingsManager.settings.alarm_urgent_low_mgdl, mmol) + 1;
+        alarmData.top = toDisplayTenths(SettingsManager.settings.alarm_low_mgdl, mmol) - 1;
         alarmData.timing = makeAlarmTiming(
             SettingsManager.settings.alarm_low_repeat_seconds,
             SettingsManager.settings.alarm_low_snooze_minutes, intensive);
@@ -58,7 +57,7 @@ void BGAlarmManager_::setup() {
     }
     if (SettingsManager.settings.alarm_high_enabled) {
         AlarmData alarmData;
-        alarmData.bottom = shown(SettingsManager.settings.alarm_high_mgdl);
+        alarmData.bottom = toDisplayTenths(SettingsManager.settings.alarm_high_mgdl, mmol);
         // No upper end, so a reading above the sensor's range still alerts.
         alarmData.top = std::numeric_limits<int>::max();
         alarmData.timing = makeAlarmTiming(

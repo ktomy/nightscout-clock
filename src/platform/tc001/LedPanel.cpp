@@ -10,7 +10,7 @@ CRGB leds[MATRIX_WIDTH * MATRIX_HEIGHT];
 
 void LedPanel::setup() { FastLED.addLeds<NEOPIXEL, MATRIX_PIN>(leds, MATRIX_WIDTH * MATRIX_HEIGHT); }
 
-void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
+void LedPanel::show(const Rgb frame[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
     for (int y = 0; y < MATRIX_HEIGHT; y++) {
         for (int x = 0; x < MATRIX_WIDTH; x++) {
 #ifdef WOKWI

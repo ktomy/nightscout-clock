@@ -73,16 +73,17 @@ FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() {
     return Slots::read().failed == slot ? OtherFirmware::FAILED : OtherFirmware::WORKING;
 }
 
-void FirmwareSlots::readOther(const std::function<bool(const uint8_t* data, size_t size)>& take) {
+size_t FirmwareSlots::readOther(size_t offset, uint8_t* buffer, size_t size) {
     int file = open(Slots::path(otherSlot()).c_str(), O_RDONLY | O_CLOEXEC);
-    uint8_t piece[4096];
-    ssize_t size;
-    while (file >= 0 && (size = read(file, piece, sizeof(piece))) > 0 &&
-           take(piece, static_cast<size_t>(size))) {
+    if (file < 0) {
+        return 0;
     }
-    if (file >= 0) {
-        close(file);
+    ssize_t read = pread(file, buffer, size, static_cast<off_t>(offset));
+    close(file);
+    if (read < 0) {
+        return 0;
     }
+    return static_cast<size_t>(read);
 }
 
 bool FirmwareSlots::beginUpdate(size_t size) {
@@ -174,11 +175,11 @@ bool FirmwareSlots::confirmRunning() {
     return Slots::write(state);
 }
 
-void FirmwareSlots::beforeRestart(void (*callback)()) { Restart::before(callback); }
+void FirmwareSlots::beforeRestart(void callback()) { Restart::before(callback); }
 
-void FirmwareSlots::restartAfter(uint32_t ms) {
-    std::thread([ms] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-        System::restart();
-    }).detach();
+static void restartLater(uint32_t ms) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    System::restart();
 }
+
+void FirmwareSlots::restartAfter(uint32_t ms) { std::thread(restartLater, ms).detach(); }

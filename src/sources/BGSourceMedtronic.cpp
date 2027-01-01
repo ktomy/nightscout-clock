@@ -122,97 +122,110 @@ void BGSourceMedtronic::setup() {
 }
 
 void BGSourceMedtronic::addRoutes(WebServer& web) {
-    // Starts a sign-in: the address to open, with the PKCE challenge of a verifier only the clock has.
+    // The routes are this data source's, so each calls its handler on it.
     web.onJson(
-        "/api/carelink/signin",
-        [this](WebRequest& request, JsonVariant) {
-            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-                return;
-            }
-            request.send(200, "application/json", "{\"url\":" + Text::toJson(startSignIn()) + "}");
-        },
+        "/api/carelink/signin", [this](WebRequest& request, JsonVariant) { handleSignIn(request); },
         RouteMatch::WITH_SUBPATHS);
-
-    // Where the sign-in helper sends the browser with the code. The state proves that the sign-in
-    // was started here, by someone allowed to change the settings.
     web.on(
         "/api/carelink/callback", HttpMethod::GET,
-        [this](WebRequest& request) {
-            if (rejectIfStopped(request)) {
-                return;
-            }
-            string code = request.parameter("code");
-            string state = request.parameter("state");
-            string error;
-            bool ok = acceptRedirect(code, state, error);
-            string page =
-                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
-                "content=\"width=device-width,initial-scale=1\">";
-            if (ok) {
-                // The settings page loads a few hundred KB, which would compete for memory with the
-                // clock's first CareLink requests, right after this.
-                page += "<meta http-equiv=\"refresh\" content=\"10;url=/#glucose\">";
-            }
-            page += "<title>CareLink</title></head><body style=\"font-family:sans-serif;margin:2em\">";
-            page +=
-                ok ? "<p>Signed in. The clock is finishing the sign-in; returning to its settings...</p>"
-                   : "<p>" + error + "</p><p><a href=\"/#glucose\">Back to the clock's settings</a></p>";
-            page += "</body></html>";
-            request.send(ok ? 200 : 400, "text/html", page);
-        },
-        RouteMatch::WITH_SUBPATHS);
-
-    // The same, with the address pasted on the settings page: for a sign-in in a browser of the
-    // user's own, whose developer tools show where it ended.
+        [this](WebRequest& request) { handleCallback(request); }, RouteMatch::WITH_SUBPATHS);
     web.onJson(
         "/api/carelink/code",
-        [this](WebRequest& request, JsonVariant json) {
-            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-                return;
-            }
-            string address = json["url"].is<const char*>() ? json["url"].as<const char*>() : "";
-            string code = CareLinkText::queryParameter(address, "code");
-            string state = CareLinkText::queryParameter(address, "state");
-            string error;
-            if (acceptRedirect(code, state, error)) {
-                request.send(200, "application/json", "{\"status\":\"ok\"}");
-            } else {
-                request.send(
-                    400, "application/json",
-                    "{\"status\":\"error\",\"error\":" + Text::toJson(error) + "}");
-            }
-        },
+        [this](WebRequest& request, JsonVariant json) { handleCodePost(request, json); },
         RouteMatch::WITH_SUBPATHS);
-
     web.on(
         "/api/carelink/status", HttpMethod::GET,
-        [this](WebRequest& request) {
-            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-                return;
-            }
-            std::lock_guard<std::mutex> lock(signInMutex);
-            string response = "{\"signedIn\":";
-            response += refreshToken.length() > 0 ? "true" : "false";
-            response += ",\"signingIn\":";
-            response += pendingCode.length() > 0 ? "true" : "false";
-            response +=
-                ",\"error\":" + (signInError.length() > 0 ? Text::toJson(signInError) : string("null"));
-            response += ",\"account\":" + accountJson + "}";
-            request.send(200, "application/json", response);
-        },
-        RouteMatch::WITH_SUBPATHS);
-
+        [this](WebRequest& request) { handleStatusGet(request); }, RouteMatch::WITH_SUBPATHS);
     web.on(
         "/api/carelink/signout", HttpMethod::POST,
-        [this](WebRequest& request) {
-            if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
-                return;
-            }
-            std::lock_guard<std::mutex> lock(signInMutex);
-            signOutRequested = true;
-            request.send(200, "application/json", "{\"status\":\"ok\"}");
-        },
-        RouteMatch::WITH_SUBPATHS);
+        [this](WebRequest& request) { handleSignOut(request); }, RouteMatch::WITH_SUBPATHS);
+}
+
+// Starts a sign-in: the address to open, with the PKCE challenge of a verifier only the clock has.
+void BGSourceMedtronic::handleSignIn(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+        return;
+    }
+    request.send(200, "application/json", "{\"url\":" + Text::toJson(startSignIn()) + "}");
+}
+
+// Where the sign-in helper sends the browser with the code. The state proves that the sign-in was
+// started here, by someone allowed to change the settings.
+void BGSourceMedtronic::handleCallback(WebRequest& request) {
+    if (rejectIfStopped(request)) {
+        return;
+    }
+    string code = request.parameter("code");
+    string state = request.parameter("state");
+    string error;
+    bool ok = acceptRedirect(code, state, error);
+    string page =
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
+        "content=\"width=device-width,initial-scale=1\">";
+    if (ok) {
+        // The settings page loads a few hundred KB, which would compete for memory with the clock's
+        // first CareLink requests, right after this.
+        page += "<meta http-equiv=\"refresh\" content=\"10;url=/#glucose\">";
+    }
+    page += "<title>CareLink</title></head><body style=\"font-family:sans-serif;margin:2em\">";
+    if (ok) {
+        page += "<p>Signed in. The clock is finishing the sign-in; returning to its settings...</p>";
+        page += "</body></html>";
+        request.send(200, "text/html", page);
+    } else {
+        page += "<p>" + error + "</p><p><a href=\"/#glucose\">Back to the clock's settings</a></p>";
+        page += "</body></html>";
+        request.send(400, "text/html", page);
+    }
+}
+
+// The same, with the address pasted on the settings page: for a sign-in in a browser of the user's
+// own, whose developer tools show where it ended.
+void BGSourceMedtronic::handleCodePost(WebRequest& request, JsonVariant json) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+        return;
+    }
+    string address;
+    if (json["url"].is<const char*>()) {
+        address = json["url"].as<string>();
+    }
+    string code = CareLinkText::queryParameter(address, "code");
+    string state = CareLinkText::queryParameter(address, "state");
+    string error;
+    if (acceptRedirect(code, state, error)) {
+        request.send(200, "application/json", "{\"status\":\"ok\"}");
+    } else {
+        request.send(
+            400, "application/json", "{\"status\":\"error\",\"error\":" + Text::toJson(error) + "}");
+    }
+}
+
+void BGSourceMedtronic::handleStatusGet(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(signInMutex);
+    string response = "{\"signedIn\":";
+    response += refreshToken.length() > 0 ? "true" : "false";
+    response += ",\"signingIn\":";
+    response += pendingCode.length() > 0 ? "true" : "false";
+    response += ",\"error\":";
+    if (signInError.length() > 0) {
+        response += Text::toJson(signInError);
+    } else {
+        response += "null";
+    }
+    response += ",\"account\":" + accountJson + "}";
+    request.send(200, "application/json", response);
+}
+
+void BGSourceMedtronic::handleSignOut(WebRequest& request) {
+    if (!ServerManager.enforceAuthentication(request) || rejectIfStopped(request)) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(signInMutex);
+    signOutRequested = true;
+    request.send(200, "application/json", "{\"status\":\"ok\"}");
 }
 
 string BGSourceMedtronic::startSignIn() {

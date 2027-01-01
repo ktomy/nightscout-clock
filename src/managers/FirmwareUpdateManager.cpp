@@ -84,28 +84,39 @@ void FirmwareUpdateManager_::findPreviousFirmware() {
     size_t matched = 0;
     bool inText = false;
     string text;
-    FirmwareSlots::readOther([&](const uint8_t* data, size_t size) {
-        for (size_t i = 0; i < size; i++) {
+    vector<uint8_t> piece(4096);
+    size_t offset = 0;
+    bool found = false;
+    while (!found) {
+        size_t size = FirmwareSlots::readOther(offset, piece.data(), piece.size());
+        if (size == 0) {
+            break;
+        }
+        offset += size;
+        for (size_t i = 0; i < size && !found; i++) {
+            uint8_t byte = piece[i];
             if (!inText) {
-                inText = matchMarkerByte(matched, data[i]);
+                inText = matchMarkerByte(matched, byte);
                 text.clear();
                 continue;
             }
-            if (data[i] != 0 && text.size() < MARKER_TEXT_MAX) {
-                text += static_cast<char>(data[i]);
+            if (byte != 0 && text.size() < MARKER_TEXT_MAX) {
+                text += static_cast<char>(byte);
                 continue;
             }
             inText = false;
             size_t colon = text.rfind(':');
-            string kind = colon != string::npos ? text.substr(colon + 1) : "";
+            string kind;
+            if (colon != string::npos) {
+                kind = text.substr(colon + 1);
+            }
             if (colon != 0 && (kind == "debug" || kind == "release")) {
                 previousVersion = text.substr(0, colon);
                 previousDebug = kind == "debug";
-                return false;
+                found = true;
             }
         }
-        return true;
-    });
+    }
     if (previousVersion.empty()) {
         return;
     }
@@ -135,26 +146,23 @@ const char* FirmwareUpdateManager_::stateName(State state) {
     return "unknown";
 }
 
+static void startUpdate(WebRequest& request) { FirmwareUpdateManager.handleStart(request); }
+static void getUpdateStatus(WebRequest& request) { FirmwareUpdateManager.handleStatusGet(request); }
+static void receiveUpdate(
+    WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final) {
+    FirmwareUpdateManager.handleUpload(request, index, data, len, final);
+}
+static void finishUpdate(WebRequest& request) { FirmwareUpdateManager.finishUploadRequest(request); }
+static void getPrevious(WebRequest& request) { FirmwareUpdateManager.handlePreviousGet(request); }
+static void goBackToPrevious(WebRequest& request) { FirmwareUpdateManager.handlePreviousPost(request); }
+
 void FirmwareUpdateManager_::addRoutes(WebServer& web) {
-    web.on(
-        "/api/update/start", HttpMethod::POST, [this](WebRequest& request) { handleStart(request); },
-        RouteMatch::EXACT);
-    web.on(
-        "/api/update/status", HttpMethod::GET, [this](WebRequest& request) { handleStatusGet(request); },
-        RouteMatch::EXACT);
+    web.on("/api/update/start", HttpMethod::POST, startUpdate, RouteMatch::EXACT);
+    web.on("/api/update/status", HttpMethod::GET, getUpdateStatus, RouteMatch::EXACT);
     // The firmware file, as a multipart upload, with its size in X-Update-Size.
-    web.onUpload(
-        "/api/update",
-        [this](WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final) {
-            handleUpload(request, index, data, len, final);
-        },
-        [this](WebRequest& request) { finishUploadRequest(request); });
-    web.on(
-        "/api/update/previous", HttpMethod::GET,
-        [this](WebRequest& request) { handlePreviousGet(request); }, RouteMatch::EXACT);
-    web.on(
-        "/api/update/previous", HttpMethod::POST,
-        [this](WebRequest& request) { handlePreviousPost(request); }, RouteMatch::EXACT);
+    web.onUpload("/api/update", receiveUpdate, finishUpdate);
+    web.on("/api/update/previous", HttpMethod::GET, getPrevious, RouteMatch::EXACT);
+    web.on("/api/update/previous", HttpMethod::POST, goBackToPrevious, RouteMatch::EXACT);
 }
 
 // Stops the data source and shows UPDATE; the page polls /api/update/status until "ready".

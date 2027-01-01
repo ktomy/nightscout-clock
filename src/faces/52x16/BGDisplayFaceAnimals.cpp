@@ -10,28 +10,30 @@
 #include "platform/System.h"
 #include "utilities/Common.h"
 
-namespace {
-constexpr float PI = 3.14159265f;
+static const float PI = 3.14159265f;
 
-// Between two colors; `share` of the second one, 0 to 1.
-uint16_t mix(uint16_t from, uint16_t to, float share) {
-    auto channel = [&](int shift, int mask) {
-        int a = from >> shift & mask;
-        int b = to >> shift & mask;
-        return static_cast<uint16_t>(static_cast<int>(std::lround(a + (b - a) * share)) << shift);
-    };
-    return channel(11, 0x1F) | channel(5, 0x3F) | channel(0, 0x1F);
+// One of the red, green and blue parts of a color between two colors, where it is `mask` at `shift`.
+static uint16_t mixChannel(uint16_t from, uint16_t to, float share, int shift, int mask) {
+    int a = from >> shift & mask;
+    int b = to >> shift & mask;
+    return static_cast<uint16_t>(static_cast<int>(std::lround(a + (b - a) * share)) << shift);
 }
 
-uint16_t darker(uint16_t color, float share) { return mix(0, color, share); }
+// Between two colors; `share` of the second one, 0 to 1.
+static uint16_t mix(uint16_t from, uint16_t to, float share) {
+    return mixChannel(from, to, share, 11, 0x1F) | mixChannel(from, to, share, 5, 0x3F) |
+           mixChannel(from, to, share, 0, 0x1F);
+}
+
+static uint16_t darker(uint16_t color, float share) { return mix(0, color, share); }
 
 // Below an eighth of the brightness range the LEDs have too few steps for shades.
-bool showsShades() {
+static bool showsShades() {
     return DisplayManager.getBrightness() >= MIN_BRIGHTNESS + (MAX_BRIGHTNESS - MIN_BRIGHTNESS) / 8;
 }
 
 // A place in an endless row of colors that runs through them in turn and comes around.
-uint16_t colorAlong(const uint16_t* colors, int count, float position) {
+static uint16_t colorAlong(const uint16_t* colors, int count, float position) {
     position = std::fmod(std::fmod(position, count) + count, count);
     int index = static_cast<int>(position) % count;
     float share = position - std::floor(position);
@@ -41,10 +43,9 @@ uint16_t colorAlong(const uint16_t* colors, int count, float position) {
     return mix(colors[index], colors[(index + 1) % count], share);
 }
 
-const uint16_t HORN = 0xFE49;   // gold
-const uint16_t CREAM = 0xF79D;  // white with a little yellow
-const uint16_t PINK = 0xFB56;
-}  // namespace
+static const uint16_t HORN = 0xFE49;   // gold
+static const uint16_t CREAM = 0xF79D;  // white with a little yellow
+static const uint16_t PINK = 0xFB56;
 
 void BGDisplayFaceWithPicture::showReadings(const GlucoseReadings& readings, bool dataIsOld) {
     GlucoseReading reading = readings.back();
@@ -113,57 +114,70 @@ uint16_t BGDisplayFaceUnicorn::maneColor(
     }
 }
 
+uint16_t BGDisplayFaceUnicorn::partColor(
+    char part, int column, GlucoseReading reading, bool dataIsOld, unsigned long frame) {
+    if (part == 'E') {
+        return 0;
+    }
+    if (dataIsOld) {
+        // The strands stay visible in one color.
+        bool shaded = part >= '0' && part <= '5' && part % 2 == 1 && showsShades();
+        return shaded ? darker(getDataOldColor(), 0.6f) : getDataOldColor();
+    }
+    switch (part) {
+        case 'H':
+            return HORN;
+        case 'B':
+            return CREAM;
+        case 'N':
+            return PINK;
+        default:
+            return maneColor(reading, part - '0', column, frame);
+    }
+}
+
 void BGDisplayFaceUnicorn::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
-    unicornSprite.draw(1, 0, [&](char part, int column, int /*row*/) -> uint16_t {
-        if (part == 'E') {
-            return 0;
+    // The mane's colors change along it, so each pixel is colored here.
+    for (int row = 0; row < unicornSprite.height; row++) {
+        for (int column = 0; column < unicornSprite.width; column++) {
+            char part = unicornSprite.partAt(column, row);
+            if (part != 0) {
+                DisplayManager.blendPixel(
+                    1 + column, row, partColor(part, column, reading, dataIsOld, frame),
+                    unicornSprite.coverageAt(column, row));
+            }
         }
-        if (dataIsOld) {
-            // The strands stay visible in one color.
-            bool shaded = part >= '0' && part <= '5' && part % 2 == 1 && showsShades();
-            return shaded ? darker(getDataOldColor(), 0.6f) : getDataOldColor();
-        }
-        switch (part) {
-            case 'H':
-                return HORN;
-            case 'B':
-                return CREAM;
-            case 'N':
-                return PINK;
-            default:
-                return maneColor(reading, part - '0', column, frame);
-        }
-    });
+    }
 }
 
 unsigned long BGDisplayFaceDragon::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_dragon.speed);
 }
 
-void BGDisplayFaceDragon::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
-    if (!dataIsOld) {
-        drawFlame(reading, frame);
+// Different hues, since shades of one hue look alike on the LEDs; none of them is a glucose color.
+static uint16_t dragonColor(char part) {
+    switch (part) {
+        case 'S':
+            return 0x023F;  // blue
+        case 'D':
+            return 0xA79F;  // pale cyan
+        case 'W':
+            return 0x073F;  // cyan
+        case 'E':
+            return 0;
+        default:
+            return COLOR_WHITE;
     }
-    dragonSprite.draw(0, 0, [&](char part, int column, int row) -> uint16_t {
-        if (dataIsOld) {
-            // Every other pixel, so a stale dragon looks faded in any old-data color.
-            return part == 'E' || (column + row) % 2 == 1 ? 0 : getDataOldColor();
-        }
-        // Different hues, since shades of one hue look alike on the LEDs; none of them is a glucose
-        // color.
-        switch (part) {
-            case 'S':
-                return 0x023F;  // blue
-            case 'D':
-                return 0xA79F;  // pale cyan
-            case 'W':
-                return 0x073F;  // cyan
-            case 'E':
-                return 0;
-            default:
-                return COLOR_WHITE;
-        }
-    });
+}
+
+void BGDisplayFaceDragon::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
+    if (dataIsOld) {
+        // Every other pixel, so a stale dragon looks faded in any old-data color.
+        dragonSprite.drawFaded(0, 0, getDataOldColor());
+        return;
+    }
+    drawFlame(reading, frame);
+    dragonSprite.draw(0, 0, dragonColor);
 }
 
 void BGDisplayFaceDragon::drawFlame(GlucoseReading reading, unsigned long frame) {
@@ -203,21 +217,37 @@ unsigned long BGDisplayFaceRaceCar::getAnimationStepMillis() {
     return getStepMillis(SettingsManager.settings.face_race_car.speed);
 }
 
+// No green, yellow or red in the car or the road: those are glucose colors.
+static uint16_t raceCarColor(char part) {
+    switch (part) {
+        case 'H':
+            return COLOR_MAGENTA;
+        case 'S':
+            return COLOR_BLUE;
+        case 'W':
+        case 'V':
+            return COLOR_CYAN;
+        default:
+            return COLOR_WHITE;
+    }
+}
+
+// Old data draws every other pixel of the race in the old-data color, so it looks faded in any.
+void BGDisplayFaceRaceCar::putRacePixel(int x, int y, uint16_t color, bool dataIsOld) {
+    if (dataIsOld) {
+        color = (x + y) % 2 == 0 ? getDataOldColor() : 0;
+    }
+    DisplayManager.drawPixel(x, y, color);
+}
+
 void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, unsigned long frame) {
-    constexpr int CAR_X = 0;
-    constexpr int CAR_Y = 2;
-    constexpr int ROAD_Y = 15;
+    // CAR_X + CAR_Y is even, so a faded car's pixels follow the same pattern as the race around it.
+    const int CAR_X = 0;
+    const int CAR_Y = 2;
+    const int ROAD_Y = 15;
     BG_LEVEL level =
         dataIsOld ? BG_LEVEL::INVALID : bgDisplayManager.getGlucoseBands().level(reading.sgv);
     int quarter = dataIsOld ? 0 : getWarningQuarter(reading.sgv, level);
-    uint16_t stale = getDataOldColor();
-    // Old data draws every other pixel of the race in the old-data color, so it looks faded in any.
-    auto put = [&](int x, int y, uint16_t color) {
-        if (dataIsOld) {
-            color = (x + y) % 2 == 0 ? stale : 0;
-        }
-        DisplayManager.drawPixel(x, y, color);
-    };
 
     // Dashes stream away over and behind the car, while the glucose stripes run toward it.
     // Each line: its row, and how far its dashes are ahead.
@@ -228,33 +258,22 @@ void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, u
         for (int x = 0; x < PICTURE_WIDTH; x++) {
             int place = static_cast<int>((x + frame + ahead) % 17);
             if (place < 7) {
-                put(x, row, getMotionColor(level, quarter, PICTURE_WIDTH - x, frame));
+                putRacePixel(
+                    x, row, getMotionColor(level, quarter, PICTURE_WIDTH - x, frame), dataIsOld);
             }
         }
     }
     for (int x = 0; x < PICTURE_WIDTH; x++) {
         if ((x + frame) % 8 < 5) {
-            put(x, ROAD_Y, COLOR_BLUE);
+            putRacePixel(x, ROAD_Y, COLOR_BLUE, dataIsOld);
         }
     }
 
-    // No green, yellow or red in the car or the road: those are glucose colors.
-    raceCarSprite.draw(CAR_X, CAR_Y, [&](char part, int column, int row) -> uint16_t {
-        if (dataIsOld) {
-            return (column + row + CAR_X + CAR_Y) % 2 == 0 ? stale : 0;
-        }
-        switch (part) {
-            case 'H':
-                return COLOR_MAGENTA;
-            case 'S':
-                return COLOR_BLUE;
-            case 'W':
-            case 'V':
-                return COLOR_CYAN;
-            default:
-                return COLOR_WHITE;
-        }
-    });
+    if (dataIsOld) {
+        raceCarSprite.drawFaded(CAR_X, CAR_Y, getDataOldColor());
+    } else {
+        raceCarSprite.draw(CAR_X, CAR_Y, raceCarColor);
+    }
 
     // The wheels: tires with two spokes that turn.
     const char* const TIRE[] = {" ooo ", "o...o", "o...o", "o...o", " ooo "};
@@ -263,26 +282,27 @@ void BGDisplayFaceRaceCar::drawPicture(GlucoseReading reading, bool dataIsOld, u
         {"     ", "   | ", "  |  ", " |   ", "     "},
         {"     ", "     ", " ||| ", "     ", "     "},
         {"     ", " |   ", "  |  ", "   | ", "     "}};
-    for (int wheelX : {CAR_X + 2, CAR_X + 15}) {
+    const int WHEELS_X[2] = {CAR_X + 2, CAR_X + 15};
+    for (int wheel = 0; wheel < 2; wheel++) {
         for (int row = 0; row < 5; row++) {
             for (int column = 0; column < 5; column++) {
                 char tire = TIRE[row][column];
-                bool spoke = SPOKES[frame % 4][row][column] != ' ';
                 if (tire == ' ') {
                     continue;
                 }
-                put(wheelX + column, ROAD_Y - 5 + row,
-                    tire == 'o' ? COLOR_BLUE
-                    : spoke     ? COLOR_WHITE
-                                : 0);
+                uint16_t color = 0;
+                if (tire == 'o') {
+                    color = COLOR_BLUE;
+                } else if (SPOKES[frame % 4][row][column] != ' ') {
+                    color = COLOR_WHITE;
+                }
+                putRacePixel(WHEELS_X[wheel] + column, ROAD_Y - 5 + row, color, dataIsOld);
             }
         }
     }
 }
 
-namespace {
-constexpr int SMILEY_WIDTH = 16;
-}  // namespace
+static const int SMILEY_WIDTH = 16;
 
 void BGDisplayFaceRainbowMood::drawMood(GlucoseReading reading, bool dataIsOld) {
     BG_LEVEL level = bgDisplayManager.getGlucoseBands().level(reading.sgv);
@@ -327,8 +347,19 @@ void BGDisplayFaceRainbowMood::showAnimationFrame(
     drawMood(readings.back(), false);
 }
 
-namespace {
-uint32_t nyanStartedMs = 0;
+static uint32_t nyanStartedMs = 0;
+
+static uint16_t nyanUnicornColor(char part) {
+    switch (part) {
+        case 'B':
+            return CREAM;
+        case 'H':
+            return HORN;
+        case 'E':
+            return 0;
+        default:
+            return PINK;
+    }
 }
 
 void BGDisplayFaceNyanUnicorn::onActivate() { nyanStartedMs = System::millis(); }
@@ -363,18 +394,7 @@ void BGDisplayFaceNyanUnicorn::showReadings(const GlucoseReadings& readings, boo
         }
     }
     const Sprite& sprite = trot % 2 == 0 ? nyanUnicornASprite : nyanUnicornBSprite;
-    sprite.draw(x, 0, [](char part, int /*column*/, int /*row*/) -> uint16_t {
-        switch (part) {
-            case 'B':
-                return CREAM;
-            case 'H':
-                return HORN;
-            case 'E':
-                return 0;
-            default:
-                return PINK;
-        }
-    });
+    sprite.draw(x, 0, nyanUnicornColor);
 
     int textX = rainbowX - 2 - textWidth;
     if (dataIsOld) {

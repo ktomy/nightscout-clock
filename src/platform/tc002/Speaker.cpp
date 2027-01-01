@@ -50,6 +50,15 @@ Melody wanted;
 uint32_t wantedNumber = 0;  // Goes up with every melody, also when it is the same one again.
 bool playing = false;
 
+// A function of the loaded libraries, or nullptr, which `missing` counts.
+void* functionNamed(const char* name, int& missing) {
+    void* function = dlsym(RTLD_DEFAULT, name);
+    if (function == nullptr) {
+        missing++;
+    }
+    return function;
+}
+
 bool load(AudioLibrary& audio) {
     void* library = nullptr;
     for (const char* name :
@@ -60,23 +69,26 @@ bool load(AudioLibrary& audio) {
             return false;
         }
     }
-    bool complete = true;
-    auto find = [&complete](auto& function, const char* name) {
-        function =
-            reinterpret_cast<std::remove_reference_t<decltype(function)>>(dlsym(RTLD_DEFAULT, name));
-        complete = complete && function != nullptr;
-    };
-    find(audio.systemInit, "MI_SYS_Init");
-    find(audio.setAttributes, "MI_AO_SetPubAttr");
-    find(audio.enable, "MI_AO_Enable");
-    find(audio.disable, "MI_AO_Disable");
-    find(audio.enableChannel, "MI_AO_EnableChn");
-    find(audio.disableChannel, "MI_AO_DisableChn");
-    find(audio.setVolume, "MI_AO_SetVolume");
-    find(audio.setMute, "MI_AO_SetMute");
-    find(audio.sendFrame, "MI_AO_SendFrame");
-    find(audio.queryChannel, "MI_AO_QueryChnStat");
-    return complete && audio.systemInit() == 0;
+    // Each function of the library, with the type that the field has for it.
+    int missing = 0;
+    audio.systemInit =
+        reinterpret_cast<decltype(audio.systemInit)>(functionNamed("MI_SYS_Init", missing));
+    audio.setAttributes =
+        reinterpret_cast<decltype(audio.setAttributes)>(functionNamed("MI_AO_SetPubAttr", missing));
+    audio.enable = reinterpret_cast<decltype(audio.enable)>(functionNamed("MI_AO_Enable", missing));
+    audio.disable = reinterpret_cast<decltype(audio.disable)>(functionNamed("MI_AO_Disable", missing));
+    audio.enableChannel =
+        reinterpret_cast<decltype(audio.enableChannel)>(functionNamed("MI_AO_EnableChn", missing));
+    audio.disableChannel =
+        reinterpret_cast<decltype(audio.disableChannel)>(functionNamed("MI_AO_DisableChn", missing));
+    audio.setVolume =
+        reinterpret_cast<decltype(audio.setVolume)>(functionNamed("MI_AO_SetVolume", missing));
+    audio.setMute = reinterpret_cast<decltype(audio.setMute)>(functionNamed("MI_AO_SetMute", missing));
+    audio.sendFrame =
+        reinterpret_cast<decltype(audio.sendFrame)>(functionNamed("MI_AO_SendFrame", missing));
+    audio.queryChannel =
+        reinterpret_cast<decltype(audio.queryChannel)>(functionNamed("MI_AO_QueryChnStat", missing));
+    return missing == 0 && audio.systemInit() == 0;
 }
 
 bool start(const AudioLibrary& audio) {
@@ -163,7 +175,9 @@ void playMelodies() {
             std::unique_lock<std::mutex> lock(mutex);
             if (wantedNumber == done) {
                 playing = false;
-                changed.wait(lock, [done] { return wantedNumber != done; });
+                while (wantedNumber == done) {
+                    changed.wait(lock);
+                }
             }
             done = wantedNumber;
             melody = wanted;

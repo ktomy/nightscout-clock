@@ -95,7 +95,7 @@ void Wifi::startStation() {
     wifi.calls.push_back("station");
     wifi.setupNetwork = false;
 }
-bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
+bool Wifi::setMacAddress(const uint8_t mac[6]) {
     wifi.mac.assign(mac, mac + 6);
     return true;
 }
@@ -130,8 +130,8 @@ bool Wifi::isConnected() {
 std::string Wifi::localAddress() { return isConnected() ? "192.168.1.50" : "0.0.0.0"; }
 int Wifi::rssi() { return isConnected() ? connectedTo->rssi : 0; }
 std::string Wifi::ssid() { return isConnected() ? connectedTo->ssid : ""; }
-void Wifi::bssid(uint8_t (&bssid)[6]) {
-    std::fill(std::begin(bssid), std::end(bssid), static_cast<uint8_t>(0));
+void Wifi::bssid(uint8_t bssid[6]) {
+    std::fill(bssid, bssid + 6, static_cast<uint8_t>(0));
     bssid[5] = isConnected() ? connectedTo->lastByte : 0;
 }
 

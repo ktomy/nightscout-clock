@@ -79,10 +79,10 @@ in_addr Interfaces::address(string interface) {
     return found.sin_addr;
 }
 
-bool Interfaces::setMac(string interface, const uint8_t (&mac)[6]) {
+bool Interfaces::setMac(string interface, const uint8_t mac[6]) {
     ifreq change = requestFor(interface);
     change.ifr_hwaddr.sa_family = ARPHRD_ETHER;
-    memcpy(change.ifr_hwaddr.sa_data, mac, sizeof(mac));
+    memcpy(change.ifr_hwaddr.sa_data, mac, 6);
     setUp(interface, false);
     bool ok = control(SIOCSIFHWADDR, &change);
     return setUp(interface, true) && ok;

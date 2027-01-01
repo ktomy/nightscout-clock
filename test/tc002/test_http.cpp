@@ -241,10 +241,10 @@ TEST(takesAFileInPiecesOfAnySize) {
         std::string received;
         int finals = 0;
         for (size_t at = 0; at < body.size(); at += size) {
-            parts.add(body.substr(at, size), [&](const uint8_t* data, size_t length, bool final) {
-                received.append(reinterpret_cast<const char*>(data), length);
-                finals += final ? 1 : 0;
-            });
+            for (Multipart::FilePiece piece : parts.add(body.substr(at, size))) {
+                received += piece.data;
+                finals += piece.final ? 1 : 0;
+            }
         }
         CHECK_EQUAL(received, "the file");
         CHECK_EQUAL(finals, 1);

@@ -63,9 +63,7 @@ void Wifi::startStation() {
     WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
 }
 
-bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
-    return esp_wifi_set_mac(WIFI_IF_STA, mac) == ESP_OK;
-}
+bool Wifi::setMacAddress(const uint8_t mac[6]) { return esp_wifi_set_mac(WIFI_IF_STA, mac) == ESP_OK; }
 
 void Wifi::join(string ssid, string password) {
     if (password.empty()) {
@@ -98,7 +96,7 @@ int Wifi::rssi() { return WiFi.RSSI(); }
 
 string Wifi::ssid() { return WiFi.SSID().c_str(); }
 
-void Wifi::bssid(uint8_t (&bssid)[6]) { memcpy(bssid, WiFi.BSSID(), sizeof(bssid)); }
+void Wifi::bssid(uint8_t bssid[6]) { memcpy(bssid, WiFi.BSSID(), 6); }
 
 void Wifi::startSetupNetwork(string ssid, string password, string address, string netmask) {
     IPAddress ip, mask;

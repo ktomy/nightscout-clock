@@ -63,9 +63,11 @@ void BGDisplayFaceText::drawText(string text, int x, int y, TextStyle style, uin
 
 void BGDisplayFaceText::drawRainbowText(string text, int x, int y, TextStyle style) {
     int moved = static_cast<int>(System::millis() / 20 % 256);
-    DisplayManager.setTextColors([moved](int column) {
-        return getRainbowColor(static_cast<uint8_t>(moved + column * 255 / MATRIX_WIDTH));
-    });
+    vector<uint16_t> colors;
+    for (int column = 0; column < MATRIX_WIDTH; column++) {
+        colors.push_back(getRainbowColor(static_cast<uint8_t>(moved + column * 255 / MATRIX_WIDTH)));
+    }
+    DisplayManager.setTextColors(colors);
     drawCharacters(text, x, y, style);
     DisplayManager.setTextColor(COLOR_WHITE);
 }

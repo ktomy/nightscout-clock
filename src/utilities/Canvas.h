@@ -2,9 +2,9 @@
 #define CANVAS_H
 
 #include <cstdint>
-#include <functional>
 
 #include "fonts/ClockFont.h"
+#include "utilities/Common.h"
 
 // The size of the display, in pixels. A build for another one sets both, and has its own faces
 // (faces/FaceSet.h).
@@ -39,10 +39,10 @@ public:
     const ClockFont& getFont() { return *font; }
     void setTextColor(uint16_t color) {
         textColor = color;
-        textColorAt = nullptr;
+        columnColors.clear();
     }
-    // A color for each column of the display, until the next setTextColor().
-    void setTextColors(std::function<uint16_t(int x)> colorAt) { textColorAt = std::move(colorAt); }
+    // A color for each column of the display, from the left, until the next setTextColor().
+    void setTextColors(vector<uint16_t> colorOfColumn) { columnColors = colorOfColumn; }
     // Where the next character starts: x is its left side, and y the line the letters stand on.
     void setCursor(int x, int y);
     void print(char character);
@@ -59,7 +59,7 @@ private:
     Frame frame = {};
     const ClockFont* font = nullptr;
     uint16_t textColor = 0xFFFF;
-    std::function<uint16_t(int x)> textColorAt;
+    vector<uint16_t> columnColors;
     bool softEdges = true;
     int16_t cursorX = 0;
     int16_t cursorY = 0;

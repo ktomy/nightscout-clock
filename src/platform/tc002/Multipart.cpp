@@ -15,16 +15,17 @@ Multipart::Multipart(string contentType) {
     rest = "\r\n";  // The first boundary has no line before it.
 }
 
-void Multipart::add(const string& piece, const Take& take) {
+vector<Multipart::FilePiece> Multipart::add(const string& piece) {
+    vector<FilePiece> file;
     if (state == State::DONE) {
-        return;
+        return file;
     }
     rest += piece;
     while (true) {
         if (state == State::HEADERS) {
             size_t end = rest.find("\r\n\r\n");
             if (end == string::npos) {
-                return;
+                return file;
             }
             state =
                 rest.substr(0, end).find("filename=") != string::npos ? State::FILE : State::OTHER_PART;
@@ -35,21 +36,26 @@ void Multipart::add(const string& piece, const Take& take) {
         if (end == string::npos || rest.size() < end + boundary.size() + 2) {
             // Its start can be at the end of what has arrived.
             size_t keep = boundary.size() + 2;
-            size_t ready = end != string::npos ? end : rest.size() > keep ? rest.size() - keep : 0;
+            size_t ready = 0;
+            if (end != string::npos) {
+                ready = end;
+            } else if (rest.size() > keep) {
+                ready = rest.size() - keep;
+            }
             if (state == State::FILE && ready > 0) {
-                take(reinterpret_cast<const uint8_t*>(rest.data()), ready, false);
+                file.push_back({rest.substr(0, ready), false});
             }
             rest.erase(0, ready);
-            return;
+            return file;
         }
         if (state == State::FILE) {
-            take(reinterpret_cast<const uint8_t*>(rest.data()), end, true);
+            file.push_back({rest.substr(0, end), true});
         }
         bool last = rest.compare(end + boundary.size(), 2, "--") == 0;
         rest.erase(0, end + boundary.size());
         if (last) {
             state = State::DONE;
-            return;
+            return file;
         }
         state = State::HEADERS;
     }

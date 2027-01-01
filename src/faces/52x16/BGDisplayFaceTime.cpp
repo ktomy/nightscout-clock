@@ -5,11 +5,16 @@
 #include "managers/ServerManager.h"
 #include "utilities/Common.h"
 
-namespace {
-bool showsAmPm() { return SettingsManager.settings.time_format == TIME_FORMAT::HOURS_12; }
+static bool showsAmPm() { return SettingsManager.settings.time_format == TIME_FORMAT::HOURS_12; }
 
-int shownHour(tm time) {
-    return !showsAmPm() ? time.tm_hour : time.tm_hour % 12 == 0 ? 12 : time.tm_hour % 12;
+static int shownHour(tm time) {
+    if (!showsAmPm()) {
+        return time.tm_hour;
+    }
+    if (time.tm_hour % 12 == 0) {
+        return 12;
+    }
+    return time.tm_hour % 12;
 }
 
 // Two digits, each in a place of its own width, so that a 1 does not move the others.
@@ -18,13 +23,17 @@ struct Digits {
     int x[2];
     int end;
 };
-Digits place(int number, bool leadingZero, int x, TextStyle style) {
+static Digits place(int number, bool leadingZero, int x, TextStyle style) {
     int cell = style.font->widthOf('0') + style.tracking;
     Digits digits;
     for (int i = 0; i < 2; i++) {
         int digit = i == 0 ? number / 10 : number % 10;
         char character = static_cast<char>('0' + digit);
-        digits.text[i] = i == 0 && digit == 0 && !leadingZero ? "" : string(1, character);
+        if (i == 0 && digit == 0 && !leadingZero) {
+            digits.text[i] = "";
+        } else {
+            digits.text[i] = string(1, character);
+        }
         digits.x[i] = x + i * cell + (cell - style.font->widthOf(character) + 1) / 2;
     }
     digits.end = x + 2 * cell;
@@ -32,40 +41,46 @@ Digits place(int number, bool leadingZero, int x, TextStyle style) {
 }
 
 // The hours and minutes, with the seconds at their right, under AM or PM.
-const TextStyle TIME_STYLE = {&largeFont, -1};
-}  // namespace
+static const TextStyle TIME_STYLE = {&largeFont, -1};
+
+void BGDisplayFaceTimeOnly::drawTimeText(string text, int x, int y, TextStyle style, bool rainbow) {
+    if (rainbow) {
+        drawRainbowText(text, x, y, style);
+    } else {
+        drawText(text, x, y, style, COLOR_WHITE);
+    }
+}
+
+// Returns where the number ends.
+int BGDisplayFaceTimeOnly::drawTimeNumber(
+    int number, bool leadingZero, int x, int y, TextStyle style, bool rainbow) {
+    Digits digits = place(number, leadingZero, x, style);
+    drawTimeText(digits.text[0], digits.x[0], y, style, rainbow);
+    drawTimeText(digits.text[1], digits.x[1], y, style, rainbow);
+    return digits.end;
+}
 
 void BGDisplayFaceTimeOnly::drawTime(bool rainbow) {
     tm time = ServerManager.getTimezonedTime();
-    auto draw = [&](string text, int x, int y, TextStyle style) {
-        if (rainbow) {
-            drawRainbowText(text, x, y, style);
-        } else {
-            drawText(text, x, y, style, COLOR_WHITE);
-        }
-    };
-    auto drawNumber = [&](int number, bool leadingZero, int x, int y, TextStyle style) {
-        Digits digits = place(number, leadingZero, x, style);
-        draw(digits.text[0], digits.x[0], y, style);
-        draw(digits.text[1], digits.x[1], y, style);
-        return digits.end;
-    };
 
     int cell = TIME_STYLE.font->widthOf('0') + TIME_STYLE.tracking;
     int colon = TIME_STYLE.font->widthOf(':') + TIME_STYLE.tracking;
     int secondsWidth = 2 * (textFont.widthOf('0'));
     int width = 4 * cell + colon + 1 + secondsWidth - 1;
     int y = (MATRIX_HEIGHT - TIME_STYLE.font->capitalHeight) / 2;
-    int x = drawNumber(shownHour(time), !showsAmPm(), (MATRIX_WIDTH - width) / 2, y, TIME_STYLE);
-    draw(":", x, y, TIME_STYLE);
-    x = drawNumber(time.tm_min, true, x + colon, y, TIME_STYLE) + 1;
+    int x = drawTimeNumber(
+        shownHour(time), !showsAmPm(), (MATRIX_WIDTH - width) / 2, y, TIME_STYLE, rainbow);
+    drawTimeText(":", x, y, TIME_STYLE, rainbow);
+    x = drawTimeNumber(time.tm_min, true, x + colon, y, TIME_STYLE, rainbow) + 1;
     // The seconds stand on the line of the digits; with AM or PM over them, both move to the edges.
     int bottom = y + TIME_STYLE.font->capitalHeight;
-    int secondsY =
-        showsAmPm() ? MATRIX_HEIGHT - 1 - textFont.capitalHeight : bottom - textFont.capitalHeight;
-    drawNumber(time.tm_sec, true, x, secondsY, {&textFont});
+    int secondsY = bottom - textFont.capitalHeight;
     if (showsAmPm()) {
-        draw(time.tm_hour < 12 ? "AM" : "PM", x, 0, {&textFont});
+        secondsY = MATRIX_HEIGHT - 1 - textFont.capitalHeight;
+    }
+    drawTimeNumber(time.tm_sec, true, x, secondsY, {&textFont}, rainbow);
+    if (showsAmPm()) {
+        drawTimeText(time.tm_hour < 12 ? "AM" : "PM", x, 0, {&textFont}, rainbow);
     }
 }
 
@@ -100,22 +115,22 @@ void BGDisplayFaceRainbowClock::showAnimationFrame(
     drawTime(true);
 }
 
-namespace {
 // The time at the top left, over the arrow, and the reading at the right, over the age bar.
-int clockWidth() { return 4 * textFont.widthOf('0') + textFont.widthOf(':') - 1; }
-}  // namespace
+static int clockWidth() { return 4 * textFont.widthOf('0') + textFont.widthOf(':') - 1; }
+
+// Returns where the number ends.
+int BGDisplayFaceClock::drawClockNumber(int number, int x) {
+    Digits digits = place(number, true, x, {&textFont});
+    drawText(digits.text[0], digits.x[0], 0, textFont, COLOR_WHITE);
+    drawText(digits.text[1], digits.x[1], 0, textFont, COLOR_WHITE);
+    return digits.end;
+}
 
 void BGDisplayFaceClock::drawClock() {
     tm time = ServerManager.getTimezonedTime();
-    auto drawNumber = [](int number, int x) {
-        Digits digits = place(number, true, x, {&textFont});
-        drawText(digits.text[0], digits.x[0], 0, textFont, COLOR_WHITE);
-        drawText(digits.text[1], digits.x[1], 0, textFont, COLOR_WHITE);
-        return digits.end;
-    };
-    int x = drawNumber(shownHour(time), 0);
+    int x = drawClockNumber(shownHour(time), 0);
     drawText(":", x, 0, textFont, COLOR_WHITE);
-    drawNumber(time.tm_min, x + textFont.widthOf(':'));
+    drawClockNumber(time.tm_min, x + textFont.widthOf(':'));
     if (showsAmPm()) {
         // Light blue before noon, and blue after it.
         for (int column = 0; column < clockWidth(); column++) {

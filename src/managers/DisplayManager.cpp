@@ -245,8 +245,8 @@ float DisplayManager_::getTextWidth(const char* text, uint8_t textCase) {
 }
 void DisplayManager_::setTextColor(uint16_t color) { canvas.setTextColor(color); }
 
-void DisplayManager_::setTextColors(std::function<uint16_t(int x)> colorAt) {
-    canvas.setTextColors(std::move(colorAt));
+void DisplayManager_::setTextColors(vector<uint16_t> colorOfColumn) {
+    canvas.setTextColors(colorOfColumn);
 }
 
 int16_t DisplayManager_::messageY() {

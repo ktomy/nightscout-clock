@@ -32,6 +32,14 @@ public:
     // a crash in the first minute, or a restart during setup(), goes back.
     void confirmRunningFirmware();
 
+    // What its routes do.
+    void handleStart(WebRequest& request);
+    void handleStatusGet(WebRequest& request);
+    void handlePreviousGet(WebRequest& request);
+    void handlePreviousPost(WebRequest& request);
+    void handleUpload(WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final);
+    void finishUploadRequest(WebRequest& request);
+
 private:
     enum class State : uint8_t { IDLE, STOPPING, READY, RECEIVING, SUCCEEDED, FAILED };
 
@@ -40,12 +48,6 @@ private:
     FirmwareUpdateManager_& operator=(const FirmwareUpdateManager_&) = delete;
 
     void findPreviousFirmware();
-    void handleStart(WebRequest& request);
-    void handleStatusGet(WebRequest& request);
-    void handlePreviousGet(WebRequest& request);
-    void handlePreviousPost(WebRequest& request);
-    void handleUpload(WebRequest& request, size_t index, const uint8_t* data, size_t len, bool final);
-    void finishUploadRequest(WebRequest& request);
     // Both texts are constants, so the web server task and the main loop can set them without a lock.
     void fail(const char* reason, const char* detail = nullptr);
     // For the main loop's timeouts: fails only if the state is still `current`.

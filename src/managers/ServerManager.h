@@ -15,32 +15,9 @@ private:
     unsigned long lastTimeSync = 0;
 
     void setupWebServer();
-    void addAuthRoutes();
-    void addSettingsRoutes();
-    void addDisplayRoutes();
-    void addStatusRoutes();
-    void addEmbeddedFileRoutes();
     bool initTimeIfNeeded();
     bool waitForTime(tm& timeinfo);
     void setTimezone();
-    bool isWebAuthEnabled();
-    bool isRequestAuthenticated(WebRequest& request);
-    string generateAuthToken();
-    string webAuthToken;
-    uint32_t webAuthTokenIssuedMs = 0;
-
-    void handleLogin(WebRequest& request, JsonVariant json);
-    void handleLogout(WebRequest& request);
-    void handleAlarmPost(WebRequest& request, JsonVariant json);
-    void handleDisplayPowerPost(WebRequest& request, JsonVariant json);
-    void handleStatusGet(WebRequest& request);
-    void handleWifiScanGet(WebRequest& request);
-    void handleFacesGet(WebRequest& request);
-    // For the routes that change what the display shows: whether the request may. Answers it if not.
-    bool mayControlDisplay(WebRequest& request);
-    void handleFacePost(WebRequest& request, JsonVariant json);
-    void handleBrightnessGet(WebRequest& request);
-    void handleBrightnessPost(WebRequest& request, JsonVariant json);
 
 public:
     static ServerManager_& getInstance();

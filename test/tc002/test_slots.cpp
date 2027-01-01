@@ -54,10 +54,11 @@ TEST(updatesTakeTurnsInTheSlots) {
     CHECK_EQUAL(start(), 'b');
     CHECK(FirmwareSlots::confirmRunning());
     std::string previous;
-    FirmwareSlots::readOther([&](const uint8_t* data, size_t size) {
-        previous.append(reinterpret_cast<const char*>(data), size);
-        return true;
-    });
+    uint8_t piece[1000];
+    size_t read;
+    while ((read = FirmwareSlots::readOther(previous.size(), piece, sizeof(piece))) > 0) {
+        previous.append(reinterpret_cast<const char*>(piece), read);
+    }
     CHECK_EQUAL(previous.substr(4, 1), "1");
     CHECK(FirmwareSlots::selectOther());
     CHECK_EQUAL(start(), 'a');

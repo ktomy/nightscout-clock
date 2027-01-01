@@ -130,7 +130,7 @@ FONTS = {
 def fonts_source():
     lines = ["// Made by scripts/make_pixel_art.py from scripts/pixel_art/. Do not edit."]
     lines += ["// " + line for line in ORIGINS]
-    lines += ["// clang-format off", '#include "fonts/PixelFonts.h"', "", "namespace {"]
+    lines += ["// clang-format off", '#include "fonts/PixelFonts.h"', ""]
     ends = []
     for font, make in FONTS.items():
         glyphs, gap, cap = make()
@@ -156,7 +156,7 @@ def fonts_source():
         lines += ["};", ""]
         ends.append("const ClockFont %s = {%sBitmap, %sGlyphs, 0x%02X, 0x%02X, nullptr, 0, 1, %d};" % (
             font, font, font, first, last, cap))
-    return "\n".join(lines[:-1] + ["}  // namespace", ""] + ends) + "\n"
+    return "\n".join(lines + ends) + "\n"
 
 
 SPRITES = {
@@ -168,7 +168,7 @@ SPRITES = {
 def sprites_source():
     found, _ = blocks("pictures.txt")
     lines = ["// Made by scripts/make_pixel_art.py from scripts/pixel_art/pictures.txt. Do not edit.",
-             "// clang-format off", '#include "faces/52x16/Sprites.h"', "", "namespace {"]
+             "// clang-format off", '#include "faces/52x16/Sprites.h"', ""]
     ends = []
     for name, block in SPRITES.items():
         rows = found[block]
@@ -180,7 +180,7 @@ def sprites_source():
         lines.append("};")
         ends.append('const Sprite %sSprite = {%sPixels, "%s", %d, %d};' % (
             name, name, parts, len(rows[0]), len(rows)))
-    return "\n".join(lines + ["}  // namespace", ""] + ends) + "\n"
+    return "\n".join(lines + [""] + ends) + "\n"
 
 
 def show(name):

@@ -60,6 +60,11 @@ private:
     list<Patient> patients;
     string patientUsername;
 
+    void handleSignIn(WebRequest& request);
+    void handleCallback(WebRequest& request);
+    void handleCodePost(WebRequest& request, JsonVariant json);
+    void handleStatusGet(WebRequest& request);
+    void handleSignOut(WebRequest& request);
     string startSignIn();
     bool acceptRedirect(string code, string state, string& error);
     void handleSignInRequests();

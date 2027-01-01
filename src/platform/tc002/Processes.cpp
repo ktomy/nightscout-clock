@@ -7,7 +7,6 @@
 #include <unistd.h>
 
 #include <cstdlib>
-#include <functional>
 
 #include "platform/tc002/Files.h"
 #include "utilities/Common.h"
@@ -48,20 +47,23 @@ pid_t launch(vector<string> command, string log) {
     return child;
 }
 
-void forEachNamed(string name, const std::function<void(pid_t)>& act) {
+// The programs running with this name.
+vector<pid_t> processesNamed(string name) {
+    vector<pid_t> found;
     DIR* processes = opendir("/proc");
     if (processes == nullptr) {
-        return;
+        return found;
     }
     while (const dirent* entry = readdir(processes)) {
         pid_t id = atoi(entry->d_name);
         string comm;
         if (id > 1 && Files::read(string("/proc/") + entry->d_name + "/comm", comm) &&
             comm == name + "\n") {
-            act(id);
+            found.push_back(id);
         }
     }
     closedir(processes);
+    return found;
 }
 }  // namespace
 
@@ -75,17 +77,13 @@ bool Processes::run(vector<string> command) {
 pid_t Processes::start(vector<string> command, string log) { return launch(command, log); }
 
 void Processes::endAll(string name) {
-    forEachNamed(name, [](pid_t id) {
+    for (pid_t id : processesNamed(name)) {
         kill(id, SIGKILL);
         waitpid(id, nullptr, 0);  // Returns at once for a program that another one started.
-    });
+    }
 }
 
-bool Processes::isRunning(string name) {
-    bool found = false;
-    forEachNamed(name, [&found](pid_t) { found = true; });
-    return found;
-}
+bool Processes::isRunning(string name) { return !processesNamed(name).empty(); }
 
 void Processes::setProperty(string name, string value) { run({"/bin/setprop", name, value}); }
 

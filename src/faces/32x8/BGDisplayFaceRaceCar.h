@@ -16,6 +16,7 @@ public:
 
 private:
     void drawRace(int sgv, bool dataIsOld, unsigned long frame);
+    void putRacePixel(int x, int y, uint16_t color, bool dataIsOld);
 };
 
 #endif  // BGDISPLAYFACERACECAR_H

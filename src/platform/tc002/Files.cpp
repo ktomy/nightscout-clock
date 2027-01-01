@@ -37,7 +37,7 @@ bool Files::read(string path, string& contents) {
     if (got < 0) {
         return false;
     }
-    contents = std::move(all);
+    contents = all;
     return true;
 }
 

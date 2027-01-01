@@ -109,8 +109,8 @@ int Console::read() {
 }
 
 void LedPanel::setup() {}
-void LedPanel::show(const Rgb (&frame)[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
-    std::copy(std::begin(frame), std::end(frame), panel.frame);
+void LedPanel::show(const Rgb frame[MATRIX_WIDTH * MATRIX_HEIGHT], uint8_t brightness) {
+    std::copy(frame, frame + MATRIX_WIDTH * MATRIX_HEIGHT, panel.frame);
     panel.brightness = brightness;
     panel.shows++;
     advance(panel.showMs);
@@ -232,14 +232,13 @@ EmbeddedFile EmbeddedFiles::timezones() { return fileOf("the time zones"); }
 EmbeddedFile EmbeddedFiles::captivePortalPage() { return fileOf("the captive portal page"); }
 
 FirmwareSlots::OtherFirmware FirmwareSlots::checkOther() { return slots.other; }
-void FirmwareSlots::readOther(const std::function<bool(const uint8_t* data, size_t size)>& take) {
-    constexpr size_t PIECE = 4096;
-    for (size_t i = 0; i < slots.otherImage.size(); i += PIECE) {
-        const size_t size = std::min(PIECE, slots.otherImage.size() - i);
-        if (!take(reinterpret_cast<const uint8_t*>(slots.otherImage.data()) + i, size)) {
-            return;
-        }
+size_t FirmwareSlots::readOther(size_t offset, uint8_t* buffer, size_t size) {
+    if (offset >= slots.otherImage.size()) {
+        return 0;
     }
+    size = std::min(size, slots.otherImage.size() - offset);
+    memcpy(buffer, slots.otherImage.data() + offset, size);
+    return size;
 }
 bool FirmwareSlots::beginUpdate(size_t size) {
     if (slots.beginFails || size > slots.size) {
@@ -281,5 +280,5 @@ bool FirmwareSlots::confirmRunning() {
     slots.confirmations++;
     return true;
 }
-void FirmwareSlots::beforeRestart(void (*callback)()) { beforeRestartCallback = callback; }
+void FirmwareSlots::beforeRestart(void callback()) { beforeRestartCallback = callback; }
 void FirmwareSlots::restartAfter(uint32_t ms) { slots.restartAt = hostClock.ms + ms; }

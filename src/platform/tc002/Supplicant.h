@@ -28,7 +28,7 @@ public:
     // The networks in the answer to SCAN_RESULTS.
     static vector<Wifi::Network> parseScanResults(string answer);
     static string hex(const string& bytes);
-    static bool parseMac(string text, uint8_t (&mac)[6]);
+    static bool parseMac(string text, uint8_t mac[6]);
 
 private:
     int connection = -1;

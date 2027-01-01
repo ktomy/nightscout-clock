@@ -15,6 +15,8 @@ public:
 
 protected:
     void drawTime(bool rainbow);
+    static void drawTimeText(string text, int x, int y, TextStyle style, bool rainbow);
+    static int drawTimeNumber(int number, bool leadingZero, int x, int y, TextStyle style, bool rainbow);
 };
 
 // The time in a moving rainbow.
@@ -37,6 +39,7 @@ public:
 
 private:
     void drawClock();
+    static int drawClockNumber(int number, int x);
 };
 
 #endif

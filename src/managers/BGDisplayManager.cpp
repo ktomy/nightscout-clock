@@ -96,10 +96,15 @@ int BGDisplayManager_::findFaceIndex(string id) {
 bool BGDisplayManager_::suppressesNewAlarms() { return currentFace->suppressesNewAlarms(); }
 
 bool BGDisplayManager_::usesDeviceValues() {
-    return currentFace->showsDeviceValues() ||
-           std::any_of(activeFaces.begin(), activeFaces.end(), [this](int index) {
-               return faces[index].instance->showsDeviceValues();
-           });
+    if (currentFace->showsDeviceValues()) {
+        return true;
+    }
+    for (int index : activeFaces) {
+        if (faces[index].instance->showsDeviceValues()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 GlucoseBands BGDisplayManager_::getGlucoseBands() { return glucoseBands; }
@@ -267,6 +272,10 @@ bool BGDisplayManager_::drawAnimationFrame(bool dataIsOld, bool redraw) {
     return true;
 }
 
+static bool startsEarlier(FaceScheduleEntry a, FaceScheduleEntry b) {
+    return a.startMinutes < b.startMinutes;
+}
+
 // Cycling and the schedule both own the face, so cycling wins when both are on.
 void BGDisplayManager_::configureFaceSchedule() {
     faceSchedule.clear();
@@ -275,9 +284,7 @@ void BGDisplayManager_::configureFaceSchedule() {
             faceSchedule.push_back(entry);
         }
     }
-    std::sort(faceSchedule.begin(), faceSchedule.end(), [](FaceScheduleEntry a, FaceScheduleEntry b) {
-        return a.startMinutes < b.startMinutes;
-    });
+    std::sort(faceSchedule.begin(), faceSchedule.end(), startsEarlier);
     appliedScheduleEntry = -1;
     lastScheduleMinuteOfDay = -1;
     faceScheduleActive =

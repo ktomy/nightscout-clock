@@ -3,7 +3,7 @@
 
 namespace Restart {
 // Runs `callback` before the restarts that the firmware makes itself.
-void before(void (*callback)());
+void before(void callback());
 }  // namespace Restart
 
 #endif

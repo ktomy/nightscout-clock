@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <functional>
 #include <mutex>
 #include <thread>
 
@@ -56,7 +55,7 @@ Wifi::ScanState scan = Wifi::ScanState::NONE;
 uint32_t scanStartedMs = 0;
 vector<Wifi::Network> scanned;
 
-bool waitFor(uint32_t ms, const std::function<bool()>& condition) {
+bool waitFor(uint32_t ms, bool condition()) {
     uint32_t start = System::millis();
     while (!condition()) {
         if (System::millis() - start > ms) {
@@ -67,13 +66,15 @@ bool waitFor(uint32_t ms, const std::function<bool()>& condition) {
     return true;
 }
 
+bool hasStation() { return Interfaces::hasInterface(STATION); }
+
 bool startAdapter() {
     if (!Interfaces::hasInterface(STATION)) {
         Files::tell(POWER, "on");
         for (const char* driver : DRIVERS) {
             Processes::run({"/sbin/insmod", driver});
         }
-        if (!waitFor(10000, [] { return Interfaces::hasInterface(STATION); })) {
+        if (!waitFor(10000, hasStation)) {
             DEBUG_PRINTLN("The WiFi adapter does not start");
             return false;
         }
@@ -82,6 +83,10 @@ bool startAdapter() {
 }
 
 // With the mutex held, like everything here that uses the supplicant.
+bool connectToSupplicant() { return supplicant.connect(SUPPLICANT_SOCKET); }
+
+bool supplicantEnded() { return !Processes::isRunning("wpa_supplicant"); }
+
 bool startSupplicant() {
     if (supplicant.isConnected() && supplicant.ask("PING") == "PONG\n") {
         return true;
@@ -97,7 +102,7 @@ bool startSupplicant() {
     }
     // As a service of the system it keeps running when the firmware does not.
     Processes::setProperty("ctl.start", "wpa_supplicant");
-    if (!waitFor(8000, [] { return supplicant.connect(SUPPLICANT_SOCKET); })) {
+    if (!waitFor(8000, connectToSupplicant)) {
         DEBUG_PRINTLN("wpa_supplicant does not answer");
         return false;
     }
@@ -115,7 +120,7 @@ void forgetAddress() {
 void switchAdapterOff() {
     supplicant.disconnect();
     Processes::setProperty("ctl.stop", "wpa_supplicant");
-    waitFor(3000, [] { return !Processes::isRunning("wpa_supplicant"); });
+    waitFor(3000, supplicantEnded);
     joinCommands.clear();
     unlink(JOINED_FILE);
     associated = false;
@@ -279,9 +284,11 @@ void keepStation() {
     }
 }
 
+void startKeepingStation() { std::thread(keepStation).detach(); }
+
 void startThread() {
     static std::once_flag once;
-    std::call_once(once, [] { std::thread(keepStation).detach(); });
+    std::call_once(once, startKeepingStation);
 }
 
 std::mutex internetMutex;
@@ -310,12 +317,17 @@ void checkInternet() {
     while (true) {
         {
             std::unique_lock<std::mutex> lock(internetMutex);
-            internetCheckWanted.wait(lock, [] { return checkWanted; });
+            while (!checkWanted) {
+                internetCheckWanted.wait(lock);
+            }
             checkWanted = false;
         }
         internetReachable = canReachInternet();
     }
 }
+void startCheckingInternet() { std::thread(checkInternet).detach(); }
+
+bool scanEnded() { return Wifi::scanState() != Wifi::ScanState::RUNNING; }
 }  // namespace
 
 bool Wifi::isManagedBySystem() { return false; }
@@ -335,7 +347,7 @@ void Wifi::startStation() {
     startThread();
 }
 
-bool Wifi::setMacAddress(const uint8_t (&mac)[6]) {
+bool Wifi::setMacAddress(const uint8_t mac[6]) {
     std::lock_guard<std::mutex> lock(mutex);
     return Interfaces::setMac(STATION, mac);
 }
@@ -401,9 +413,9 @@ string Wifi::ssid() {
     return currentSsid;
 }
 
-void Wifi::bssid(uint8_t (&bssid)[6]) {
+void Wifi::bssid(uint8_t bssid[6]) {
     std::lock_guard<std::mutex> lock(mutex);
-    memcpy(bssid, currentBssid, sizeof(bssid));
+    memcpy(bssid, currentBssid, 6);
 }
 
 void Wifi::startSetupNetwork(string ssid, string password, string address, string netmask) {
@@ -502,7 +514,7 @@ vector<Wifi::Network> Wifi::scanNow() {
     if (!startScan()) {
         return {};
     }
-    waitFor(12000, [] { return scanState() != ScanState::RUNNING; });
+    waitFor(12000, scanEnded);
     vector<Network> networks = scanResults();
     clearScanResults();
     return networks;
@@ -511,7 +523,7 @@ vector<Wifi::Network> Wifi::scanNow() {
 // In a thread of its own, as it can take seconds when the network fails.
 void Wifi::startInternetCheck() {
     static std::once_flag once;
-    std::call_once(once, [] { std::thread(checkInternet).detach(); });
+    std::call_once(once, startCheckingInternet);
     lastInternetCheckMs = System::millis();
     std::lock_guard<std::mutex> lock(internetMutex);
     checkWanted = true;

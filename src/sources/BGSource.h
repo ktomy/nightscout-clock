@@ -34,6 +34,9 @@ public:
     }
 };
 
+// For sorting readings by their time.
+inline bool isEarlier(GlucoseReading a, GlucoseReading b) { return a.epoch < b.epoch; }
+
 // Three hours of one-minute readings are 181, plus room for readings that arrive a little early.
 // The data source and the display each keep one, 3 KB each.
 using GlucoseReadings = GlucoseReadingBuffer<GlucoseReading, 192>;

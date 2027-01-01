@@ -46,7 +46,7 @@ std::array<uint8_t, SIZE> toBytes(const uint32_t words[]) {
 struct Sha1State {
     uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
 
-    void addBlock(const uint32_t (&words)[16]) {
+    void addBlock(const uint32_t words[16]) {
         uint32_t w[80];
         for (int i = 0; i < 80; i++) {
             w[i] = i < 16 ? words[i] : rotateLeft(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
@@ -84,7 +84,7 @@ struct Sha256State {
     uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
 
-    void addBlock(const uint32_t (&words)[16]) {
+    void addBlock(const uint32_t words[16]) {
         uint32_t w[64];
         for (int i = 0; i < 64; i++) {
             if (i < 16) {

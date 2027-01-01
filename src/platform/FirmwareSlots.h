@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 
 // The two places firmware can be in: the one running, and the other one, which takes an update and
 // keeps the previous firmware for going back.
@@ -15,8 +14,9 @@ enum class OtherFirmware {
 };
 // Checks the whole firmware in the other slot, which takes a moment.
 OtherFirmware checkOther();
-// Reads the other slot from its start in pieces, until `take` returns false or the slot ends.
-void readOther(const std::function<bool(const uint8_t* data, size_t size)>& take);
+// Reads up to `size` bytes of the other slot from `offset` into `buffer`, and returns how many it read:
+// fewer at the end of the slot, and 0 after it or when the slot cannot be read.
+size_t readOther(size_t offset, uint8_t* buffer, size_t size);
 
 // Writing an update into the other slot. On failure error() says why, as a constant text for the user.
 // The other slot starts only after endUpdate() has checked the complete firmware.
@@ -33,7 +33,7 @@ bool selectOther();
 // Returns false when it could not be recorded; true also when there was nothing to record.
 bool confirmRunning();
 // Runs `callback` before every restart that the firmware makes itself, but not after a crash.
-void beforeRestart(void (*callback)());
+void beforeRestart(void callback());
 // Restarts after `ms`, whatever the main loop is doing.
 void restartAfter(uint32_t ms);
 }  // namespace FirmwareSlots
